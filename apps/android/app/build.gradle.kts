@@ -24,6 +24,31 @@ android {
         noCompress += listOf("db", "fst", "rfst", "hfstol")
     }
 
+    // F-Droid reproducibility requirement: omit encrypted Google dependency metadata block
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    signingConfigs {
+        val ksPath = System.getenv("POPPY_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("POPPY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("POPPY_KEY_ALIAS")
+                keyPassword = System.getenv("POPPY_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

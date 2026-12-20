@@ -3,7 +3,12 @@ name = "morph-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "../../README.md"
 description = "Headless CLI for Poppy morphological analysis and golden test verification"
+keywords = ["morphology", "nlp", "dictionary", "cli", "unimorph"]
+categories = ["command-line-utilities", "text-processing"]
 
 [dependencies]
 morph-core = { path = "../morph-core" }

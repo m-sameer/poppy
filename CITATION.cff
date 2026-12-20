@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+title: "Poppy: Offline-First Morphological Popup Dictionary"
+message: "If you use Poppy or its compiled offline morphological packs in your research or software, please cite it using the metadata below."
+type: software
+authors:
+  - given-names: Mohammad
+    family-names: Sameer
+    alias: m-sameer
+repository-code: "https://github.com/m-sameer/poppy"
+url: "https://github.com/m-sameer/poppy"
+license:
+  - MIT
+  - Apache-2.0
+version: "0.1.0"
+date-released: "2026-12-20"
+keywords:
+  - morphology
+  - morphological-analysis
+  - offline-dictionary
+  - unimorph
+  - rust
+  - arabic-nlp
+  - persian-nlp
+  - urdu-nlp
+  - german-nlp
