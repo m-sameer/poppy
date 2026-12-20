@@ -64,6 +64,13 @@ Poppy uses the macOS Accessibility API (`AXUIElement`) to read the selected word
 2. Click **+** and enable **Poppy**.
 3. If an app (such as a PDF viewer or Electron app) does not expose `AXSelectedText`, Poppy falls back to a safe `⌘C` clipboard snapshot that immediately restores your previous clipboard contents and **always skips secure password fields**.
 
+> **Troubleshooting ("Accessibility Permission Needed" even after granting it):**
+> Unsigned/ad-hoc-signed macOS apps change their code-directory hash when updated or rebuilt, which can leave a stale entry in macOS Accessibility settings. Remove Poppy from **System Settings → Privacy & Security → Accessibility** (click **−**), run:
+> ```bash
+> tccutil reset Accessibility org.poppy.macos
+> ```
+> quit and relaunch `/Applications/Poppy.app`, then re-enable **Poppy** in Accessibility settings.
+
 ---
 
 ## 4. Usage

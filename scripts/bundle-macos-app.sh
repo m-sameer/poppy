@@ -24,5 +24,10 @@ for pack in "$REPO_ROOT"/packs/*.pack; do
   fi
 done
 
+# Ad-hoc sign the bundle with its CFBundleIdentifier so Info.plist is bound
+# and macOS TCC (Accessibility permission) can reliably match the running app.
+echo "==> Code-signing $APP_BUNDLE (ad-hoc, identifier org.poppy.macos)"
+codesign --force --deep --sign - --identifier org.poppy.macos "$APP_BUNDLE"
+
 echo "==> Bundled: $APP_BUNDLE"
 echo "    Launch with: open \"$APP_BUNDLE\""
