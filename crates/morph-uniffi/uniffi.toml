@@ -1,0 +1,8 @@
+[bindings.swift]
+module_name = "MorphCore"
+ffi_module_name = "MorphCoreFFI"
+ffi_module_filename = "MorphCoreFFI"
+
+[bindings.kotlin]
+package_name = "com.poppy.bridge.generated"
+cdylib_name = "morph_uniffi"
