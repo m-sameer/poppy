@@ -5,6 +5,9 @@ members = [
     "crates/morph-uniffi",
     "crates/morph-cli",
 ]
+exclude = [
+    "data_pipeline/tools/fst_builder",
+]
 
 [workspace.package]
 version = "0.1.0"
