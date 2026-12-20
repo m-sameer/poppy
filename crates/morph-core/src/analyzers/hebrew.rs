@@ -103,14 +103,18 @@ pub fn analyze(
 
             for stem in &stem_rows {
                 for pref in &prefix_rows {
-                    if !tables.compat_ab.is_compatible(pref.cat_id, stem.cat_id) {
+                    if p_chars > 0 && !tables.compat_ab.is_compatible(pref.cat_id, stem.cat_id) {
                         continue;
                     }
                     for suff in &suffix_rows {
-                        if !tables.compat_bc.is_compatible(stem.cat_id, suff.cat_id) {
+                        if s_chars > 0 && !tables.compat_bc.is_compatible(stem.cat_id, suff.cat_id)
+                        {
                             continue;
                         }
-                        if !tables.compat_ac.is_compatible(pref.cat_id, suff.cat_id) {
+                        if p_chars > 0
+                            && s_chars > 0
+                            && !tables.compat_ac.is_compatible(pref.cat_id, suff.cat_id)
+                        {
                             continue;
                         }
 

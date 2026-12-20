@@ -1911,7 +1911,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "NOUN",
+        "N",
         "DEF"
       ],
       "notes": "Definite article proclitic ha- + noun."
@@ -1940,7 +1940,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "NOUN",
+        "N",
         "ADP"
       ],
       "notes": "Prepositional proclitic be- + noun."
@@ -1998,7 +1998,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "NOUN",
+        "N",
         "PSS1S"
       ],
       "notes": "Noun + 1st person singular possessive suffix."
@@ -2103,7 +2103,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "PRON"
+        "PRO"
       ],
       "notes": "3rd person feminine singular pronoun."
     },
@@ -2132,7 +2132,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "NOUN",
+        "N",
         "PSS3FS"
       ],
       "notes": "Noun + 3rd person feminine singular possessive suffix."
@@ -2162,7 +2162,7 @@
         }
       ],
       "expected_unimorph_tags": [
-        "NOUN",
+        "N",
         "PSS1P"
       ],
       "notes": "Noun + 1st person plural possessive suffix."
