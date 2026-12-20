@@ -1,0 +1,20 @@
+Poppy Offline Language Pack (en) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- UniMorph English (eng) (unimorph-eng)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/eng/66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b/eng
+  Pinned Ref:  66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b
+  SHA-256:     20a191cefdc7cad6fa74b00f49d6f658684f17b14541aae372e5a3d5a8c15c67
+  Attribution: UniMorph Project (unimorph/eng)
+
+- Kaikki.org English Wiktionary (wiktextract) (kaikki-en)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)

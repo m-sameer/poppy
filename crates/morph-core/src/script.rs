@@ -82,7 +82,7 @@ pub fn rank_languages(
 
     let mut raw_scores: Vec<(Language, f32)> = match script {
         Script::Latin => score_latin(surface, context, &candidate_langs, packs),
-        Script::Arabic => score_arabic_script(surface, context, &candidate_langs),
+        Script::Arabic => score_arabic_script(surface, context, &candidate_langs, packs),
         Script::Mixed | Script::Unknown => candidate_langs.iter().map(|&l| (l, 1.0)).collect(),
     };
 
@@ -154,30 +154,77 @@ fn score_latin(
         .collect()
 }
 
+const AR_FUNCTION_WORDS: &[&str] = &[
+    "في", "من", "على", "هذا", "هذه", "إلى", "عن", "التي", "الذي", "إن", "أن", "قد", "كان", "لم",
+    "لن", "بين", "عند", "مع", "هو", "هي", "هم",
+];
+
+const FA_FUNCTION_WORDS: &[&str] = &[
+    "است",
+    "در",
+    "به",
+    "را",
+    "که",
+    "از",
+    "با",
+    "این",
+    "آن",
+    "هستند",
+    "بود",
+    "شد",
+    "برای",
+    "تا",
+    "ولی",
+    "اما",
+    "من",
+    "او",
+    "روی",
+    "بدون",
+    "فردا",
+];
+
+const UR_FUNCTION_WORDS: &[&str] = &[
+    "ہے", "ہیں", "میں", "کا", "کی", "کے", "نے", "سے", "کو", "پر", "تھا", "تھی", "تھے", "گا", "گی",
+    "گے", "یہ", "وہ", "اور", "بھی", "نہیں", "کر", "ہو", "رہا", "رہی", "رہے", "بہت", "ابھی", "ان",
+    "اس",
+];
+
 fn score_arabic_script(
     surface: &str,
     context: Option<&str>,
     candidates: &[Language],
+    packs: &HashMap<Language, LoadedPack>,
 ) -> Vec<(Language, f32)> {
     let mut ar = 0.5f32;
     let mut fa = 0.5f32;
     let mut ur = 0.5f32;
+    let mut eliminate_ar = false;
+    let mut eliminate_fa = false;
 
-    let mut apply_token = |tok: &str, weight: f32| {
+    let mut apply_token = |tok: &str, weight: f32, is_target: bool| {
         for ch in tok.chars() {
             match ch {
-                // Urdu-exclusive codepoints
+                // Urdu-exclusive codepoints (SPEC.md §6.2)
                 '\u{0679}' | '\u{0688}' | '\u{0691}' | '\u{06BA}' | '\u{06D2}' | '\u{06C1}'
                 | '\u{06BE}' | '\u{06C2}' | '\u{06D3}' => {
                     ur += 1.00 * weight;
-                    ar = 0.0;
-                    fa = 0.0;
+                    if is_target {
+                        eliminate_ar = true;
+                        eliminate_fa = true;
+                    } else {
+                        ar -= 0.40 * weight;
+                        fa -= 0.40 * weight;
+                    }
                 }
-                // Perso-Urdu codepoints
+                // Perso-Urdu codepoints (SPEC.md §6.2)
                 '\u{067E}' | '\u{0686}' | '\u{0698}' | '\u{06AF}' => {
                     fa += 0.50 * weight;
                     ur += 0.50 * weight;
-                    ar = 0.0;
+                    if is_target {
+                        eliminate_ar = true;
+                    } else {
+                        ar -= 0.35 * weight;
+                    }
                 }
                 // Persian-standard kaf/ya
                 '\u{06A9}' | '\u{06CC}' => {
@@ -200,18 +247,56 @@ fn score_arabic_script(
                 _ => {}
             }
         }
-        if tok.starts_with("ال") {
+        if tok.starts_with("ال") && tok.chars().count() >= 4 {
             ar += 0.35 * weight;
             fa += 0.05 * weight;
             ur += 0.05 * weight;
         }
+        let cleaned = tok.trim_matches(|c: char| {
+            matches!(
+                c,
+                '.' | ',' | '،' | '؛' | '؟' | '۔' | '!' | ':' | '"' | '\'' | '(' | ')'
+            )
+        });
+        if AR_FUNCTION_WORDS.contains(&cleaned) {
+            ar += 0.65 * weight;
+        }
+        if FA_FUNCTION_WORDS.contains(&cleaned) {
+            fa += 0.65 * weight;
+        }
+        if UR_FUNCTION_WORDS.contains(&cleaned) {
+            ur += 0.65 * weight;
+        }
     };
 
-    apply_token(surface, 1.0);
+    apply_token(surface, 1.0, true);
     if let Some(ctx) = context {
         for tok in ctx.split_whitespace().take(12) {
-            apply_token(tok, 0.25);
+            apply_token(tok, 0.30, false);
         }
+    }
+
+    // Light lexicon prior boost if pack has direct surface/stem hit
+    for &lang in candidates {
+        if let Some(pack) = packs.get(&lang) {
+            let norm = crate::normalize::normalize_for_language(surface, lang);
+            let hit = pack.surface_contains(&norm) || pack.stem_lookup(&norm).is_some();
+            if hit {
+                match lang {
+                    Language::Ar => ar += 0.15,
+                    Language::Fa => fa += 0.15,
+                    Language::Ur => ur += 0.15,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    if eliminate_ar {
+        ar = 0.0;
+    }
+    if eliminate_fa {
+        fa = 0.0;
     }
 
     candidates

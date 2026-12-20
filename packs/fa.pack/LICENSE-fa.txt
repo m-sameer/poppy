@@ -1,0 +1,41 @@
+Poppy Offline Language Pack (fa) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org Persian Wiktionary (wiktextract) (kaikki-fa)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     d425896d1963647622358dd309ab0cc6dbbc557301421f505b8a8232d82454b5
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- Hazm Persian Verb Stems (verbs.dat) (hazm-verbs)
+  License:     MIT
+  Source:      https://raw.githubusercontent.com/roshan-research/hazm/a399c8293c5165544aaef76ead78bda9f4275888/hazm/data/verbs.dat
+  Pinned Ref:  a399c8293c5165544aaef76ead78bda9f4275888
+  SHA-256:     37e07804cb52d2afe03ccb5484c6d5e4cd0595f3e4684f3d10df23d90c6ae4d6
+  Attribution: Roshan Research / Sobhe (roshan-research/hazm)
+
+- Hazm Persian Word Frequency Lexicon (words.dat) (hazm-words)
+  License:     MIT
+  Source:      https://raw.githubusercontent.com/roshan-research/hazm/a399c8293c5165544aaef76ead78bda9f4275888/hazm/data/words.dat
+  Pinned Ref:  a399c8293c5165544aaef76ead78bda9f4275888
+  SHA-256:     e9e212a774beb05c1bfe2fe7646d068e11e093f78696fc23fbbc2baa2b795fe1
+  Attribution: Roshan Research / Sobhe (roshan-research/hazm)
+
+- UniMorph Persian (fas) (unimorph-fas)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/fas/b0e4f832b6ffe5fc2457b8549c02525955b2ff97/fas
+  Pinned Ref:  b0e4f832b6ffe5fc2457b8549c02525955b2ff97
+  SHA-256:     58e271562c184ed0bc38d85bf91e0d5427c32e4b5a55f2bf42bbdeb0843ca232
+  Attribution: UniMorph Project (unimorph/fas)
+
+- Apertium Persian Monodix (apertium-pes) (apertium-pes)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/apertium/apertium-pes/16757db6a56aca9ab8b7c9391ebbaf8c1f939604/apertium-pes.pes.dix
+  Pinned Ref:  16757db6a56aca9ab8b7c9391ebbaf8c1f939604
+  SHA-256:     7b24269aeaea4e941ec719a44afaaa5c62dfa3e8244646ecfedc4071fb8680de
+  Attribution: Apertium Project (apertium/apertium-pes)

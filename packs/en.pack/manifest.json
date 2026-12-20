@@ -1,0 +1,48 @@
+{
+  "lang": "en",
+  "pack_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "built_at": "2026-12-20T16:03:41Z",
+  "total_bytes": 40114656,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL",
+  "datasets": [
+    {
+      "id": "unimorph-eng",
+      "name": "UniMorph English (eng)",
+      "url": "https://raw.githubusercontent.com/unimorph/eng/66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b/eng",
+      "pinned_ref": "66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/eng)",
+      "sha256": "20a191cefdc7cad6fa74b00f49d6f658684f17b14541aae372e5a3d5a8c15c67",
+      "size_bytes": 18022905
+    },
+    {
+      "id": "kaikki-en",
+      "name": "Kaikki.org English Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99",
+      "size_bytes": 534186395
+    }
+  ],
+  "files": {
+    "LICENSE-en.txt": {
+      "size_bytes": 1063,
+      "sha256": "7eec798ad0a09fc53fcd138939e1249d7afa0d0b07ee59f9c21ab9055d1ba847"
+    },
+    "lexicon.db": {
+      "size_bytes": 37695488,
+      "sha256": "339515c3ce8aec6ac3d4fe3246b6b8ddbbf176047c421398c784a2d3e5d2c024"
+    },
+    "stems.fst": {
+      "size_bytes": 799088,
+      "sha256": "c7f8a74999f7facc9611d50a09da0092ca165781fe88a046755cda7dc9a94b76"
+    },
+    "surface.fst": {
+      "size_bytes": 1619017,
+      "sha256": "9c6ed3e8e30edb81ab8ff9d694ea9200d8334b6674e6fc68b98056313dd83466"
+    }
+  }
+}

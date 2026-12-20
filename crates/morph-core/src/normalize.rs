@@ -44,10 +44,59 @@ pub fn clean_query_token(raw: &str) -> String {
 /// Normalize a token for the target language.
 pub fn normalize_for_language(surface: &str, lang: Language) -> String {
     match lang {
-        Language::De | Language::En => normalize_german(surface),
+        Language::De => normalize_german(surface),
+        Language::En => surface.nfc().collect(),
         Language::Ar => normalize_arabic(surface),
-        Language::Fa | Language::Ur => normalize_arabic(surface),
+        Language::Fa => normalize_persian(surface),
+        Language::Ur => normalize_urdu(surface, true),
     }
+}
+
+/// Normalize Arabic presentation forms to standard Persian (`SPEC.md §4.3`), preserving ZWNJ.
+pub fn normalize_persian(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.nfc() {
+        if is_arabic_diacritic(ch) {
+            continue;
+        }
+        match ch {
+            '\u{0643}' => out.push('\u{06A9}'),              // ك -> ک
+            '\u{064A}' | '\u{0649}' => out.push('\u{06CC}'), // ي / ى -> ی
+            '\u{0629}' => out.push('\u{0647}'),              // ة -> ه
+            '\u{06C0}' => {
+                // ۀ -> ه‌ی
+                out.push('\u{0647}');
+                out.push('\u{200C}');
+                out.push('\u{06CC}');
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Strip Unicode Zero-Width Non-Joiner (`U+200C`).
+pub fn strip_zwnj(text: &str) -> String {
+    text.chars().filter(|&c| c != '\u{200C}').collect()
+}
+
+/// Normalize Arabic presentation forms to standard Urdu (`SPEC.md §4.3`).
+/// When `keep_kasra` is true, preserves `U+0650` (ezafe kasra) while stripping other diacritics.
+pub fn normalize_urdu(text: &str, keep_kasra: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.nfc() {
+        if is_arabic_diacritic(ch) && !(keep_kasra && ch == '\u{0650}') {
+            continue;
+        }
+        let mapped = match ch {
+            '\u{0643}' => '\u{06A9}',              // ك -> ک
+            '\u{064A}' | '\u{0649}' => '\u{06CC}', // ي / ى -> ی
+            '\u{0647}' => '\u{06C1}',              // ه -> ہ (Urdu heh goal)
+            other => other,
+        };
+        out.push(mapped);
+    }
+    out
 }
 
 /// NFC-normalized German token preserving case (critical for German noun capitalization).
