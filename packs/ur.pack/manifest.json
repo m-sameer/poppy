@@ -1,0 +1,58 @@
+{
+  "lang": "ur",
+  "pack_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "built_at": "2026-12-20T16:03:11Z",
+  "total_bytes": 11107952,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
+  "datasets": [
+    {
+      "id": "kaikki-ur",
+      "name": "Kaikki.org Urdu Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Urdu/kaikki.org-dictionary-Urdu.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "a4cb8cf507a61dee879695deb795d123066a6523d44fc40d6b98a029a3bc0e1e",
+      "size_bytes": 5252385
+    },
+    {
+      "id": "unimorph-urd",
+      "name": "UniMorph Urdu (urd)",
+      "url": "https://raw.githubusercontent.com/unimorph/urd/17b2fb34fac79ba7bc4b90f8e10e6a25bac3d396/urd",
+      "pinned_ref": "17b2fb34fac79ba7bc4b90f8e10e6a25bac3d396",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/urd)",
+      "sha256": "3a3129d858c7c02d0ec5c8971f5b60842813dbe2513efaf7effd22842dcff4a3",
+      "size_bytes": 685613
+    },
+    {
+      "id": "apertium-urd",
+      "name": "Apertium Urdu Monodix (apertium-urd)",
+      "url": "https://raw.githubusercontent.com/apertium/apertium-urd/8d83e85d124c20697d1a44f0089a93fe34777c5a/apertium-urd.urd.dix",
+      "pinned_ref": "8d83e85d124c20697d1a44f0089a93fe34777c5a",
+      "license": "GPL-3.0",
+      "attribution": "Apertium Project (apertium/apertium-urd)",
+      "sha256": "5f52ec8267e6aaa5084933d47d63230c87622e65bf9bc106e931ec91459acf4c",
+      "size_bytes": 1085943
+    }
+  ],
+  "files": {
+    "LICENSE-ur.txt": {
+      "size_bytes": 1454,
+      "sha256": "f490254977247369f7f01c6064423f561c80fa289dd63f79f031942ba8988365"
+    },
+    "lexicon.db": {
+      "size_bytes": 10547200,
+      "sha256": "3dd358a0bc1005bf49ce7d0797a6fd6c519927de2a92ee313542a01bca099401"
+    },
+    "stems.fst": {
+      "size_bytes": 186465,
+      "sha256": "0595667672521131233b2f1454dccdef94d0d33c2006c2c375dcc1fd2cc3672e"
+    },
+    "surface.fst": {
+      "size_bytes": 372833,
+      "sha256": "a90158feb4b36437012916b7418b247f237521a539361102ed408e840a72101f"
+    }
+  }
+}

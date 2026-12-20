@@ -19,8 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--lang",
         required=True,
-        choices=["de", "ar"],
-        help="Target language ISO 639-1 code (Phase 1: de, ar)",
+        choices=["de", "en", "ar", "fa", "ur"],
+        help="Target language ISO 639-1 code (de, en, ar, fa, ur)",
     )
     parser.add_argument(
         "--packs-dir",
@@ -45,10 +45,22 @@ def main(argv: list[str] | None = None) -> int:
         from data_pipeline.langs.de import build_de_pack
 
         pack_dir = build_de_pack(args.packs_dir, cache_dir=args.cache_dir)
+    elif args.lang == "en":
+        from data_pipeline.langs.en import build_en_pack
+
+        pack_dir = build_en_pack(args.packs_dir, cache_dir=args.cache_dir)
     elif args.lang == "ar":
         from data_pipeline.langs.ar import build_ar_pack
 
         pack_dir = build_ar_pack(args.packs_dir, cache_dir=args.cache_dir)
+    elif args.lang == "fa":
+        from data_pipeline.langs.fa import build_fa_pack
+
+        pack_dir = build_fa_pack(args.packs_dir, cache_dir=args.cache_dir)
+    elif args.lang == "ur":
+        from data_pipeline.langs.ur import build_ur_pack
+
+        pack_dir = build_ur_pack(args.packs_dir, cache_dir=args.cache_dir)
     else:
         print(f"Unsupported language: {args.lang}", file=sys.stderr)
         return 2

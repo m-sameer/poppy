@@ -157,8 +157,10 @@ impl Engine {
             };
             let lang_parses = match lang {
                 Language::De => analyzers::german::analyze(pack, &cleaned, context)?,
+                Language::En => analyzers::english::analyze(pack, &cleaned, context)?,
                 Language::Ar => analyzers::arabic::analyze(pack, &cleaned, context)?,
-                Language::En | Language::Fa | Language::Ur => Vec::new(),
+                Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
+                Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
             };
             all_parses.extend(lang_parses);
         }

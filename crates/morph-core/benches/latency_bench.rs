@@ -80,6 +80,52 @@ fn bench_queries(c: &mut Criterion) {
         })
     });
 
+    group.bench_function("en_stacked_antidisestablishmentarianism", |b| {
+        b.iter(|| {
+            engine
+                .analyze_with_context(
+                    black_box("antidisestablishmentarianism"),
+                    black_box("Historians debated antidisestablishmentarianism."),
+                    None,
+                    Some(Language::En),
+                    10,
+                )
+                .unwrap()
+        })
+    });
+
+    group.bench_function("fa_zwnj_enclitic_ketabhayeman", |b| {
+        b.iter(|| {
+            engine
+                .analyze_with_context(
+                    black_box("كتابهايمان"),
+                    black_box("كتابهايمان را در كتابخانه گذاشتيم."),
+                    None,
+                    Some(Language::Fa),
+                    10,
+                )
+                .unwrap()
+        })
+    });
+
+    group.bench_function("ur_nastaliq_split_usne", |b| {
+        b.iter(|| {
+            engine
+                .analyze_with_context(
+                    black_box("اسنے"),
+                    black_box("اسنے وقت پر کام مکمل کر لیا۔"),
+                    None,
+                    Some(Language::Ur),
+                    10,
+                )
+                .unwrap()
+        })
+    });
+
+    group.bench_function("ambig_perso_arabic_kitab_no_hint", |b| {
+        b.iter(|| engine.analyze(black_box("کتاب"), None, 10).unwrap())
+    });
+
     group.finish();
 }
 

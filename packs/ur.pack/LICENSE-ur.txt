@@ -1,0 +1,27 @@
+Poppy Offline Language Pack (ur) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org Urdu Wiktionary (wiktextract) (kaikki-ur)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Urdu/kaikki.org-dictionary-Urdu.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     a4cb8cf507a61dee879695deb795d123066a6523d44fc40d6b98a029a3bc0e1e
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- UniMorph Urdu (urd) (unimorph-urd)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/urd/17b2fb34fac79ba7bc4b90f8e10e6a25bac3d396/urd
+  Pinned Ref:  17b2fb34fac79ba7bc4b90f8e10e6a25bac3d396
+  SHA-256:     3a3129d858c7c02d0ec5c8971f5b60842813dbe2513efaf7effd22842dcff4a3
+  Attribution: UniMorph Project (unimorph/urd)
+
+- Apertium Urdu Monodix (apertium-urd) (apertium-urd)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/apertium/apertium-urd/8d83e85d124c20697d1a44f0089a93fe34777c5a/apertium-urd.urd.dix
+  Pinned Ref:  8d83e85d124c20697d1a44f0089a93fe34777c5a
+  SHA-256:     5f52ec8267e6aaa5084933d47d63230c87622e65bf9bc106e931ec91459acf4c
+  Attribution: Apertium Project (apertium/apertium-urd)

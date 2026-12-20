@@ -158,9 +158,9 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
                     raise ValueError(f"Arabic pack missing compatibility matrix '{mat}'")
             extra["arabic_affixes"] = ar_affixes
             extra["arabic_stems"] = ar_stems
-        elif lang == "de":
+        elif lang in ("de", "en", "fa", "ur"):
             if form_count <= 0:
-                raise ValueError("German pack has 0 morph_forms")
+                raise ValueError(f"{lang} pack has 0 morph_forms")
             mwe_count = conn.execute("SELECT COUNT(*) FROM mwe_patterns").fetchone()[0]
             extra["mwe_patterns"] = mwe_count
     finally:

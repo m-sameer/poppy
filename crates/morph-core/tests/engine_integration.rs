@@ -18,12 +18,19 @@ fn open_nonexistent_packs_dir_returns_pack_not_found() {
 }
 
 #[test]
-fn loaded_packs_reports_de_and_ar_with_licenses() {
+fn loaded_packs_reports_all_five_languages_with_licenses() {
     let engine = open_test_engine();
     let packs = engine.loaded_packs();
     let langs: Vec<Language> = packs.iter().map(|p| p.language).collect();
-    assert!(langs.contains(&Language::De));
-    assert!(langs.contains(&Language::Ar));
+    for expected in [
+        Language::De,
+        Language::En,
+        Language::Ar,
+        Language::Fa,
+        Language::Ur,
+    ] {
+        assert!(langs.contains(&expected), "missing pack for {:?}", expected);
+    }
     for p in packs {
         assert_eq!(p.schema_version, "1.0.0");
         assert!(!p.licenses_summary.is_empty());
@@ -105,4 +112,42 @@ fn arabic_ambiguous_ktb_returns_both_broken_plural_and_verb() {
         .any(|p| p.lemma_unvocalized.as_deref() == Some("كتب"));
     assert!(has_broken_plural, "expected broken plural kitab in top-k");
     assert!(has_verb, "expected verb kataba in top-k");
+}
+
+#[test]
+fn auto_disambiguates_arabic_persian_and_urdu_with_context_and_fallback() {
+    let engine = open_test_engine();
+
+    // Urdu-exclusive codepoints immediately route to Urdu
+    let ur = engine
+        .analyze_with_context("لڑکوں", "لڑکوں نے کتاب پڑھی۔", None, None, 5)
+        .expect("ur auto");
+    assert_eq!(ur.detected_script, Script::Arabic);
+    assert_eq!(ur.language_candidates[0].language, Language::Ur);
+    assert_eq!(ur.parses[0].language, Language::Ur);
+
+    // Persian context + ZWNJ routes to Persian
+    let fa = engine
+        .analyze_with_context(
+            "نمی‌توانستم",
+            "بدون فرهنگ لغت نمی‌توانستم متن را بخوانم.",
+            None,
+            None,
+            5,
+        )
+        .expect("fa auto");
+    assert_eq!(fa.detected_script, Script::Arabic);
+    assert_eq!(fa.language_candidates[0].language, Language::Fa);
+    assert_eq!(fa.parses[0].language, Language::Fa);
+
+    // Ambiguous Perso-Arabic loanword 'کتاب' without context triggers multi-language fallback
+    let ambig = engine.analyze("کتاب", None, 10).expect("ambig kitab");
+    assert_eq!(ambig.detected_script, Script::Arabic);
+    let langs_returned: std::collections::HashSet<Language> =
+        ambig.parses.iter().map(|p| p.language).collect();
+    assert!(
+        langs_returned.contains(&Language::Fa) && langs_returned.contains(&Language::Ur),
+        "expected both FA and UR parses for isolated کتاب, got {:?}",
+        langs_returned
+    );
 }

@@ -1,0 +1,78 @@
+{
+  "lang": "fa",
+  "pack_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "built_at": "2026-12-20T16:03:07Z",
+  "total_bytes": 5878803,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT",
+  "datasets": [
+    {
+      "id": "kaikki-fa",
+      "name": "Kaikki.org Persian Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "d425896d1963647622358dd309ab0cc6dbbc557301421f505b8a8232d82454b5",
+      "size_bytes": 13640867
+    },
+    {
+      "id": "hazm-verbs",
+      "name": "Hazm Persian Verb Stems (verbs.dat)",
+      "url": "https://raw.githubusercontent.com/roshan-research/hazm/a399c8293c5165544aaef76ead78bda9f4275888/hazm/data/verbs.dat",
+      "pinned_ref": "a399c8293c5165544aaef76ead78bda9f4275888",
+      "license": "MIT",
+      "attribution": "Roshan Research / Sobhe (roshan-research/hazm)",
+      "sha256": "37e07804cb52d2afe03ccb5484c6d5e4cd0595f3e4684f3d10df23d90c6ae4d6",
+      "size_bytes": 13498
+    },
+    {
+      "id": "hazm-words",
+      "name": "Hazm Persian Word Frequency Lexicon (words.dat)",
+      "url": "https://raw.githubusercontent.com/roshan-research/hazm/a399c8293c5165544aaef76ead78bda9f4275888/hazm/data/words.dat",
+      "pinned_ref": "a399c8293c5165544aaef76ead78bda9f4275888",
+      "license": "MIT",
+      "attribution": "Roshan Research / Sobhe (roshan-research/hazm)",
+      "sha256": "e9e212a774beb05c1bfe2fe7646d068e11e093f78696fc23fbbc2baa2b795fe1",
+      "size_bytes": 3396078
+    },
+    {
+      "id": "unimorph-fas",
+      "name": "UniMorph Persian (fas)",
+      "url": "https://raw.githubusercontent.com/unimorph/fas/b0e4f832b6ffe5fc2457b8549c02525955b2ff97/fas",
+      "pinned_ref": "b0e4f832b6ffe5fc2457b8549c02525955b2ff97",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/fas)",
+      "sha256": "58e271562c184ed0bc38d85bf91e0d5427c32e4b5a55f2bf42bbdeb0843ca232",
+      "size_bytes": 2104724
+    },
+    {
+      "id": "apertium-pes",
+      "name": "Apertium Persian Monodix (apertium-pes)",
+      "url": "https://raw.githubusercontent.com/apertium/apertium-pes/16757db6a56aca9ab8b7c9391ebbaf8c1f939604/apertium-pes.pes.dix",
+      "pinned_ref": "16757db6a56aca9ab8b7c9391ebbaf8c1f939604",
+      "license": "GPL-3.0",
+      "attribution": "Apertium Project (apertium/apertium-pes)",
+      "sha256": "7b24269aeaea4e941ec719a44afaaa5c62dfa3e8244646ecfedc4071fb8680de",
+      "size_bytes": 1006385
+    }
+  ],
+  "files": {
+    "LICENSE-fa.txt": {
+      "size_bytes": 2281,
+      "sha256": "082f33e24a8aa7c17627a3df88a594159911d3730d40412de3eb82b1e2cfb8a1"
+    },
+    "lexicon.db": {
+      "size_bytes": 5189632,
+      "sha256": "534045564769874c98355aed443e78f9355768298fe104dda57579580779aeed"
+    },
+    "stems.fst": {
+      "size_bytes": 365580,
+      "sha256": "8401d52877663671c9d014b37f04796bff1ba2323dfa739af481f5bf762f979e"
+    },
+    "surface.fst": {
+      "size_bytes": 321310,
+      "sha256": "8a38fc3798b478869eeaafe00e9a8bcb548892d82cbb22bc11c3ee1592f0cac5"
+    }
+  }
+}
