@@ -1,5 +1,7 @@
 # Poppy
 
+[![CI](https://github.com/m-sameer/poppy/actions/workflows/ci.yml/badge.svg)](https://github.com/m-sameer/poppy/actions/workflows/ci.yml)
+
 **An offline-first, system-wide morphological popup dictionary for macOS and Android.**
 
 Select any word in any app and see its full morphological breakdown—morphemes, lemmas, English glosses, **UniMorph 4.0** tags, and Semitic roots & patterns—in under a millisecond, with **zero network calls**.
