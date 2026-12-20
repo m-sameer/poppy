@@ -112,8 +112,46 @@ pub fn analyze(
     if parses.is_empty() && n_chars >= 6 {
         parses.extend(analyze_classical_stacked(pack, &norm)?);
     }
+    if parses.is_empty() && n_chars >= 4 && norm.ends_with('ش') {
+        parses.extend(analyze_colloquial_neg_sh(pack, &norm)?);
+    }
 
     Ok(parses)
+}
+
+/// Fallback for colloquial Arabic (Egyptian/Levantine/Maghrebi) negation enclitic `-ش`
+/// (e.g. `تستصعبهاش` -> `تستصعبها` + `-ش`, `مبنحبهاش` -> `نحبها` + `-ش`).
+fn analyze_colloquial_neg_sh(
+    pack: &LoadedPack,
+    norm: &str,
+) -> Result<Vec<CandidateParse>, MorphError> {
+    let sh_len = 'ش'.len_utf8();
+    let without_sh = &norm[..norm.len() - sh_len];
+    let mut inner = analyze(pack, without_sh, None)?;
+    if inner.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sh_span = TextSpan::from_byte_range(norm, norm.len() - sh_len, norm.len());
+    for parse in &mut inner {
+        parse.morphemes.push(Morpheme {
+            morpheme_type: MorphemeType::Enclitic,
+            surface: "ش".to_string(),
+            citation: Some("ـش".to_string()),
+            gloss: "not (neg., colloquial)".to_string(),
+            span: Some(sh_span),
+            is_non_concatenative: false,
+            features: vec!["NEG".to_string()],
+        });
+        if !parse.unimorph_tags.iter().any(|t| t == "NEG") {
+            parse.unimorph_tags.push("NEG".to_string());
+        }
+        parse.score *= 0.85;
+        parse.notes = Some(match parse.notes.take() {
+            Some(existing) => format!("{existing}; colloquial negation -ش"),
+            None => "Colloquial Arabic negation enclitic -ش".to_string(),
+        });
+    }
+    Ok(inner)
 }
 
 /// Fallback for Classical/Qur'anic Arabic verbs with stacked interrogative proclitics
