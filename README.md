@@ -1,0 +1,189 @@
+# Poppy
+
+**An offline-first, system-wide morphological popup dictionary for macOS and Android.**
+
+Select any word in any app and see its full morphological breakdown—morphemes, lemmas, English glosses, **UniMorph 4.0** tags, and Semitic roots & patterns—in under a millisecond, with **zero network calls**.
+
+Supports **German (`de`)**, **English (`en`)**, **Arabic (`ar`)**, **Persian (`fa`)**, and **Urdu (`ur`)**.
+
+---
+
+## Highlights
+
+- **100% Offline & Private** — Zero HTTP clients, zero cloud APIs, zero telemetry. Every lexicon and finite-state transducer lives locally on disk and is memory-mapped (`mmap`).
+- **Sub-Millisecond Core Engine** — Written in pure Rust (`morph-core`), achieving **20–77 µs** per query in release benchmarks (well below the `< 20 ms` p99 budget).
+- **Genuine Linguistic Analysis** — No toy regex stemmers or hardcoded lookup tables. Handles concatenative compounds, separable verbs, non-concatenative Arabic roots & patterns, Persian `ZWNJ` restoration and light verbs, and Urdu *ezafe* and Nastaliq space-omission splitting.
+- **Native macOS & Android Shells** — Shared Rust core bridged via **UniFFI** to a SwiftUI/AppKit menu-bar floating popup on macOS (`⌘⇧D`) and a zero-permission `ACTION_PROCESS_TEXT` Jetpack Compose bottom sheet on Android.
+- **Accessible & BiDi-Safe UI** — Morpheme chips follow target-language reading order (LTR for `de`/`en`, RTL for `ar`/`fa`/`ur`), wrap every surface span in Unicode BiDi isolates (`FSI`/`PDI`), stack Arabic `Root` + `Pattern` badges vertically, and use Nastaliq-friendly line heights for Urdu.
+- **Compact, Licensed Data Packs** — Every compiled language pack is strictly `< 40 MB` on disk, verified by SHA-256 manifest, and cleanly separated from application code to respect copyleft/ShareAlike dataset licenses.
+
+---
+
+## What Poppy Analyzes
+
+| Language | Example Input | Decomposition | Lemma & Gloss | UniMorph 4.0 Tags |
+| :--- | :--- | :--- | :--- | :--- |
+| **German (`de`)** | `Arbeitsvertragsrecht` | `Arbeit` + `-s-` + `vertrag` + `-s-` + `recht` | `Arbeitsvertragsrecht` — *employment contract law* | `N;NEUT;SG;NOM` |
+| **German (`de`)** | `aufgemacht` | `auf-` + `ge-` + `mach` + `-t` | `aufmachen` — *to open* | `V;V.PTCP;PST` |
+| **English (`en`)** | `antidisestablishmentarianism` | `anti-` + `dis-` + `establish` + `-ment` + `-arian` + `-ism` | `establish` — *to establish* | `N;SG` |
+| **Arabic (`ar`)** | `وبكتابهم` | `و` + `ب` + `√ ك-ت-ب` / `فِعَال` + `هم` | `كِتَاب` — *book* | `N;MASC;SG;GEN;PSS3MP` |
+| **Arabic (`ar`)** | `كتب` | `√ ك-ت-ب` / `فُعُل` *(broken plural)* & `فَعَل` *(Form I past)* | `كِتَاب` (*books*) & `كَتَبَ` (*wrote*) | `N;MASC;PL` / `V;PST;3;MASC;SG` |
+| **Persian (`fa`)** | `كتابهايمان` | `کتاب` + `ها` + `ی` + `مان` *(Arabic `ك/ي` normalized, `ZWNJ` restored)* | `کتاب` — *book* | `N;PL;PSS1P` |
+| **Persian (`fa`)** | `انجام` *(with context `داد`)* | `انجام` *(light-verb MWE detection)* | `انجام دادن` — *to perform / carry out* | `N;SG` |
+| **Urdu (`ur`)** | `وزیرِاعظم` | `وزیر` + `ِ` *(ezafe)* + `اعظم` | `وزیرِاعظم` — *prime minister* | `N;MASC;SG;EZ` |
+| **Urdu (`ur`)** | `اسنے` | `اس` + `نے` *(Nastaliq space-omission split)* | `وہ` / `یہ` — *he/she/this (ergative)* | `PRON;3;SG;OBL;ERG` |
+
+---
+
+## Architecture
+
+Poppy enforces strict separation between build-time ETL, the shared Rust engine, the UniFFI bridge, and thin native UI shells:
+
+```mermaid
+flowchart LR
+    subgraph ETL["Build-Time Python ETL (data_pipeline/)"]
+        DS["Open-Source Datasets\nKaikki • UniMorph • DEMorphy\nCharSplit • CAMeL • Hazm • Apertium"]
+        PY["Normalize • Extract • Verify"]
+        PACK["packs/<lang>.pack/\nlexicon.db + *.fst + manifest.json"]
+        DS --> PY --> PACK
+    end
+
+    subgraph CORE["Shared Rust Core (crates/)"]
+        MC["morph-core\nScript & Context Disambiguation\nDE • EN • AR • FA • UR Analyzers"]
+        UF["morph-uniffi\nUniFFI Proc-Macro API"]
+        CLI["morph-cli\nInteractive CLI & Golden Runner"]
+        PACK -->|mmap + read-only SQLite| MC
+        MC --> UF
+        MC --> CLI
+    end
+
+    subgraph SHELLS["Native OS Shells (apps/)"]
+        MAC["macOS App (SwiftUI + AppKit)\nAXUIElement + Floating NSPanel"]
+        AND["Android App (Kotlin + Compose)\nACTION_PROCESS_TEXT + BottomSheet"]
+        UF -->|.xcframework| MAC
+        UF -->|cargo-ndk .so| AND
+    end
+```
+
+### Repository Structure
+
+```text
+poppy/
+├── SPEC.md                 # Architecture, schema, BiDi UI rules, and licensing spec
+├── ROADMAP.md              # 6-phase vertical-slice delivery plan
+├── AGENTS.md               # Engineering & linguistic integrity rules
+├── data_pipeline/          # Offline Python ETL builders & pack verifier (< 40 MB gate)
+├── crates/
+│   ├── morph-core/         # Pure-Rust morphological engine + Criterion benchmarks
+│   ├── morph-uniffi/       # UniFFI Swift & Kotlin bridge
+│   └── morph-cli/          # Headless CLI for lookup, pack inspection, and golden tests
+├── apps/
+│   ├── macos/              # macOS menu-bar app (AX capture, pasteboard fallback, NSPanel)
+│   └── android/            # Android ACTION_PROCESS_TEXT Compose app
+├── packs/                  # Compiled offline language packs (manifests & licenses tracked)
+├── scripts/                # Cross-platform build & golden-test scripts
+└── tests/
+    └── golden_tests.json   # Immutable 50-case linguistic oracle (10 cases per language)
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Rust** (1.80+ with `cargo`)
+- **Python 3.11+** (for building offline language packs)
+- **macOS build:** Xcode or Command Line Tools (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`)
+- **Android build:** Android SDK + NDK + `cargo-ndk` (`rustup target add aarch64-linux-android x86_64-linux-android`)
+
+### 1. Build Offline Language Packs
+
+Language pack binaries (`.db`, `.fst`) are gitignored and built reproducibly from pinned open-source datasets:
+
+```bash
+for lang in de en ar fa ur; do
+  python3 -m data_pipeline.build_pack --lang "$lang"
+  python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
+done
+```
+
+### 2. Query from the CLI
+
+```bash
+# Inspect loaded packs, sizes, and licenses
+cargo run --release -p morph-cli -- info --packs ./packs
+
+# Analyze words (with automatic script & language detection)
+cargo run --release -p morph-cli -- analyze --packs ./packs "Arbeitsvertragsrecht"
+cargo run --release -p morph-cli -- analyze --packs ./packs "وبكتابهم"
+cargo run --release -p morph-cli -- analyze --packs ./packs "کتاب"
+cargo run --release -p morph-cli -- analyze --packs ./packs --context "او این پژوهش را با دقت انجام داد." "انجام"
+```
+
+### 3. Run Tests & Benchmarks
+
+```bash
+# Python ETL & pack integrity tests
+pytest data_pipeline/tests
+
+# Rust formatting, linting, and unit/integration tests
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# 50-case linguistic golden oracle (de, en, ar, fa, ur)
+./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+
+# Release-mode latency benchmarks
+cargo bench -p morph-core
+```
+
+### 4. Build Native Apps
+
+**macOS:**
+```bash
+./scripts/build-macos.sh
+swift run --package-path apps/macos --build-system native PoppySmokeRunner
+./scripts/bundle-macos-app.sh
+```
+
+**Android:**
+```bash
+./scripts/build-android.sh
+cd apps/android && ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew assembleDebug testDebugUnitTest
+```
+
+---
+
+## Performance & Pack Budgets
+
+Measured locally on Apple Silicon (release builds):
+
+| Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
+| :--- | :---: | ---: | ---: | :---: |
+| German (`de.pack`) | **38.15 MB** | 80,281 | 274,574 forms | 29.8 – 74.2 µs |
+| English (`en.pack`) | **38.26 MB** | 90,000 | 240,622 forms | 38.9 µs |
+| Arabic (`ar.pack`) | **20.11 MB** | 36,753 | 3-part CAMeL tables + bitsets | 28.1 – 76.9 µs |
+| Persian (`fa.pack`) | **5.61 MB** | 29,472 | 39,655 forms + 783 MWEs | 20.7 µs |
+| Urdu (`ur.pack`) | **10.60 MB** | 16,441 | 119,086 forms | 44.0 µs |
+| **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
+
+- **50/50 golden test cases passing** across all 5 languages (`median = 577 µs`, `p99 = 4.19 ms`).
+
+---
+
+## Licensing & Dataset Attribution
+
+- **Poppy Source Code** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): Dual-licensed under **MIT OR Apache-2.0**.
+- **Compiled Language Packs** (`packs/<lang>.pack/`): Loaded dynamically at runtime from disk—never embedded into compiled binaries—to preserve clean data/code license isolation. Every pack includes a `LICENSE-<lang>.txt` file and embedded `pack_meta` attribution.
+
+| Language | Datasets Used | Licenses |
+| :--- | :--- | :--- |
+| **German (`de`)** | Kaikki.org German Wiktionary, UniMorph `deu`, DEMorphy, CharSplit | CC BY-SA 4.0 / GFDL, CC BY-SA 3.0, CC BY-SA 4.0, MIT |
+| **English (`en`)** | Kaikki.org English Wiktionary, UniMorph `eng` | CC BY-SA 4.0 / GFDL, CC BY-SA 3.0 |
+| **Arabic (`ar`)** | CAMeL Morph open MSA DB, Apertium `apertium-ara`, UniMorph `ara`, Kaikki.org Arabic Wiktionary | CC BY 4.0, GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
+| **Persian (`fa`)** | Hazm (`verbs.dat`, `words.dat`), Apertium `apertium-pes`, UniMorph `fas`, Kaikki.org Persian Wiktionary | MIT, GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
+| **Urdu (`ur`)** | Apertium `apertium-urd`, UniMorph `urd`, Kaikki.org Urdu Wiktionary | GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
+
+> Proprietary and non-commercial datasets (including LDC SAMA / `calima-msa-s31` and CLE Urdu) are explicitly excluded and enforced by automated checks in `data_pipeline/common/download.py` and `verify_pack.py`.
