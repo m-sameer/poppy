@@ -1,0 +1,108 @@
+use std::path::Path;
+
+use morph_core::schema::{Language, MorphError, MorphemeType, Script};
+use morph_core::Engine;
+
+fn open_test_engine() -> Engine {
+    let packs_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs");
+    Engine::open(&packs_dir).expect("packs/de.pack and packs/ar.pack must be present")
+}
+
+#[test]
+fn open_nonexistent_packs_dir_returns_pack_not_found() {
+    let err = match Engine::open("/nonexistent/poppy/packs") {
+        Ok(_) => panic!("expected PackNotFound error"),
+        Err(e) => e,
+    };
+    assert!(matches!(err, MorphError::PackNotFound { .. }));
+}
+
+#[test]
+fn loaded_packs_reports_de_and_ar_with_licenses() {
+    let engine = open_test_engine();
+    let packs = engine.loaded_packs();
+    let langs: Vec<Language> = packs.iter().map(|p| p.language).collect();
+    assert!(langs.contains(&Language::De));
+    assert!(langs.contains(&Language::Ar));
+    for p in packs {
+        assert_eq!(p.schema_version, "1.0.0");
+        assert!(!p.licenses_summary.is_empty());
+        assert!(p.size_bytes > 0);
+        assert!(p.size_bytes < 40 * 1024 * 1024);
+    }
+}
+
+#[test]
+fn auto_routes_german_and_arabic_without_language_hint() {
+    let engine = open_test_engine();
+
+    let de_resp = engine
+        .analyze("Arbeitsvertragsrecht", None, 5)
+        .expect("de analyze");
+    assert_eq!(de_resp.detected_script, Script::Latin);
+    assert_eq!(de_resp.parses[0].language, Language::De);
+    assert_eq!(de_resp.parses[0].morphemes.len(), 5);
+
+    let ar_resp = engine.analyze("وبكتابهم", None, 5).expect("ar analyze");
+    assert_eq!(ar_resp.detected_script, Script::Arabic);
+    assert_eq!(ar_resp.parses[0].language, Language::Ar);
+}
+
+#[test]
+fn utf8_and_utf16_spans_are_valid_for_multibyte_german_and_arabic() {
+    let engine = open_test_engine();
+
+    let de = engine
+        .analyze("Straßenverkehrsordnung", Some(Language::De), 5)
+        .expect("de analyze");
+    let parse = &de.parses[0];
+    let norm = &de.normalized_surface;
+    let total_utf16 = norm.encode_utf16().count() as u32;
+    for m in &parse.morphemes {
+        let sp = m.span.expect("span present");
+        assert!(sp.byte_start <= sp.byte_end);
+        assert!(sp.byte_end as usize <= norm.len());
+        assert!(sp.utf16_start <= sp.utf16_end);
+        assert!(sp.utf16_end <= total_utf16);
+    }
+
+    let ar = engine
+        .analyze("وبكتابهم", Some(Language::Ar), 5)
+        .expect("ar analyze");
+    let ar_parse = ar
+        .parses
+        .iter()
+        .find(|p| p.lemma_unvocalized.as_deref() == Some("كتاب"))
+        .expect("kitab parse present");
+    let root_chip = ar_parse
+        .morphemes
+        .iter()
+        .find(|m| m.morpheme_type == MorphemeType::Root)
+        .expect("root chip");
+    let pat_chip = ar_parse
+        .morphemes
+        .iter()
+        .find(|m| m.morpheme_type == MorphemeType::Pattern)
+        .expect("pattern chip");
+    assert!(root_chip.is_non_concatenative);
+    assert!(pat_chip.is_non_concatenative);
+    assert_eq!(root_chip.span, pat_chip.span);
+}
+
+#[test]
+fn arabic_ambiguous_ktb_returns_both_broken_plural_and_verb() {
+    let engine = open_test_engine();
+    let resp = engine
+        .analyze("كتب", Some(Language::Ar), 10)
+        .expect("ar ktb");
+    let has_broken_plural = resp.parses.iter().any(|p| {
+        p.lemma_unvocalized.as_deref() == Some("كتاب")
+            && p.notes.as_deref() == Some("Broken plural")
+    });
+    let has_verb = resp
+        .parses
+        .iter()
+        .any(|p| p.lemma_unvocalized.as_deref() == Some("كتب"));
+    assert!(has_broken_plural, "expected broken plural kitab in top-k");
+    assert!(has_verb, "expected verb kataba in top-k");
+}

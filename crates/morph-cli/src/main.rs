@@ -1,0 +1,434 @@
+use std::collections::HashSet;
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use morph_core::normalize::normalize_arabic;
+use morph_core::schema::{CandidateParse, Language, MorphemeType};
+use morph_core::Engine;
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct GoldenSuite {
+    cases: Vec<GoldenCase>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GoldenCase {
+    id: String,
+    language: String,
+    surface: String,
+    context: String,
+    expected_top_k_lemmas: Vec<String>,
+    expected_morphemes: Vec<ExpectedMorpheme>,
+    expected_unimorph_tags: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ExpectedMorpheme {
+    #[serde(rename = "type")]
+    mtype: String,
+    surface: String,
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        print_usage();
+        return ExitCode::from(2);
+    }
+
+    match args[0].as_str() {
+        "analyze" => cmd_analyze(&args[1..]),
+        "info" => cmd_info(&args[1..]),
+        "golden" => cmd_golden(&args[1..]),
+        "-h" | "--help" | "help" => {
+            print_usage();
+            ExitCode::SUCCESS
+        }
+        other => {
+            eprintln!("Unknown subcommand: {other}");
+            print_usage();
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn print_usage() {
+    eprintln!(
+        "Usage:\n  \
+         morph-cli info --packs <DIR>\n  \
+         morph-cli analyze --packs <DIR> [--lang <CODE>] [--context <TEXT>] [--max <K>] [--json] <SURFACE>\n  \
+         morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
+    );
+}
+
+fn cmd_info(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--packs" && i + 1 < args.len() {
+            packs_dir = PathBuf::from(&args[i + 1]);
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+
+    let engine = match Engine::open(&packs_dir) {
+        Ok(e) => e,
+        Err(err) => {
+            eprintln!("Error opening packs: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    for info in engine.loaded_packs() {
+        println!(
+            "{} v{} (schema {}) | {:.2} MB | {}",
+            info.language.as_code(),
+            info.pack_version,
+            info.schema_version,
+            info.size_bytes as f64 / (1024.0 * 1024.0),
+            info.licenses_summary
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_analyze(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut lang_hint: Option<Language> = None;
+    let mut context = String::new();
+    let mut max_parses: u8 = 10;
+    let mut as_json = false;
+    let mut surface: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--packs" if i + 1 < args.len() => {
+                packs_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--lang" if i + 1 < args.len() => {
+                lang_hint = Language::parse_code(&args[i + 1]);
+                i += 2;
+            }
+            "--context" if i + 1 < args.len() => {
+                context = args[i + 1].clone();
+                i += 2;
+            }
+            "--max" if i + 1 < args.len() => {
+                max_parses = args[i + 1].parse().unwrap_or(10);
+                i += 2;
+            }
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            other if !other.starts_with("--") => {
+                surface = Some(other.to_string());
+                i += 1;
+            }
+            other => {
+                eprintln!("Unknown option: {other}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let Some(surface) = surface else {
+        eprintln!("Missing <SURFACE> argument.");
+        print_usage();
+        return ExitCode::from(2);
+    };
+
+    let engine = match Engine::open(&packs_dir) {
+        Ok(e) => e,
+        Err(err) => {
+            eprintln!("Error opening packs: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let resp = match engine.analyze_with_context(&surface, &context, None, lang_hint, max_parses) {
+        Ok(r) => r,
+        Err(err) => {
+            eprintln!("Analysis failed: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&resp).expect("serialize AnalysisResponse")
+        );
+    } else {
+        println!(
+            "Query: {} (norm: {}, script: {:?}, {} µs)",
+            resp.query_surface, resp.normalized_surface, resp.detected_script, resp.elapsed_us
+        );
+        for p in &resp.parses {
+            let chips: Vec<String> = p
+                .morphemes
+                .iter()
+                .map(|m| format!("[{:?}:{} ({})]", m.morpheme_type, m.surface, m.gloss))
+                .collect();
+            println!(
+                "  #{:2} [{} {:.2}] {} ({:?}) — \"{}\" | tags=[{}]",
+                p.rank,
+                p.language.as_code(),
+                p.score,
+                p.lemma,
+                p.pos,
+                p.gloss,
+                p.unimorph_tags.join(";")
+            );
+            println!("      morphemes: {}", chips.join(" + "));
+            if let Some(n) = &p.notes {
+                println!("      note: {n}");
+            }
+        }
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn cmd_golden(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut oracle_path = PathBuf::from("tests/golden_tests.json");
+    let mut langs_filter: HashSet<String> = HashSet::new();
+    let mut max_parses: u8 = 10;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--packs" if i + 1 < args.len() => {
+                packs_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--oracle" if i + 1 < args.len() => {
+                oracle_path = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--langs" if i + 1 < args.len() => {
+                for l in args[i + 1].split(',') {
+                    let trimmed = l.trim().to_ascii_lowercase();
+                    if !trimmed.is_empty() {
+                        langs_filter.insert(trimmed);
+                    }
+                }
+                i += 2;
+            }
+            "--max" if i + 1 < args.len() => {
+                max_parses = args[i + 1].parse().unwrap_or(10);
+                i += 2;
+            }
+            _ => {
+                i += 1;
+            }
+        }
+    }
+
+    let raw = match fs::read_to_string(&oracle_path) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("Failed reading oracle {}: {err}", oracle_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let suite: GoldenSuite = match serde_json::from_str(&raw) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("Failed parsing oracle JSON: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let engine = match Engine::open(&packs_dir) {
+        Ok(e) => e,
+        Err(err) => {
+            eprintln!("Failed opening packs: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut total = 0usize;
+    let mut passed = 0usize;
+    let mut latencies_us: Vec<u64> = Vec::new();
+
+    for case in &suite.cases {
+        if !langs_filter.is_empty() && !langs_filter.contains(&case.language) {
+            continue;
+        }
+        total += 1;
+        let lang = Language::parse_code(&case.language);
+        let resp =
+            match engine.analyze_with_context(&case.surface, &case.context, None, lang, max_parses)
+            {
+                Ok(r) => r,
+                Err(err) => {
+                    eprintln!("[FAIL] {} ({}): engine error: {err}", case.id, case.surface);
+                    continue;
+                }
+            };
+        latencies_us.push(resp.elapsed_us);
+
+        let result = verify_case(case, &resp.parses);
+        match result {
+            Ok(()) => {
+                passed += 1;
+                println!(
+                    "[PASS] {} ({}) — {} parses in {} µs",
+                    case.id,
+                    case.surface,
+                    resp.parses.len(),
+                    resp.elapsed_us
+                );
+            }
+            Err(reason) => {
+                eprintln!("[FAIL] {} ({}): {reason}", case.id, case.surface);
+                for p in resp.parses.iter().take(5) {
+                    let ms: Vec<String> = p
+                        .morphemes
+                        .iter()
+                        .map(|m| format!("{:?}:{}", m.morpheme_type, m.surface))
+                        .collect();
+                    eprintln!(
+                        "       got #{}: lemma={} ({:?}) tags=[{}] morphs=[{}]",
+                        p.rank,
+                        p.lemma,
+                        p.pos,
+                        p.unimorph_tags.join(";"),
+                        ms.join(" + ")
+                    );
+                }
+            }
+        }
+    }
+
+    latencies_us.sort_unstable();
+    let median = latencies_us
+        .get(latencies_us.len() / 2)
+        .copied()
+        .unwrap_or(0);
+    let p99_idx = ((latencies_us.len() as f64) * 0.99).ceil() as usize;
+    let p99 = latencies_us
+        .get(
+            p99_idx
+                .saturating_sub(1)
+                .min(latencies_us.len().saturating_sub(1)),
+        )
+        .copied()
+        .unwrap_or(0);
+
+    println!("\nGolden summary: {passed}/{total} passed | median={median} µs | p99={p99} µs");
+
+    if passed == total && total > 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn verify_case(case: &GoldenCase, parses: &[CandidateParse]) -> Result<(), String> {
+    if parses.is_empty() {
+        return Err("no parses returned".to_string());
+    }
+
+    let is_ar = case.language == "ar";
+
+    // 1. Check expected_top_k_lemmas:
+    // For Arabic, expected_top_k_lemmas lists vocalized + unvocalized pairs (e.g. ["كِتَاب", "كتاب"]
+    // or for ambiguous ar-07: ["كِتَاب", "كَتَبَ", "كتاب", "كتب"]). Group by normalized form and
+    // require every distinct expected lemma group to appear in top-k parses.
+    let mut expected_groups: Vec<String> = Vec::new();
+    for exp in &case.expected_top_k_lemmas {
+        let key = if is_ar {
+            normalize_arabic(exp)
+        } else {
+            exp.clone()
+        };
+        if !expected_groups.contains(&key) {
+            expected_groups.push(key);
+        }
+    }
+
+    let mut missing_lemmas = Vec::new();
+    for group in &expected_groups {
+        let found = parses.iter().any(|p| {
+            if is_ar {
+                normalize_arabic(&p.lemma) == *group
+                    || p.lemma_unvocalized
+                        .as_deref()
+                        .is_some_and(|u| normalize_arabic(u) == *group)
+            } else {
+                p.lemma == *group
+            }
+        });
+        if !found {
+            missing_lemmas.push(group.clone());
+        }
+    }
+    if !missing_lemmas.is_empty() {
+        return Err(format!(
+            "missing expected lemma(s) in top-k: {:?}",
+            missing_lemmas
+        ));
+    }
+
+    // 2 & 3. Find a parse matching expected_morphemes AND expected_unimorph_tags.
+    let mut morph_matched = false;
+    let mut tag_matched = false;
+
+    for p in parses {
+        let m_ok = morphemes_match(&case.expected_morphemes, &p.morphemes);
+        let t_ok = case
+            .expected_unimorph_tags
+            .iter()
+            .all(|et| p.unimorph_tags.iter().any(|at| at == et));
+        if m_ok {
+            morph_matched = true;
+        }
+        if t_ok {
+            tag_matched = true;
+        }
+        if m_ok && t_ok {
+            return Ok(());
+        }
+    }
+
+    if !morph_matched {
+        let exp_desc: Vec<String> = case
+            .expected_morphemes
+            .iter()
+            .map(|m| format!("{}:{}", m.mtype, m.surface))
+            .collect();
+        return Err(format!(
+            "no parse matched expected_morphemes [{}]",
+            exp_desc.join(" + ")
+        ));
+    }
+    if !tag_matched {
+        return Err(format!(
+            "no parse matched expected_unimorph_tags {:?}",
+            case.expected_unimorph_tags
+        ));
+    }
+    Err(
+        "morphemes and unimorph_tags matched different parses rather than the same parse"
+            .to_string(),
+    )
+}
+
+fn morphemes_match(expected: &[ExpectedMorpheme], actual: &[morph_core::schema::Morpheme]) -> bool {
+    if expected.len() != actual.len() {
+        return false;
+    }
+    expected.iter().zip(actual.iter()).all(|(e, a)| {
+        MorphemeType::parse_str(&e.mtype) == a.morpheme_type && e.surface == a.surface
+    })
+}

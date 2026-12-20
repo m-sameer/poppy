@@ -1,0 +1,72 @@
+{
+  "lang": "de",
+  "pack_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "built_at": "2026-12-20T14:08:04Z",
+  "total_bytes": 39998635,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT",
+  "datasets": [
+    {
+      "id": "kaikki-de",
+      "name": "Kaikki.org German Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/German/kaikki.org-dictionary-German.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "e16ea346863a1d0bc9e0533f83015b3847ec8b0a065ad2620b76a19bb005b520",
+      "size_bytes": 99294210
+    },
+    {
+      "id": "unimorph-deu",
+      "name": "UniMorph German (deu)",
+      "url": "https://raw.githubusercontent.com/unimorph/deu/d226d2112d3490d8f04ece10d4538123d4297a39/deu",
+      "pinned_ref": "d226d2112d3490d8f04ece10d4538123d4297a39",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/deu)",
+      "sha256": "8bc98487e3caf86188e2c072ebf2dc734f2ca35afef016bb399eb5a43e69d7c0",
+      "size_bytes": 18932560
+    },
+    {
+      "id": "demorphy-dict",
+      "name": "DEMorphy / german-morph-dictionaries",
+      "url": "https://raw.githubusercontent.com/DuyguA/german-morph-dictionaries/1780890c0fd25a989201c96000af323cd201fa5c/morf_dict.zip",
+      "pinned_ref": "1780890c0fd25a989201c96000af323cd201fa5c",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Duygu Altinok, DEMorphy / german-morph-dictionaries",
+      "sha256": "842e0b2f922e74afbc5961154c6e7935605ac8abbeb8af2fc83e4940db86af52",
+      "size_bytes": 37769545
+    },
+    {
+      "id": "charsplit-de",
+      "name": "CharSplit German Compound Splitter Model",
+      "url": "https://raw.githubusercontent.com/dtuggener/CharSplit/9710624ef0b0df0edd12a721c33533ff1d07b557/charsplit/ngram_probs.json",
+      "pinned_ref": "9710624ef0b0df0edd12a721c33533ff1d07b557",
+      "license": "MIT",
+      "attribution": "Don Tuggener, CharSplit (dtuggener/CharSplit)",
+      "sha256": "b145f5fba901698479d3e889255cf9342fe7e6c3593f80f7dc1932d1759be7bf",
+      "size_bytes": 40447815
+    }
+  ],
+  "files": {
+    "LICENSE-de.txt": {
+      "size_bytes": 1895,
+      "sha256": "4a5cdda8ba9d92eb467f9c5a0d8b6145dd78df184bfbe42a601367167acf7df9"
+    },
+    "charsplit.fst": {
+      "size_bytes": 2787329,
+      "sha256": "6f14e45117a720394774a45f4e68c77384d8cb1593b609c81b3286fccd796344"
+    },
+    "lexicon.db": {
+      "size_bytes": 34332672,
+      "sha256": "3813a91a76febeb951a74a7bdb4479bf08bf109c2ac0a930d4338a24aa6e7c95"
+    },
+    "stems.fst": {
+      "size_bytes": 935907,
+      "sha256": "cd31c360d1e9f7b32497990cb514cdee693f21fc509059abbcea222a0df52803"
+    },
+    "surface.fst": {
+      "size_bytes": 1940832,
+      "sha256": "a65ba3da407f6a9756acc7dd1efd9c0e80fe81bf6985ea1b0ef731e2ccecef3d"
+    }
+  }
+}

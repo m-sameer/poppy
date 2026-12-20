@@ -1,0 +1,20 @@
+# Rust build artifacts
+/target/
+data_pipeline/tools/fst_builder/target/
+
+# Python build/test/cache artifacts
+data_pipeline/.venv/
+data_pipeline/.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Compiled offline pack binaries (manifests and licenses remain tracked per SPEC.md §2)
+packs/*.pack/*.db
+packs/*.pack/*.fst
+packs/*.pack/*.rfst
+packs/*.pack/*.hfstol
+
+# OS / editor noise
+.DS_Store

@@ -1,0 +1,489 @@
+//! Arabic (`ar`) 3-part morphological analyzer (`SPEC.md §4.2`).
+//!
+//! Implements the CAMeL Morph / Buckwalter 3-part architecture:
+//! 1. Enumerate valid prefix/proclitic strings `P` via in-memory prefix map
+//! 2. Enumerate valid suffix/enclitic strings `S` via in-memory suffix map
+//! 3. Look up remaining stem `M` in `stems.fst` -> `arabic_stems` (with `ة <-> ت` alternation)
+//! 4. Verify `(P.cat, M.cat) ∈ AB`, `(M.cat, S.cat) ∈ BC`, `(P.cat, S.cat) ∈ AC` in O(1) bitsets
+//! 5. Emit non-concatenative `Root` + `Pattern` chips and retain ambiguous parses ranked by score
+
+use unicode_normalization::UnicodeNormalization;
+
+use crate::normalize::{normalize_arabic, strip_arabic_diacritics};
+use crate::pack::{ArabicAffixRow, ArabicStemRow, LoadedPack};
+use crate::schema::{
+    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+};
+
+pub fn analyze(
+    pack: &LoadedPack,
+    surface: &str,
+    _context: Option<&str>,
+) -> Result<Vec<CandidateParse>, MorphError> {
+    let tables = match &pack.arabic_tables {
+        Some(t) => t,
+        None => return Ok(Vec::new()),
+    };
+
+    let unvoc_exact = strip_arabic_diacritics(surface);
+    let norm = normalize_arabic(&unvoc_exact);
+    if norm.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let char_offsets: Vec<usize> = norm
+        .char_indices()
+        .map(|(idx, _)| idx)
+        .chain(std::iter::once(norm.len()))
+        .collect();
+    let n_chars = char_offsets.len() - 1;
+
+    let max_p = tables.max_prefix_chars.min(n_chars.saturating_sub(1));
+    let mut parses: Vec<CandidateParse> = Vec::new();
+
+    for p_chars in 0..=max_p {
+        let p_end_byte = char_offsets[p_chars];
+        let prefix_str = &norm[..p_end_byte];
+        let Some(prefix_rows) = tables.prefixes.get(prefix_str) else {
+            continue;
+        };
+
+        let remaining_chars = n_chars - p_chars;
+        let max_s = tables
+            .max_suffix_chars
+            .min(remaining_chars.saturating_sub(1));
+
+        for s_chars in 0..=max_s {
+            let s_start_char = n_chars - s_chars;
+            let s_start_byte = char_offsets[s_start_char];
+            let suffix_str = &norm[s_start_byte..];
+            let Some(suffix_rows) = tables.suffixes.get(suffix_str) else {
+                continue;
+            };
+
+            let stem_str = &norm[p_end_byte..s_start_byte];
+            if stem_str.is_empty() {
+                continue;
+            }
+
+            // Query stems.fst -> arabic_stems, including `ت -> ة` alternation before suffixes.
+            let mut stem_rows = pack.lookup_arabic_stems(stem_str)?;
+            if s_chars > 0 && stem_str.ends_with('ت') {
+                let mut alt = stem_str[..stem_str.len() - 'ت'.len_utf8()].to_string();
+                alt.push('ة');
+                stem_rows.extend(pack.lookup_arabic_stems(&alt)?);
+            }
+            if stem_rows.is_empty() {
+                continue;
+            }
+
+            let stem_span = TextSpan::from_byte_range(&norm, p_end_byte, s_start_byte);
+
+            for stem in &stem_rows {
+                for pref in prefix_rows {
+                    if !tables.compat_ab.is_compatible(pref.cat_id, stem.cat_id) {
+                        continue;
+                    }
+                    for suff in suffix_rows {
+                        if !tables.compat_bc.is_compatible(stem.cat_id, suff.cat_id) {
+                            continue;
+                        }
+                        if !tables.compat_ac.is_compatible(pref.cat_id, suff.cat_id) {
+                            continue;
+                        }
+
+                        let parse = build_arabic_parse(
+                            &norm,
+                            &unvoc_exact,
+                            p_end_byte,
+                            s_start_byte,
+                            stem_span,
+                            pref,
+                            stem,
+                            suff,
+                        );
+                        parses.push(parse);
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(parses)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_arabic_parse(
+    norm: &str,
+    unvoc_exact: &str,
+    p_end_byte: usize,
+    s_start_byte: usize,
+    stem_span: TextSpan,
+    pref: &ArabicAffixRow,
+    stem: &ArabicStemRow,
+    suff: &ArabicAffixRow,
+) -> CandidateParse {
+    let mut morphemes: Vec<Morpheme> =
+        Vec::with_capacity(pref.morphemes.len() + suff.morphemes.len() + 2);
+
+    // 1. Prefix / Proclitic morphemes (skipping CAMeL "(null)" placeholders).
+    let is_lil_assimilation = pref.surface_norm == "لل"
+        && pref.morphemes.len() == 2
+        && pref.morphemes[0].surface == "ل"
+        && pref.morphemes[1].surface == "ال";
+    let mut p_cursor = 0usize;
+    for (idx, pm) in pref.morphemes.iter().enumerate() {
+        if pm.surface == "(null)" || pm.surface.is_empty() {
+            continue;
+        }
+        let m_surf = if is_lil_assimilation && idx == 1 {
+            // Orthographic reduction of li- + al- -> lil- in Arabic (`SPEC.md §4.2`).
+            "ل".to_string()
+        } else {
+            normalize_affix_display(&pm.surface)
+        };
+        let span_end = (p_cursor + m_surf.len()).min(p_end_byte);
+        let span = TextSpan::from_byte_range(norm, p_cursor, span_end);
+        p_cursor = span_end;
+        morphemes.push(Morpheme {
+            morpheme_type: MorphemeType::parse_str(&pm.mtype),
+            surface: m_surf,
+            citation: pm.citation.clone(),
+            gloss: if is_lil_assimilation && idx == 1 {
+                "DEF (al- assimilated)".to_string()
+            } else {
+                pm.gloss.clone()
+            },
+            span: Some(span),
+            is_non_concatenative: false,
+            features: Vec::new(),
+        });
+    }
+
+    // Clean CAMeL verb lemma suffix (e.g. `كَتَب-ُ` -> `كَتَبَ`, unvocalized `كتب`).
+    let (clean_lemma, clean_lemma_unvoc) = clean_camel_lemma(&stem.lemma, stem.pos);
+
+    // 2. Stem slot: non-concatenative Root + Pattern when available, otherwise Stem chip.
+    let raw_pattern = stem
+        .stem_pattern
+        .as_deref()
+        .or(stem.lemma_pattern.as_deref());
+    let pattern_val = raw_pattern
+        .map(|p| canonicalize_arabic_pattern(p, &stem.vocalized, &pref.morphemes, stem.pos));
+
+    if let (Some(root_str), Some(pat_str)) = (stem.root.as_ref(), pattern_val.as_ref()) {
+        morphemes.push(Morpheme {
+            morpheme_type: MorphemeType::Root,
+            surface: root_str.clone(),
+            citation: Some(root_str.clone()),
+            gloss: short_gloss(&stem.gloss, root_str),
+            span: Some(stem_span),
+            is_non_concatenative: true,
+            features: Vec::new(),
+        });
+        morphemes.push(Morpheme {
+            morpheme_type: MorphemeType::Pattern,
+            surface: pat_str.clone(),
+            citation: Some(pat_str.clone()),
+            gloss: if stem.is_broken_plural {
+                "broken plural".to_string()
+            } else {
+                "pattern".to_string()
+            },
+            span: Some(stem_span),
+            is_non_concatenative: true,
+            features: Vec::new(),
+        });
+    } else {
+        let stem_surf = strip_arabic_diacritics(&stem.vocalized);
+        morphemes.push(Morpheme {
+            morpheme_type: MorphemeType::Stem,
+            surface: if stem_surf.is_empty() {
+                stem.surface_norm.clone()
+            } else {
+                stem_surf
+            },
+            citation: Some(clean_lemma.clone()),
+            gloss: short_gloss(&stem.gloss, &clean_lemma),
+            span: Some(stem_span),
+            is_non_concatenative: false,
+            features: Vec::new(),
+        });
+    }
+
+    // 3. Suffix / Enclitic morphemes (skipping CAMeL "(null)" placeholders).
+    let mut s_cursor = s_start_byte;
+    let suff_has_pron_enclitic = suff
+        .unimorph_tags
+        .iter()
+        .any(|t| t.starts_with("PSS") || t.starts_with("ACC"));
+    for sm in &suff.morphemes {
+        if sm.surface == "(null)" || sm.surface.is_empty() {
+            continue;
+        }
+        let m_surf = normalize_affix_display(&sm.surface);
+        let span_end = (s_cursor + m_surf.len()).min(norm.len());
+        let span = TextSpan::from_byte_range(norm, s_cursor, span_end);
+        s_cursor = span_end;
+        let mut mtype = MorphemeType::parse_str(&sm.mtype);
+        let g_low = sm.gloss.to_ascii_lowercase();
+        if mtype == MorphemeType::Suffix
+            && (g_low.contains("do:")
+                || g_low.contains("pron")
+                || (suff_has_pron_enclitic && is_arabic_pronominal_enclitic(&m_surf)))
+        {
+            mtype = MorphemeType::Enclitic;
+        }
+        morphemes.push(Morpheme {
+            morpheme_type: mtype,
+            surface: m_surf,
+            citation: sm.citation.clone(),
+            gloss: sm.gloss.clone(),
+            span: Some(span),
+            is_non_concatenative: false,
+            features: Vec::new(),
+        });
+    }
+
+    // 4. Merge UniMorph tags from stem, prefix, and suffix.
+    let mut tags: Vec<String> = Vec::new();
+    let mut push_tag = |t: &str| {
+        if !t.is_empty() && !tags.iter().any(|x| x == t) {
+            tags.push(t.to_string());
+        }
+    };
+    for t in stem.unimorph_tags.split(';') {
+        push_tag(t);
+    }
+    for t in &pref.unimorph_tags {
+        push_tag(t);
+    }
+    for t in &suff.unimorph_tags {
+        push_tag(t);
+    }
+
+    // Extract gender/number/case from CAMeL nominal suffix Buckwalter tags (e.g. nsuff_fem_pl, nsuff_masc_pl_nom).
+    for sm in &suff.morphemes {
+        let g = sm.gloss.to_ascii_lowercase();
+        if g.contains("nsuff_fem_pl") {
+            push_tag("N");
+            push_tag("FEM");
+            push_tag("PL");
+        } else if g.contains("nsuff_masc_pl") {
+            push_tag("MASC");
+            push_tag("PL");
+            if g.contains("_nom") {
+                push_tag("NOM");
+            } else if g.contains("_gen") {
+                push_tag("GEN");
+            } else if g.contains("_acc") {
+                push_tag("ACC");
+            }
+        } else if g.contains("nsuff_fem_sg") {
+            push_tag("FEM");
+            push_tag("SG");
+        } else if g.contains("nsuff_masc_du") {
+            push_tag("MASC");
+            push_tag("DU");
+        } else if g.contains("nsuff_fem_du") {
+            push_tag("FEM");
+            push_tag("DU");
+        }
+    }
+
+    // Default nominal number/gender for unmarked singular Arabic nouns (`SPEC.md §4.2`).
+    drop(push_tag);
+    if stem.pos == PartOfSpeech::Noun {
+        if !tags
+            .iter()
+            .any(|t| matches!(t.as_str(), "SG" | "PL" | "DU"))
+        {
+            tags.push("SG".to_string());
+        }
+        if !tags.iter().any(|t| matches!(t.as_str(), "MASC" | "FEM")) {
+            if clean_lemma_unvoc.ends_with('ة') {
+                tags.push("FEM".to_string());
+            } else {
+                tags.push("MASC".to_string());
+            }
+        }
+    }
+
+    // Propagate definite/genitive/number/case signals from proclitics & suffixes when not already set.
+    let has_prep_proclitic = pref
+        .morphemes
+        .iter()
+        .any(|m| m.mtype == "Proclitic" && matches!(m.surface.as_str(), "ب" | "ل" | "ك"));
+    if has_prep_proclitic && stem.pos == PartOfSpeech::Noun && !tags.iter().any(|t| t == "GEN") {
+        // Prepositional proclitics govern genitive case in MSA.
+        tags.retain(|t| !matches!(t.as_str(), "NOM" | "ACC"));
+        tags.push("GEN".to_string());
+    }
+    let has_def_proclitic = pref.morphemes.iter().any(|m| {
+        m.mtype == "Proclitic"
+            && (m.surface == "ال"
+                || (m.surface == "ل" && m.gloss.to_ascii_lowercase().contains("the")))
+    });
+    if has_def_proclitic && !tags.iter().any(|t| t == "DEF") {
+        tags.push("DEF".to_string());
+    }
+
+    // If verb has future proclitic `س`, prefer FUT over PRS.
+    if tags.iter().any(|t| t == "FUT") {
+        tags.retain(|t| t != "PRS");
+    }
+
+    // 5. Composite scoring:
+    // - Lexicon log-frequency
+    // - Exact unvocalized orthographic match bonus (preserves hamza أ/إ/آ and ى!)
+    // - Simplicity preference (whole-stem parses beat spurious proclitic/suffix splits)
+    let reconstructed_unvoc = format!(
+        "{}{}{}",
+        strip_arabic_diacritics(&pref.vocalized),
+        strip_arabic_diacritics(&stem.vocalized),
+        strip_arabic_diacritics(&suff.vocalized)
+    );
+    let exact_ortho_bonus = if reconstructed_unvoc == unvoc_exact {
+        0.35
+    } else {
+        0.0
+    };
+
+    let freq_term = ((stem.log_freq + 10.0) / 16.0).clamp(0.0, 0.40);
+    let affix_count = morphemes
+        .iter()
+        .filter(|m| {
+            matches!(
+                m.morpheme_type,
+                MorphemeType::Proclitic
+                    | MorphemeType::Prefix
+                    | MorphemeType::Suffix
+                    | MorphemeType::Enclitic
+            )
+        })
+        .count();
+    let simplicity = -0.06 * (affix_count as f32);
+    let root_bonus = if stem.root.is_some() { 0.05 } else { 0.0 };
+    let score = (0.45 + freq_term + exact_ortho_bonus + stem.score_prior + root_bonus + simplicity)
+        .clamp(0.05, 1.0);
+
+    let notes = if stem.is_broken_plural {
+        Some("Broken plural".to_string())
+    } else {
+        None
+    };
+
+    CandidateParse {
+        rank: 0,
+        language: Language::Ar,
+        score,
+        lemma: clean_lemma,
+        lemma_unvocalized: Some(clean_lemma_unvoc),
+        pos: stem.pos,
+        gloss: stem.gloss.clone(),
+        root: stem.root.clone(),
+        pattern: pattern_val,
+        morphemes,
+        unimorph_tags: tags,
+        notes,
+    }
+}
+
+/// Strip CAMeL verb stem-vowel annotations (e.g. `كَتَب-ُ` -> `كَتَبَ`, unvocalized `كتب`).
+fn clean_camel_lemma(raw_lemma: &str, pos: PartOfSpeech) -> (String, String) {
+    let base = raw_lemma.split('-').next().unwrap_or(raw_lemma).trim();
+    let mut vocalized = base.to_string();
+    // Form I/derived Arabic verb citation forms end with final fatha when stripped of CAMeL `-u/-a/-i`.
+    if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && !vocalized.ends_with('\u{064E}') {
+        vocalized.push('\u{064E}');
+    }
+    let unvoc = normalize_arabic(&vocalized);
+    (vocalized, unvoc)
+}
+
+/// Canonicalize CAMeL Arabic wazn templates into standard fully-vocalized Arabic patterns:
+/// - Inserts implicit fatha (`َ`) before long alif (`ا`) when preceded by an unvoweled consonant
+///   (e.g. `فِعال` -> `فِعَال`, `مَفاعِل` -> `مَفَاعِل`, `اِسْتِفْعال` -> `اِسْتِفْعَال`).
+/// - Normalizes shadda + vowel order and restores implicit fatha after shadda (`تَفَعّل` -> `تَفَعَّل`).
+/// - For Form I imperfective stems (`فَعَل` with verbal prefix `أ`/`ي`/`ت`/`ن`), derives the
+///   imperfective template from the prefix + stem vocalization (e.g. `أ` + `كْتُب` -> `أَفْعُل`).
+fn canonicalize_arabic_pattern(
+    raw_pattern: &str,
+    stem_vocalized: &str,
+    pref_morphemes: &[crate::pack::RawMorphemeJson],
+    pos: PartOfSpeech,
+) -> String {
+    // Handle Form I imperfective pattern (e.g. prefix `أَ` + stem `كْتُب` -> `أَفْعُل`).
+    if pos == PartOfSpeech::Verb && raw_pattern == "فَعَل" {
+        if let Some(iv_pref) = pref_morphemes.iter().find(|m| m.mtype == "Prefix") {
+            let stem_chars: Vec<char> = stem_vocalized.chars().collect();
+            // Extract medial vowel on C2 from vocalized Form I imperfect stem (e.g. كْتُب -> damma ُ).
+            let mut vowels = Vec::new();
+            for &ch in &stem_chars {
+                if matches!(ch, '\u{064E}' | '\u{064F}' | '\u{0650}') {
+                    vowels.push(ch);
+                }
+            }
+            if let Some(&medial_v) = vowels.last() {
+                let p_surf = iv_pref.surface.as_str();
+                if matches!(p_surf, "أ" | "ي" | "ت" | "ن") {
+                    return format!("{p_surf}\u{064E}ف\u{0652}ع{medial_v}ل");
+                }
+            }
+        }
+    }
+
+    let chars: Vec<char> = raw_pattern.chars().collect();
+    let mut out = String::with_capacity(raw_pattern.len() + 6);
+    for (i, &ch) in chars.iter().enumerate() {
+        // Insert implicit fatha before long alif (`ا`) if preceded by an unvoweled consonant.
+        if ch == 'ا' && i > 0 {
+            let prev = out.chars().last().unwrap_or('\0');
+            if !matches!(
+                prev,
+                '\u{064E}' | '\u{064F}' | '\u{0650}' | '\u{0652}' | 'ا' | 'إ' | 'أ'
+            ) {
+                out.push('\u{064E}');
+            }
+        }
+
+        out.push(ch);
+
+        // Insert implicit fatha after shadda (`ّ`) when followed directly by a consonant (e.g. تَفَعّل -> تَفَعَّل).
+        if ch == '\u{0651}' {
+            let next = chars.get(i + 1).copied();
+            if let Some(nc) = next {
+                if !matches!(
+                    nc,
+                    '\u{064E}' | '\u{064F}' | '\u{0650}' | '\u{0652}' | 'ا' | 'ي' | 'و'
+                ) {
+                    out.push('\u{064E}');
+                }
+            }
+        }
+    }
+    // Canonicalize combining mark order to standard Unicode NFC (vowel before shadda).
+    out.nfc().collect()
+}
+
+fn is_arabic_pronominal_enclitic(surf: &str) -> bool {
+    matches!(
+        surf,
+        "ها" | "هم" | "هن" | "هما" | "ه" | "ك" | "كم" | "كن" | "كما" | "نا" | "ني" | "ي"
+    )
+}
+
+fn normalize_affix_display(surf: &str) -> String {
+    surf.replace('\u{0671}', "\u{0627}")
+}
+
+fn short_gloss(gloss: &str, fallback: &str) -> String {
+    let part = gloss.split([';', ',']).next().unwrap_or("").trim();
+    if part.is_empty() {
+        fallback.to_string()
+    } else if part.chars().count() > 36 {
+        part.chars().take(36).collect()
+    } else {
+        part.to_string()
+    }
+}
