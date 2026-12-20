@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: generate-readme
+        name: Generate README.md dynamically (idempotent)
+        entry: python3 scripts/generate-readme.py
+        language: system
+        pass_filenames: false
+        files: ^(packs/.*/manifest\.json|tests/golden_tests\.json|scripts/generate-readme\.py|README\.md)$
+      - id: cargo-fmt-check
+        name: Check Rust formatting (cargo fmt --check)
+        entry: cargo fmt --check
+        language: system
+        pass_filenames: false
+        files: \.rs$

@@ -217,3 +217,38 @@ Measured locally on Apple Silicon (release builds):
 - **Architecture & Internals**: [Specification (`SPEC.md`)](SPEC.md) · [Pack Format](docs/pack-format.md) · [Adding a New Language](docs/adding-a-language.md)
 - **Community & Governance**: [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security & Privacy](SECURITY.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [Citation (`CITATION.cff`)](CITATION.cff)
 
+<!-- BEGIN:PACK_STATS -->
+| Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
+| :--- | :---: | :---: | ---: | ---: | ---: |
+| **German** (`de.pack`) | `1.1.0` | **39.57 MB** | 80,281 | 12,000 | 0 |
+| **English** (`en.pack`) | `1.1.0` | **38.06 MB** | 90,000 | 0 | 0 |
+| **Arabic** (`ar.pack`) | `1.1.0` | **22.73 MB** | 36,753 | 11,983 | 5,593 |
+| **Persian** (`fa.pack`) | `1.1.0` | **8.46 MB** | 29,472 | 12,256 | 5,001 |
+| **Urdu** (`ur.pack`) | `1.1.0` | **11.92 MB** | 16,441 | 6,813 | 961 |
+| **Hebrew** (`he.pack`) | `1.1.0` | **8.69 MB** | 12,461 | 6,526 | 5,314 |
+| **Hindi** (`hi.pack`) | `1.1.0` | **18.20 MB** | 21,601 | 13,390 | 4,255 |
+| **Azerbaijani** (`az.pack`) | `1.1.0` | **4.47 MB** | 10,504 | 9,572 | 4,468 |
+| **Sindhi** (`sd.pack`) | `1.1.0` | **2.16 MB** | 4,182 | 1,488 | 65 |
+| **Punjabi** (`pa.pack`) | `1.1.0` | **5.47 MB** | 7,291 | 4,943 | 865 |
+| **Bengali** (`bn.pack`) | `1.1.0` | **10.91 MB** | 15,152 | 4,046 | 1,631 |
+| **Turkish** (`tr.pack`) | `1.1.0` | **30.07 MB** | 19,310 | 17,473 | 3,465 |
+
+> Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**12 languages**, **120 golden test cases**) via `scripts/generate-readme.py`.
+<!-- END:PACK_STATS -->
+
+<!-- BEGIN:LICENSES -->
+| Language | Datasets Used | Licenses |
+| :--- | :--- | :--- |
+| **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
+| **English (`en`)** | UniMorph English (eng), Kaikki.org English Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
+| **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
+| **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
+| **Urdu (`ur`)** | Kaikki.org Urdu Wiktionary (wiktextract), UniMorph Urdu (urd), Apertium Urdu Monodix (apertium-urd) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
+| **Hebrew (`he`)** | UniMorph Hebrew (heb), Kaikki.org Hebrew Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
+| **Hindi (`hi`)** | Kaikki.org Hindi Wiktionary (wiktextract) | CC BY-SA 4.0 / GFDL |
+| **Azerbaijani (`az`)** | Kaikki.org Azerbaijani Wiktionary (wiktextract), UniMorph Azerbaijani (aze) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
+| **Sindhi (`sd`)** | Kaikki.org Sindhi Wiktionary (wiktextract), Apertium Sindhi Monodix (apertium-snd) | CC BY-SA 4.0 / GFDL; GPL-3.0 |
+| **Punjabi (`pa`)** | Kaikki.org Punjabi Wiktionary (wiktextract) | CC BY-SA 4.0 / GFDL |
+| **Bengali (`bn`)** | Kaikki.org Bengali Wiktionary (wiktextract), UniMorph Bengali (ben), Apertium Bengali Monodix (apertium-ben) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
+| **Turkish (`tr`)** | Kaikki.org Turkish Wiktionary (wiktextract), UniMorph Turkish (tur) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
+<!-- END:LICENSES -->
