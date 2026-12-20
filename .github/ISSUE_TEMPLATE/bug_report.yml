@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a crash, UI/BiDi issue, capture bug, or build failure.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Component
+      options:
+        - macOS App
+        - Android App
+        - Rust Core / CLI (morph-core / morph-cli)
+        - Python ETL (data_pipeline)
+        - Build / CI
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Select word '...'
+        2. Trigger Poppy via ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "e.g., macOS 15.2 (arm64), Android 15, Poppy v0.1.0"

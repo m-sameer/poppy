@@ -1,0 +1,34 @@
+# Third-Party Notices & Linguistic Dataset Attribution
+
+Poppy's source code (`crates/`, `data_pipeline/`, `apps/`, `scripts/`) is dual-licensed under **MIT OR Apache-2.0**.
+
+Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artifacts loaded dynamically from disk at runtime—never embedded into compiled binaries—to preserve clean data/code license isolation. Every compiled pack includes its own `LICENSE-<lang>.txt` and `manifest.json` with exact dataset provenance and SHA-256 checksums.
+
+## Linguistic Datasets
+
+| Language | Dataset | License | Attribution |
+| :--- | :--- | :--- | :--- |
+| German (`de`) | Kaikki.org German Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| German (`de`) | UniMorph `deu` | CC BY-SA 3.0 | UniMorph Project (`unimorph/deu`) |
+| German (`de`) | DEMorphy / `german-morph-dictionaries` | MIT / CC BY-SA 4.0 | Duygu Altinok (`DuyguA/german-morph-dictionaries`) |
+| German (`de`) | CharSplit | MIT | Don Tuggener (`dtuggener/CharSplit`) |
+| English (`en`) | Kaikki.org English Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| English (`en`) | UniMorph `eng` | CC BY-SA 3.0 | UniMorph Project (`unimorph/eng`) |
+| Arabic (`ar`) | CAMeL Morph open MSA database | CC BY 4.0 | CAMeL Lab, NYU Abu Dhabi (`CAMeL-Lab/camel_morph`) |
+| Arabic (`ar`) | Apertium `apertium-ara` | GPL-3.0 | Apertium Project (`apertium/apertium-ara`) |
+| Arabic (`ar`) | UniMorph `ara` | CC BY-SA 3.0 | UniMorph Project (`unimorph/ara`) |
+| Arabic (`ar`) | Kaikki.org Arabic Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Persian (`fa`) | Hazm (`verbs.dat`, `words.dat`) | MIT | Roshan Research / Sobhe (`roshan-research/hazm`) |
+| Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |
+| Persian (`fa`) | UniMorph `fas` | CC BY-SA 3.0 | UniMorph Project (`unimorph/fas`) |
+| Persian (`fa`) | Kaikki.org Persian Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Urdu (`ur`) | Apertium `apertium-urd` | GPL-3.0 | Apertium Project (`apertium/apertium-urd`) |
+| Urdu (`ur`) | UniMorph `urd` | CC BY-SA 3.0 | UniMorph Project (`unimorph/urd`) |
+| Urdu (`ur`) | Kaikki.org Urdu Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+
+## Explicitly Excluded Datasets
+
+To ensure Poppy remains 100% open-source and redistributable, the following non-open datasets are **strictly prohibited** and enforced via automated blocklists in `data_pipeline/common/download.py` and `data_pipeline/common/verify_pack.py`:
+
+- **LDC SAMA / CAMeL `calima-msa-s31`** (proprietary LDC license)
+- **CLE Urdu Lexical Data** (academic/non-commercial restriction)

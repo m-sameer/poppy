@@ -189,3 +189,12 @@ Measured locally on Apple Silicon (release builds):
 | **Urdu (`ur`)** | Apertium `apertium-urd`, UniMorph `urd`, Kaikki.org Urdu Wiktionary | GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
 
 > Proprietary and non-commercial datasets (including LDC SAMA / `calima-msa-s31` and CLE Urdu) are explicitly excluded and enforced by automated checks in `data_pipeline/common/download.py` and `verify_pack.py`.
+
+---
+
+## Documentation & Community
+
+- **Installation & Usage**: [macOS Guide](docs/install-macos.md) · [Android Guide](docs/install-android.md)
+- **Architecture & Internals**: [Specification (`SPEC.md`)](SPEC.md) · [Pack Format](docs/pack-format.md) · [Adding a New Language](docs/adding-a-language.md)
+- **Community & Governance**: [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security & Privacy](SECURITY.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [Citation (`CITATION.cff`)](CITATION.cff)
+

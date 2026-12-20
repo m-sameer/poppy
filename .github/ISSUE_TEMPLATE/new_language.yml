@@ -1,0 +1,26 @@
+name: New Language Request
+description: Propose adding a new language pack with open-source morphological datasets.
+title: "[language]: "
+labels: ["enhancement", "new-language"]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language name & ISO 639-1/639-3 code
+      placeholder: "e.g., Turkish (tr / tur)"
+    validations:
+      required: true
+  - type: textarea
+    id: datasets
+    attributes:
+      label: Candidate open-source datasets & licenses
+      description: List open-source permissive/copyleft resources (e.g., UniMorph, Apertium, Kaikki/Wiktionary, open FSTs). Proprietary or non-commercial datasets cannot be used.
+    validations:
+      required: true
+  - type: textarea
+    id: phenomena
+    attributes:
+      label: Key morphological phenomena to support
+      placeholder: "e.g., vowel harmony, agglutinative case/possessive chains, consonant softening..."
+    validations:
+      required: true

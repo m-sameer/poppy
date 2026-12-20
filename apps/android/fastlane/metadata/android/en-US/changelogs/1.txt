@@ -1,0 +1,4 @@
+Initial release (v0.1.0):
+- Offline morphological analysis for German, English, Arabic, Persian, and Urdu
+- Zero-permission ACTION_PROCESS_TEXT Compose bottom sheet with BiDi-isolated RTL/LTR morpheme chips
+- Sub-millisecond Rust core engine with memory-mapped offline language packs

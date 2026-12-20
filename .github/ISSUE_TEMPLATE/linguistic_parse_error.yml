@@ -1,0 +1,42 @@
+name: Linguistic Parse Error
+description: Report a wrong lemma, missing morpheme split, wrong UniMorph tag, or script disambiguation error.
+title: "[linguistics]: "
+labels: ["linguistics"]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - German (de)
+        - English (en)
+        - Arabic (ar)
+        - Persian (fa)
+        - Urdu (ur)
+        - Multi-language / Script Disambiguation
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: Input word (surface form)
+      placeholder: "e.g., وبكتابهم or کتابهایمان or وزیرِاعظم"
+    validations:
+      required: true
+  - type: input
+    id: context
+    attributes:
+      label: Surrounding sentence (optional)
+      placeholder: "Paste the sentence where the word appeared."
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected morphological analysis
+      description: Expected lemma, morpheme breakdown, root/pattern (if Semitic), and UniMorph tags.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Poppy output
+      description: Paste `morph-cli analyze --packs ./packs "<word>"` output or describe what appeared in the popup.

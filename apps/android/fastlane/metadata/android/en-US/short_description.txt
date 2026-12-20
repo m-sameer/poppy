@@ -1,0 +1,1 @@
+Offline morphological popup dictionary (DE, EN, AR, FA, UR)

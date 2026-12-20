@@ -1,0 +1,12 @@
+Poppy is a 100% offline, zero-permission morphological popup dictionary.
+
+Highlight any word in any Android app and tap "Poppy" in the text-selection menu to see its full morphological decomposition in under a millisecond:
+- Morpheme chips in natural reading order (LTR for German & English; BiDi-isolated RTL for Arabic, Persian & Urdu)
+- Lemmas, English glosses, and UniMorph 4.0 morphological feature tags
+- Semitic roots & patterns (including broken plurals and stacked clitics) for Arabic
+- ZWNJ restoration, enclitics, ezafe, and light verbs for Persian
+- Direct/oblique case, explicit ezafe, causative verbs, and Nastaliq space-omission splitting for Urdu
+- Recursive compound splitting with Fugenlaute and separable verbs for German
+- Multi-affix derivation and irregular forms for English
+
+Zero network calls, zero telemetry, zero proprietary datasets. Powered by a shared pure-Rust engine (morph-core) and memory-mapped offline language packs.

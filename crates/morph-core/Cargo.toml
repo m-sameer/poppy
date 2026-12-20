@@ -3,7 +3,12 @@ name = "morph-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Offline morphological decomposition engine for Poppy"
+repository.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+description = "Offline morphological decomposition engine for Poppy (DE, EN, AR, FA, UR)"
+keywords = ["morphology", "nlp", "dictionary", "unimorph", "offline"]
+categories = ["text-processing", "internationalization"]
 
 [dependencies]
 fst.workspace = true
