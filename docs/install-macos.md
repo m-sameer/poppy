@@ -6,7 +6,16 @@ Poppy runs as a lightweight menu-bar app (`LSUIElement = true`) on Apple Silicon
 
 ## 1. Install `Poppy.app`
 
-### Option A: Download from GitHub Releases
+### Option A: Homebrew (Recommended)
+```bash
+# Install the macOS menu-bar app
+brew install --cask m-sameer/poppy/poppy
+
+# Optional: install the headless CLI (morph-cli)
+brew install m-sameer/poppy/poppy-cli
+```
+
+### Option B: Download from GitHub Releases
 1. Download `Poppy-macos-universal.zip` and the language packs you want (`de`, `en`, `ar`, `fa`, `ur` `.poppypack.zip`) from the [GitHub Releases](https://github.com/m-sameer/poppy/releases) page.
 2. Unzip `Poppy-macos-universal.zip` and move `Poppy.app` into `/Applications/`.
 3. If macOS Gatekeeper warns that the app is unsigned on first launch, run:
@@ -15,7 +24,7 @@ Poppy runs as a lightweight menu-bar app (`LSUIElement = true`) on Apple Silicon
    ```
    Then launch `Poppy.app`.
 
-### Option B: Build from Source
+### Option C: Build from Source
 ```bash
 # 1. Build offline packs
 for lang in de en ar fa ur; do
