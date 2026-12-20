@@ -1,0 +1,34 @@
+Poppy Offline Language Pack (ar) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB) (camel-morph-msa-v1.0)
+  License:     CC BY 4.0
+  Source:      https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db
+  Pinned Ref:  aaa39653c2a53ebacf087f0b98e7f7cfb55cca81
+  SHA-256:     110e03baa282874062d076e23d9671e985b6f76520b891d58cba4e55de0b8f60
+  Attribution: CAMeL Lab, NYU Abu Dhabi (CAMeL-Lab/camel_morph, LREC-COLING 2024)
+
+- Apertium Arabic Morphological Dictionary (apertium-ara) (apertium-ara)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/apertium/apertium-ara/e60e50b7dbf59668290c4e63ae3ccb5a374e544c/apertium-ara.ara.dix
+  Pinned Ref:  e60e50b7dbf59668290c4e63ae3ccb5a374e544c
+  SHA-256:     e0ac7929157cdf45890bd3d76835e6b640717c7b0a8616dfc8ae23db236fe813
+  Attribution: Apertium Project (apertium/apertium-ara)
+
+- UniMorph Arabic (ara) (unimorph-ara)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/ara/e9b7521ab75e3a7da6f996a428031164993e6f19/ara
+  Pinned Ref:  e9b7521ab75e3a7da6f996a428031164993e6f19
+  SHA-256:     01663d08dbc6bb2a4207749cb4c000926c72c7cf9ec3faa8521e4cb5e9d690f1
+  Attribution: UniMorph Project (unimorph/ara)
+
+- Kaikki.org Arabic Wiktionary (wiktextract) (kaikki-ar)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)

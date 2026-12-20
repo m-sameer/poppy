@@ -1,0 +1,11 @@
+[package]
+name = "morph-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless CLI for Poppy morphological analysis and golden test verification"
+
+[dependencies]
+morph-core = { path = "../morph-core" }
+serde.workspace = true
+serde_json.workspace = true

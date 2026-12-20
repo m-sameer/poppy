@@ -1,0 +1,34 @@
+Poppy Offline Language Pack (de) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org German Wiktionary (wiktextract) (kaikki-de)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/German/kaikki.org-dictionary-German.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     e16ea346863a1d0bc9e0533f83015b3847ec8b0a065ad2620b76a19bb005b520
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- UniMorph German (deu) (unimorph-deu)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/deu/d226d2112d3490d8f04ece10d4538123d4297a39/deu
+  Pinned Ref:  d226d2112d3490d8f04ece10d4538123d4297a39
+  SHA-256:     8bc98487e3caf86188e2c072ebf2dc734f2ca35afef016bb399eb5a43e69d7c0
+  Attribution: UniMorph Project (unimorph/deu)
+
+- DEMorphy / german-morph-dictionaries (demorphy-dict)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/DuyguA/german-morph-dictionaries/1780890c0fd25a989201c96000af323cd201fa5c/morf_dict.zip
+  Pinned Ref:  1780890c0fd25a989201c96000af323cd201fa5c
+  SHA-256:     842e0b2f922e74afbc5961154c6e7935605ac8abbeb8af2fc83e4940db86af52
+  Attribution: Duygu Altinok, DEMorphy / german-morph-dictionaries
+
+- CharSplit German Compound Splitter Model (charsplit-de)
+  License:     MIT
+  Source:      https://raw.githubusercontent.com/dtuggener/CharSplit/9710624ef0b0df0edd12a721c33533ff1d07b557/charsplit/ngram_probs.json
+  Pinned Ref:  9710624ef0b0df0edd12a721c33533ff1d07b557
+  SHA-256:     b145f5fba901698479d3e889255cf9342fe7e6c3593f80f7dc1932d1759be7bf
+  Attribution: Don Tuggener, CharSplit (dtuggener/CharSplit)

@@ -1,0 +1,66 @@
+"""CLI entry point for compiling Poppy offline language packs."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from data_pipeline.common.verify_pack import verify_pack
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_PACKS_DIR = REPO_ROOT / "packs"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Build an offline Poppy morphological language pack."
+    )
+    parser.add_argument(
+        "--lang",
+        required=True,
+        choices=["de", "ar"],
+        help="Target language ISO 639-1 code (Phase 1: de, ar)",
+    )
+    parser.add_argument(
+        "--packs-dir",
+        type=Path,
+        default=DEFAULT_PACKS_DIR,
+        help="Output directory for <lang>.pack (default: packs/)",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=None,
+        help="Optional override for dataset download cache directory",
+    )
+    parser.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="Skip automatic verify_pack check after build",
+    )
+    args = parser.parse_args(argv)
+
+    if args.lang == "de":
+        from data_pipeline.langs.de import build_de_pack
+
+        pack_dir = build_de_pack(args.packs_dir, cache_dir=args.cache_dir)
+    elif args.lang == "ar":
+        from data_pipeline.langs.ar import build_ar_pack
+
+        pack_dir = build_ar_pack(args.packs_dir, cache_dir=args.cache_dir)
+    else:
+        print(f"Unsupported language: {args.lang}", file=sys.stderr)
+        return 2
+
+    if not args.no_verify:
+        summary = verify_pack(pack_dir)
+        print(
+            f"[build_pack] Verified {args.lang}.pack: {summary['total_mb']} MB, "
+            f"{summary['lemmas']} lemmas, {summary['morph_forms']} forms."
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

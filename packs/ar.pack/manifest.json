@@ -1,0 +1,68 @@
+{
+  "lang": "ar",
+  "pack_version": "0.1.0",
+  "schema_version": "1.0.0",
+  "built_at": "2026-12-20T14:07:45Z",
+  "total_bytes": 21083428,
+  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
+  "datasets": [
+    {
+      "id": "camel-morph-msa-v1.0",
+      "name": "CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB)",
+      "url": "https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db",
+      "pinned_ref": "aaa39653c2a53ebacf087f0b98e7f7cfb55cca81",
+      "license": "CC BY 4.0",
+      "attribution": "CAMeL Lab, NYU Abu Dhabi (CAMeL-Lab/camel_morph, LREC-COLING 2024)",
+      "sha256": "110e03baa282874062d076e23d9671e985b6f76520b891d58cba4e55de0b8f60",
+      "size_bytes": 84959404
+    },
+    {
+      "id": "apertium-ara",
+      "name": "Apertium Arabic Morphological Dictionary (apertium-ara)",
+      "url": "https://raw.githubusercontent.com/apertium/apertium-ara/e60e50b7dbf59668290c4e63ae3ccb5a374e544c/apertium-ara.ara.dix",
+      "pinned_ref": "e60e50b7dbf59668290c4e63ae3ccb5a374e544c",
+      "license": "GPL-3.0",
+      "attribution": "Apertium Project (apertium/apertium-ara)",
+      "sha256": "e0ac7929157cdf45890bd3d76835e6b640717c7b0a8616dfc8ae23db236fe813",
+      "size_bytes": 8871248
+    },
+    {
+      "id": "unimorph-ara",
+      "name": "UniMorph Arabic (ara)",
+      "url": "https://raw.githubusercontent.com/unimorph/ara/e9b7521ab75e3a7da6f996a428031164993e6f19/ara",
+      "pinned_ref": "e9b7521ab75e3a7da6f996a428031164993e6f19",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/ara)",
+      "sha256": "01663d08dbc6bb2a4207749cb4c000926c72c7cf9ec3faa8521e4cb5e9d690f1",
+      "size_bytes": 7155824
+    },
+    {
+      "id": "kaikki-ar",
+      "name": "Kaikki.org Arabic Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3",
+      "size_bytes": 72370936
+    }
+  ],
+  "files": {
+    "LICENSE-ar.txt": {
+      "size_bytes": 2006,
+      "sha256": "972526cc8e87528168e244b36d37db0cc3abb7e076360f02c4b2c84e49b99e41"
+    },
+    "lexicon.db": {
+      "size_bytes": 20729856,
+      "sha256": "95d596bd2214a5a74806f54412b67125f881fb4bb5ab4702210a080e72affb0d"
+    },
+    "stems.fst": {
+      "size_bytes": 285020,
+      "sha256": "9a4a62ff20e170c69ba9e93bf490222adaab610a86d24740ebdb504c844864fe"
+    },
+    "surface.fst": {
+      "size_bytes": 66546,
+      "sha256": "f38ead26c4cd2ce0afcbd222e6b8689d87ccf30ed3d23caee8f48847d41a03b1"
+    }
+  }
+}

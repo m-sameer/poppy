@@ -1,0 +1,685 @@
+# Poppy — Offline Morphological Popup Dictionary Specification (`SPEC.md`)
+
+**Version:** 0.1.0-draft  
+**Status:** Architecture & Specification (Pre-Implementation)  
+**Target Platforms:** macOS (Apple Silicon + Intel) and Android (ARM64 + x86_64 emulator)  
+**Target Languages:** German (`de`), English (`en`), Arabic (`ar`), Persian (`fa`), Urdu (`ur`)
+
+---
+
+## 1. System Overview & Hard Constraints
+
+**Poppy** is a system-wide, offline-first morphological popup dictionary. When a user selects a word in any application (along with its surrounding sentence when available), Poppy decomposes the word into its constituent morphemes, extracts lemmas, glosses, and **UniMorph** morphological features, and displays ranked candidate parses in a lightweight floating overlay.
+
+### Non-Negotiable Constraints
+| Constraint | Requirement |
+| :--- | :--- |
+| **Offline-First** | Zero network calls at query time. All lexicons, FSTs, and scoring tables live locally on disk. |
+| **Latency Budget** | `< 20 ms` p99 end-to-end query latency inside `morph-core` (target `< 5 ms` median on M-series macOS and mid-range Android ARM64). |
+| **Pack Size Budget** | `< 40 MB` per compiled language pack on disk (uncompressed or mmap-ready). |
+| **Shared Core** | Single Rust library (`morph-core`) exposed to Swift (macOS `.xcframework`) and Kotlin (Android `.so` via `cargo-ndk`) through **UniFFI**. |
+| **Linguistic Fidelity** | Genuine morphological analysis across concatenative (DE/EN), non-concatenative root-and-pattern (AR), and Perso-Arabic clitic/ZWNJ/case-inflected (FA/UR) families. No toy stemmers, regex hacks, or hardcoded test-word dictionaries. |
+| **Open-Source Licensing** | Only permissive or copyleft open-source code and linguistic datasets; every dataset license is explicitly documented and embedded in compiled pack metadata. |
+
+### High-Level Architecture
+
+```mermaid
+flowchart LR
+    subgraph ETL["Offline Python ETL (Build-Time Only)"]
+        DS["Open Datasets\n(Wiktionary/Kaikki, UniMorph,\nCAMeL, Apertium, DEMorphy,\nCharSplit, Hazm)"]
+        PY["data_pipeline/\nNormalize • Extract • Compile"]
+        PACK["packs/<lang>.pack/\nlexicon.db + *.fst + *.rfst"]
+        DS --> PY --> PACK
+    end
+
+    subgraph CORE["Shared Rust Core (Runtime, Offline)"]
+        MC["crates/morph-core\nScript Detect • Normalize\nFST/Table Analyzers • Ranker"]
+        UF["crates/morph-uniffi\nUniFFI Bindings"]
+        CLI["crates/morph-cli\nGolden Test & Bench Runner"]
+        PACK -->|mmap + ro SQLite| MC
+        MC --> UF
+        MC --> CLI
+    end
+
+    subgraph SHELLS["Native OS Shells (Zero Morph Logic)"]
+        MAC["apps/macos/ (Swift + SwiftUI/AppKit)\nAXUIElement + NSPanel"]
+        AND["apps/android/ (Kotlin + Compose)\nACTION_PROCESS_TEXT + BottomSheet"]
+        UF -->|.xcframework| MAC
+        UF -->|cargo-ndk .so| AND
+    end
+```
+
+---
+
+## 2. Monorepo Directory Layout
+
+```text
+poppy/
+├── SPEC.md                          # This specification (single source of truth)
+├── AGENTS.md                        # Strict engineering rules for coding agents
+├── ROADMAP.md                       # 6-phase vertical-slice delivery plan
+├── Cargo.toml                       # Rust workspace manifest
+├── Cargo.lock
+├── crates/
+│   ├── morph-core/                  # Pure-Rust morphological engine (zero OS/UI deps)
+│   │   ├── Cargo.toml
+│   │   ├── benches/
+│   │   │   └── latency_bench.rs     # Criterion benchmarks (< 20 ms p99 gate)
+│   │   └── src/
+│   │       ├── lib.rs               # Public Rust API
+│   │       ├── schema.rs            # OntoLex-Morph–inspired AST & UniMorph types
+│   │       ├── pack.rs              # Pack loader (SQLite mmap + FST mmap)
+│   │       ├── script.rs            # Unicode script detection & AR/FA/UR disambiguation
+│   │       ├── normalize.rs         # Per-language orthographic & ZWNJ normalization
+│   │       ├── transducer.rs        # TransducerBackend trait (rustfst / hfst-rs)
+│   │       ├── ranker.rs            # Frequency + context + morphological plausibility ranker
+│   │       └── analyzers/
+│   │           ├── mod.rs
+│   │           ├── german.rs        # Concatenative + CharSplit compounds + Fugenlaute + separable verbs
+│   │           ├── english.rs       # Concatenative inflection + multi-affix derivation
+│   │           ├── arabic.rs        # 3-part prefix×stem×suffix + compatibility bitsets + root/pattern
+│   │           ├── persian.rs       # ZWNJ restoration + clitics + ezafe + light verbs
+│   │           └── urdu.rs          # Direct/oblique case + ezafe + compound verbs + Nastaliq split
+│   ├── morph-uniffi/                # UniFFI wrapper crate (cdylib + staticlib)
+│   │   ├── Cargo.toml
+│   │   ├── uniffi.toml
+│   │   └── src/
+│   │       ├── lib.rs               # #[uniffi::export] API surface
+│   │       └── morph_core.udl       # Reference UDL (if UDL mode used; proc-macro primary)
+│   └── morph-cli/                   # Headless CLI for interactive lookup, golden tests, pack inspection
+│       ├── Cargo.toml
+│       └── src/main.rs
+├── data_pipeline/                   # Modular Python ETL (strictly build-time, never shipped)
+│   ├── pyproject.toml               # uv / pip dependencies (sqlite3, fst builder, hf/apertium tools)
+│   ├── common/
+│   │   ├── download.py              # Checksummed dataset fetcher with license manifest
+│   │   ├── schema_sql.py            # Canonical SQLite DDL & pack_meta writer
+│   │   ├── unimorph_map.py          # Tag normalizer -> UniMorph 4.0 canonical tags
+│   │   ├── fst_compile.py           # Compiles BurntSushi .fst + AT&T/.rfst transducers
+│   │   └── verify_pack.py           # Enforces < 40 MB budget, referential integrity, license check
+│   ├── langs/
+│   │   ├── de.py                    # DEMorphy + CharSplit + UniMorph deu + Kaikki de
+│   │   ├── en.py                    # UniMorph eng + Kaikki en + derivational affix rules
+│   │   ├── ar.py                    # CAMeL Morph MSA (CC BY 4.0/GPL-2.0) + apertium-ara + Kaikki ar
+│   │   ├── fa.py                    # Hazm + apertium-pes + UniMorph fas + Kaikki fa
+│   │   └── ur.py                    # apertium-urd + UniMorph urd + Kaikki ur
+│   └── build_pack.py                # CLI entry: python -m data_pipeline.build_pack --lang de
+├── packs/                           # Compiled offline packs (gitignored binaries; manifest tracked)
+│   ├── .gitkeep
+│   └── README.md                    # Pack layout & checksum verification docs
+├── scripts/
+│   ├── build-macos.sh               # Builds universal .xcframework + Swift UniFFI bindings
+│   ├── build-android.sh             # Builds cargo-ndk .so (arm64-v8a, x86_64) + Kotlin bindings
+│   └── run-golden-tests.sh          # Runs morph-cli against tests/golden_tests.json
+├── apps/
+│   ├── macos/                       # Swift + SwiftUI/AppKit menu-bar app
+│   │   ├── Package.swift / Poppy.xcodeproj
+│   │   ├── Sources/
+│   │   │   ├── PoppyApp.swift       # NSStatusItem menu-bar lifecycle
+│   │   │   ├── Capture/
+│   │   │   │   ├── AccessibilityCapture.swift  # AXUIElement selection + context sentence
+│   │   │   │   ├── PasteboardFallback.swift    # Save/restore NSPasteboard Cmd+C fallback
+│   │   │   │   └── HotkeyManager.swift         # Global hotkey registration
+│   │   │   ├── UI/
+│   │   │   │   ├── FloatingPanel.swift         # Non-activating NSPanel positioning
+│   │   │   │   ├── PopupContentView.swift      # Ranked parses, lemma, gloss, tags
+│   │   │   │   └── MorphemeChipBar.swift       # BiDi-isolated RTL/LTR morpheme chips
+│   │   │   └── Bridge/
+│   │   │       └── MorphEngineBridge.swift     # Thin wrapper over UniFFI generated Swift
+│   │   └── Tests/
+│   │       └── SmokeTests.swift
+│   └── android/                     # Kotlin + Jetpack Compose Android app
+│       ├── build.gradle.kts
+│       ├── app/src/main/
+│       │   ├── AndroidManifest.xml  # ACTION_PROCESS_TEXT intent filter
+│       │   └── kotlin/com/poppy/
+│       │       ├── ProcessTextActivity.kt      # Translucent dialog/bottom-sheet host
+│       │       ├── capture/
+│       │       │   └── TextCaptureProvider.kt  # Interface + future AccessibilityService hook
+│       │       ├── ui/
+│       │       │   ├── MorphBottomSheet.kt     # Compose ModalBottomSheet
+│       │       │   └── MorphemeChipRow.kt      # BiDi-isolated RTL/LTR Compose chips
+│       │       └── bridge/
+│       │           └── MorphEngineBridge.kt    # Thin wrapper over UniFFI generated Kotlin
+│       └── app/src/test/
+│           └── kotlin/com/poppy/SmokeTest.kt
+└── tests/
+    └── golden_tests.json            # IMMUTABLE 50-case linguistic test oracle (10 per language)
+```
+
+---
+
+## 3. Unified Morphological Decomposition Schema (OntoLex-Morph–Inspired)
+
+The schema models both **concatenative** (linear surface-span morphemes) and **non-concatenative** (intercalated root-and-pattern templates) morphology in a single strongly typed structure.
+
+### 3.1 Core Data Structures
+
+- **`AnalysisResponse`**:
+  - `query_surface: String` — Original selected token as received from the OS.
+  - `normalized_surface: String` — Orthographically normalized form used for lookup.
+  - `detected_script: Script` — `Latin`, `Arabic`, `Mixed`, `Unknown`.
+  - `language_candidates: Vec<LanguageScore>` — Ranked language probabilities (e.g., `[{lang: "ar", score: 0.94}, {lang: "fa", score: 0.06}]`).
+  - `parses: Vec<CandidateParse>` — Ranked morphological analyses (sorted descending by `score`, max `k` = 10 by default).
+  - `elapsed_us: u64` — Core engine execution time in microseconds.
+
+- **`CandidateParse`**:
+  - `rank: u8` — 1-based rank.
+  - `language: Language` — `De`, `En`, `Ar`, `Fa`, `Ur`.
+  - `score: f32` — Normalized `[0.0, 1.0]` composite score (lexicon log-frequency + morphological simplicity + context agreement).
+  - `lemma: String` — Dictionary citation form (vocalized for Arabic where available, e.g., `كِتَاب`, plus `lemma_unvocalized`).
+  - `lemma_unvocalized: Option<String>` — Unvocalized citation form for Arabic/Persian/Urdu matching.
+  - `pos: PartOfSpeech` — Universal POS tag (`NOUN`, `VERB`, `ADJ`, `ADV`, `PRON`, `ADP`, `CONJ`, `PART`, `DET`, `NUM`, `PROPN`, `INTJ`, `AUX`).
+  - `gloss: String` — Concise English gloss of the lemma/sense (e.g., `"book"`, `"employment contract law"`).
+  - `morphemes: Vec<Morpheme>` — Ordered in logical reading order (proclitics → prefixes → stem/root+pattern/compound parts → suffixes → enclitics).
+  - `unimorph_tags: Vec<String>` — Canonical **UniMorph 4.0** feature bundle (e.g., `["N", "PL", "GEN"]`, `["V", "IND", "PRS", "1", "SG"]`).
+  - `root: Option<String>` — Consonantal root for Semitic non-concatenative parses (e.g., `"ك-ت-ب"`).
+  - `pattern: Option<String>` — Morphological template/wazn for Semitic parses (e.g., `"فِعَال"` or `"اِسْتِفْعَال"`).
+  - `notes: Option<String>` — Optional linguistic note (e.g., `"Broken plural"`, `"Separable verb: auf|machen"`, `"ZWNJ restored"`).
+
+- **`Morpheme`**:
+  - `morpheme_type: MorphemeType` — Enum:
+    - `Proclitic` (e.g., Arabic `وـ`, `بـ`, `فـ`, `الـ`; Urdu/Persian attached particles)
+    - `Prefix` (e.g., German `un-`, `auf-`, `ge-`; English `anti-`, `dis-`; Persian `می‌`, `نـ`)
+    - `Root` (e.g., Arabic `ك-ت-ب` — non-concatenative, `span` covers the host stem)
+    - `Pattern` (e.g., Arabic `فِعَال` — non-concatenative template, `span` covers the host stem)
+    - `Stem` (lexical stem or compound constituent, e.g., `Arbeit`, `Vertrag`, `Recht`, `كتاب`)
+    - `LinkingElement` (German *Fugenlaut*, e.g., `-s-`, `-es-`, `-n-`, `-en-`, `-er-`)
+    - `Suffix` (inflectional/derivational suffix, e.g., `-ung`, `-lich`, `-keit`, `-ين`, `-ها`, `-وں`)
+    - `Enclitic` (e.g., Arabic `ـهم`, `ـها`; Persian `ـش`, `ـمان`, `ـام`, ezafe `ـِ`)
+    - `ZeroMorpheme` (covert inflectional marker when structurally required, `span: None`)
+  - `surface: String` — Surface realization in the token (or canonicalized form for `Root`/`Pattern`).
+  - `citation: Option<String>` — Canonical morpheme form (e.g., `"machen"` for stem `mach`, `"أكل"` for stem).
+  - `gloss: String` — Short functional or lexical gloss (e.g., `"and"`, `"with"`, `"work"`, `"PL"`, `"POSS.3MP"`).
+  - `span: Option<TextSpan>` — `{ byte_start: u32, byte_end: u32, utf16_start: u32, utf16_end: u32 }` relative to `normalized_surface`. Non-concatenative `Root`/`Pattern` morphemes share the `Stem` span with `is_non_concatenative: true`.
+  - `is_non_concatenative: bool` — `true` for intercalated Semitic `Root` and `Pattern` chips.
+  - `features: Vec<String>` — Morpheme-local UniMorph tags (e.g., `["3", "PL", "MASC", "POSS"]`).
+
+### 3.2 Concrete JSON Examples
+
+#### Example A: German Compound with *Fugenlaute* (`Arbeitsvertragsrecht`)
+```json
+{
+  "query_surface": "Arbeitsvertragsrecht",
+  "normalized_surface": "Arbeitsvertragsrecht",
+  "detected_script": "Latin",
+  "language_candidates": [{ "language": "de", "score": 0.99 }],
+  "parses": [
+    {
+      "rank": 1,
+      "language": "de",
+      "score": 0.94,
+      "lemma": "Arbeitsvertragsrecht",
+      "lemma_unvocalized": null,
+      "pos": "NOUN",
+      "gloss": "employment contract law",
+      "root": null,
+      "pattern": null,
+      "unimorph_tags": ["N", "NEUT", "SG", "NOM"],
+      "morphemes": [
+        { "morpheme_type": "Stem", "surface": "Arbeit", "citation": "Arbeit", "gloss": "work", "span": { "byte_start": 0, "byte_end": 6, "utf16_start": 0, "utf16_end": 6 }, "is_non_concatenative": false, "features": ["N"] },
+        { "morpheme_type": "LinkingElement", "surface": "s", "citation": "-s-", "gloss": "Fugenlaut", "span": { "byte_start": 6, "byte_end": 7, "utf16_start": 6, "utf16_end": 7 }, "is_non_concatenative": false, "features": ["LNK"] },
+        { "morpheme_type": "Stem", "surface": "vertrag", "citation": "Vertrag", "gloss": "contract", "span": { "byte_start": 7, "byte_end": 14, "utf16_start": 7, "utf16_end": 14 }, "is_non_concatenative": false, "features": ["N"] },
+        { "morpheme_type": "LinkingElement", "surface": "s", "citation": "-s-", "gloss": "Fugenlaut", "span": { "byte_start": 14, "byte_end": 15, "utf16_start": 14, "utf16_end": 15 }, "is_non_concatenative": false, "features": ["LNK"] },
+        { "morpheme_type": "Stem", "surface": "recht", "citation": "Recht", "gloss": "law", "span": { "byte_start": 15, "byte_end": 20, "utf16_start": 15, "utf16_end": 20 }, "is_non_concatenative": false, "features": ["N", "NEUT", "SG"] }
+      ],
+      "notes": "Recursive compound (Arbeit + -s- + Vertrag + -s- + Recht)"
+    }
+  ],
+  "elapsed_us": 1420
+}
+```
+
+#### Example B: Unvocalized Arabic Stacked Clitics + Root & Pattern (`وبكتابهم`)
+```json
+{
+  "query_surface": "وبكتابهم",
+  "normalized_surface": "وبكتابهم",
+  "detected_script": "Arabic",
+  "language_candidates": [
+    { "language": "ar", "score": 0.91 },
+    { "language": "fa", "score": 0.06 },
+    { "language": "ur", "score": 0.03 }
+  ],
+  "parses": [
+    {
+      "rank": 1,
+      "language": "ar",
+      "score": 0.96,
+      "lemma": "كِتَاب",
+      "lemma_unvocalized": "كتاب",
+      "pos": "NOUN",
+      "gloss": "book",
+      "root": "ك-ت-ب",
+      "pattern": "فِعَال",
+      "unimorph_tags": ["N", "MASC", "SG", "GEN", "PSS3MP"],
+      "morphemes": [
+        { "morpheme_type": "Proclitic", "surface": "و", "citation": "وَ", "gloss": "and", "span": { "byte_start": 0, "byte_end": 2, "utf16_start": 0, "utf16_end": 1 }, "is_non_concatenative": false, "features": ["CONJ"] },
+        { "morpheme_type": "Proclitic", "surface": "ب", "citation": "بِ", "gloss": "with/in", "span": { "byte_start": 2, "byte_end": 4, "utf16_start": 1, "utf16_end": 2 }, "is_non_concatenative": false, "features": ["ADP"] },
+        { "morpheme_type": "Root", "surface": "ك-ت-ب", "citation": "ك-ت-ب", "gloss": "writing", "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 }, "is_non_concatenative": true, "features": [] },
+        { "morpheme_type": "Pattern", "surface": "فِعَال", "citation": "فِعَال", "gloss": "nominal pattern", "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 }, "is_non_concatenative": true, "features": ["SG"] },
+        { "morpheme_type": "Enclitic", "surface": "هم", "citation": "هُم", "gloss": "their (m.pl)", "span": { "byte_start": 12, "byte_end": 16, "utf16_start": 6, "utf16_end": 8 }, "is_non_concatenative": false, "features": ["PSS3MP"] }
+      ],
+      "notes": null
+    }
+  ],
+  "elapsed_us": 1850
+}
+```
+
+---
+
+## 4. Linguistic Analysis Architecture by Family
+
+### 4.1 German (`de`) & English (`en`)
+- **German (`analyzers/german.rs`)**:
+  1. **Direct Inflection Lookup**: Exact surface lookup in `surface.fst` → `morph_forms` table (built from DEMorphy + UniMorph `deu` + Kaikki `de`). Handles umlaut alternations (`Haus→Häuser`, `groß→größeren`) and strong verb ablaut (`schreiben→geschrieben`) directly without lossy stemming.
+  2. **Separable Verb Prefix Resolution**: Detects `ge-` and `-zu-` infixation after known separable prefixes (`ab-`, `an-`, `auf-`, `aus-`, `ein-`, `mit-`, `nach-`, `vor-`, `weg-`, `zu-`, `zurück-`, `zusammen-`, etc.), reconstructing `<prefix> + <base_verb>` (e.g., `aufgemacht → auf- + ge- + mach + -t`, lemma `aufmachen`; `zurückzukommen → zurück- + zu- + komm + -en`, lemma `zurückkommen`).
+  3. **Recursive Compound Splitting with *Fugenlaute***: Uses a Rust port of **CharSplit**'s character n-gram boundary probability scorer (`charsplit.fst`) combined with `stems.fst` lexical validation. Tests split points with candidate linking elements (`∅`, `s`, `es`, `n`, `en`, `er`, `e`) recursively down to minimum stem length 3, validating that the right-most head determines POS, gender, and inflectional case/number.
+  4. **Derivational Decomposition**: Strips productive prefixes (`un-`, `ver-`, `be-`, `ent-`, `er-`, `miss-`, `zer-`) and suffixes (`-heit`, `-keit`, `-ung`, `-schaft`, `-lich`, `-bar`, `-ig`, `-isch`) when the inner stem is verified in `stems.fst`.
+- **English (`analyzers/english.rs`)**:
+  1. **Direct Inflection & Irregulars**: Exact lookup in `surface.fst` → `morph_forms` (UniMorph `eng` + Kaikki `en`) for irregular verbs/plurals (`went`, `brought`, `children`) and orthographic allomorphy (`running`, `happiest`).
+  2. **Multi-Affix Derivational Peel**: Iterative prefix/suffix transducer (`morph.rfst` / affix rules) validated against `stems.fst` with orthographic restoration rules (silent-`e` restoration, `i↔y`, consonant doubling) so words like `unbelievably` (`un- + believe + -able + -ly`) and `misunderstandings` (`mis- + under- + stand + -ing + -s`) decompose accurately into their full morpheme chain.
+
+### 4.2 Arabic (`ar`)
+- **Normalization (`normalize.rs`)**:
+  - Strips tashkil/harakat (`U+064B..U+065F`, `U+0670`) and tatweel (`U+0640`) for lookup while preserving original character offsets for span mapping.
+  - Normalizes alif variants (`أ إ آ ٱ → ا`) and alif maqsura/ya (`ى → ي`) for relaxed index lookup, while scoring exact orthographic matches higher during ranking (so `أكتب` prefers Form I/IV over unhamzated forms).
+- **3-Part Table-Driven Analyzer (`analyzers/arabic.rs`)**:
+  - Follows the **CAMeL Morph / Buckwalter** 3-part architecture, which maps directly to sub-2ms Rust execution without a monolithic C++ FST:
+    1. **Prefix Segmentation**: Enumerate valid proclitic + verbal/nominal prefix strings `P` (length `0..=4` chars, e.g., `و + ب`, `ف + س + أ`, `ل + ال` with `ل + ال → لل` orthographic rule) via an in-memory prefix trie (~500 entries).
+    2. **Suffix Segmentation**: Enumerate valid inflectional suffix + enclitic strings `S` (length `0..=5` chars, e.g., `ون`, `ات`, `هم`, `ها`, `ين`) via a reverse suffix trie (~600 entries).
+    3. **Stem Lookup**: Query the remaining substring `M` in `stems.fst` → SQLite `arabic_stems` table (handling `ة↔ت` stem-final alternation before suffixes, e.g., `مدرسة + هم → مدرستهم`).
+    4. **Compatibility Bitset Check (`AB`, `BC`, `AC`)**: Verify in O(1) using precompiled bitsets loaded into RAM (~150 KB) that `(prefix_cat, stem_cat) ∈ AB`, `(stem_cat, suffix_cat) ∈ BC`, and `(prefix_cat, suffix_cat) ∈ AC`.
+    5. **Root, Pattern & Broken Plural Extraction**: Join each valid stem entry with its pre-extracted `root` (e.g., `ك-ت-ب`, `د-ر-س`, `خ-ر-ج`), `pattern` (e.g., `فِعَال`, `مَفَاعِل`, `اِسْتِفْعَال`), and `is_broken_plural` flag from `arabic_stems` + `lemmas`.
+  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by corpus unigram log-frequency + POS/context compatibility.
+
+### 4.3 Persian (`fa`) & Urdu (`ur`)
+- **Character Normalization (`normalize.rs`)**:
+  - Canonicalizes Arabic presentation forms to Perso-Arabic standard: `ك (U+0643) → ک (U+06A9)`, `ي (U+064A) / ى (U+0649) → ی (U+06CC)`, `ؤ → و` (fallback), strips Arabic diacritics except Urdu/Persian ezafe kasra (`U+0650`) which is captured as a morphological feature before stripping.
+- **Persian (`analyzers/persian.rs`)**:
+  1. **`ZWNJ` (`U+200C`) Tolerance & Restoration**: Queries both the original form and a ZWNJ-stripped/restored lattice. Recognizes `می` / `نمی` verb prefixes, plural `ها` / `های`, comparative `تر` / `ترین`, and present perfect enclitics `ام` / `ای` / `است` / `ایم` / `اید` / `اند` regardless of whether the writer typed a `ZWNJ`, a regular space, or concatenated them (`میروم` ↔ `می‌روم`, `کتابها` ↔ `کتاب‌ها`).
+  2. **Clitics & *Ezafe***: Strips enclitic pronouns (`م/ت/ش/مان/تان/شان`), indefinite/ezafe `ی` (`دانشگاه‌های`), and copula clitics, validating the remaining stem via `morph.rfst` (compiled from `apertium-pes`) + `stems.fst` (Hazm + Kaikki `fa`).
+  3. **Light Verb / Compound Recognition**: Uses the optional surrounding context window to detect Persian compound/light verbs (e.g., `انجام دادن`, `شروع کردن`, `استفاده کردن`) when the selected token is the nominal preverb or light verb.
+- **Urdu (`analyzers/urdu.rs`)**:
+  1. **Direct / Oblique / Vocative Inflections**: Uses `morph.rfst` (compiled from `apertium-urd`) + UniMorph `urd` + Kaikki `ur` to distinguish direct vs. oblique singular/plural (`لڑکا / لڑکے / لڑکوں`, `کتاب / کتابیں / کتابوں`, `شہر / شہروں`).
+  2. ***Ezafe* Constructions**: Detects both explicit kasra (`وزیرِاعظم`, `قابلِتوجہ`) and unmarked/space-separated ezafe bigrams in context, tagging the ezafe linker (`Enclitic`, gloss `"of (ezafe)"`, feature `EZ`).
+  3. **Nastaliq Space-Omission Handling**: In Urdu digital text, non-joining final characters (`ا د ڈ ذ ر ڑ ز ژ و ے`) visually separate words in Nastaliq without an ASCII space, causing writers to omit spaces (`اسنے` for `اس نے`, `پڑھتاہے` for `پڑھتا ہے`, `ہوجاتا` for `ہو جاتا`). When direct lookup fails or has low confidence, the analyzer runs a constrained 2-way/3-way split at non-joining character boundaries validated by `stems.fst` + closed-class postposition/auxiliary set (`نے، کو، سے، میں، پر، کا، کی، کے، ہے، ہیں، تھا، تھی، تھے، گا، گی، گے`).
+
+---
+
+## 5. Offline Pack Format: SQLite Schema & Binary FST Strategy
+
+Each language pack is a self-contained directory `<lang>.pack/` (distributable as an uncompressed `.zip` / `.poppypack` archive so internal files can be `mmap`'d directly or extracted once on install).
+
+### 5.1 Pack Contents & Size Budget (`< 40 MB` per language)
+
+| File | Purpose | Typical Size | Loading Strategy |
+| :--- | :--- | :--- | :--- |
+| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses | `< 4 KB` | Read once on open |
+| `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 26 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
+| `surface.fst` | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset) | `1 – 6 MB` | `memmap2::Mmap` (zero-copy) |
+| `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |
+| `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
+| `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
+| **Total** | | **`11 – 38 MB`** | **Hard cap: `40 MB` enforced by `verify_pack.py`** |
+
+### 5.2 Canonical SQLite Schema (`lexicon.db`)
+
+```sql
+PRAGMA page_size = 4096;
+PRAGMA journal_mode = OFF;
+PRAGMA synchronous = OFF;
+
+-- Pack provenance, schema compatibility, and mandatory license attribution
+CREATE TABLE pack_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+) WITHOUT ROWID;
+-- Required keys: 'lang', 'pack_version', 'schema_version', 'built_at', 'datasets_json', 'licenses_summary'
+
+-- Dictionary lemmas
+CREATE TABLE lemmas (
+    id                INTEGER PRIMARY KEY,
+    lemma             TEXT NOT NULL,          -- Citation form (vocalized for AR)
+    lemma_unvocalized TEXT,                   -- Unvocalized form (AR/FA/UR)
+    pos               TEXT NOT NULL,          -- Universal POS (NOUN, VERB, ADJ, ...)
+    gloss             TEXT NOT NULL,          -- Concise English gloss
+    root              TEXT,                   -- Semitic root (e.g. 'ك-ت-ب')
+    pattern           TEXT,                   -- Default pattern (e.g. 'فِعَال')
+    log_freq          REAL NOT NULL DEFAULT -10.0
+);
+CREATE INDEX idx_lemmas_unvoc ON lemmas(lemma_unvocalized) WHERE lemma_unvocalized IS NOT NULL;
+
+-- Pre-compiled inflected / derived forms (DE, EN, FA, UR, and high-freq AR cache)
+CREATE TABLE morph_forms (
+    id                INTEGER PRIMARY KEY,
+    surface_norm      TEXT NOT NULL,
+    lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
+    unimorph_tags     TEXT NOT NULL,          -- Semicolon-delimited UniMorph 4.0 tags, e.g. 'N;PL;GEN'
+    morphemes_json    TEXT NOT NULL,          -- Compact JSON array of pre-segmented morphemes
+    score_prior       REAL NOT NULL DEFAULT 0.0
+);
+CREATE INDEX idx_morph_forms_surface ON morph_forms(surface_norm);
+
+-- Arabic 3-part analyzer tables (populated for lang='ar'; empty for others)
+CREATE TABLE arabic_affixes (
+    id                INTEGER PRIMARY KEY,
+    kind              TEXT NOT NULL CHECK (kind IN ('prefix', 'suffix')),
+    surface_norm      TEXT NOT NULL,          -- Unvocalized surface
+    vocalized         TEXT NOT NULL,
+    cat_id            INTEGER NOT NULL,       -- Category ID for AB/BC/AC compatibility bitset
+    morphemes_json    TEXT NOT NULL,          -- Proclitic/prefix or suffix/enclitic breakdown
+    unimorph_tags     TEXT NOT NULL,
+    score_prior       REAL NOT NULL DEFAULT 0.0
+);
+CREATE INDEX idx_ar_affixes_kind_surf ON arabic_affixes(kind, surface_norm);
+
+CREATE TABLE arabic_stems (
+    id                INTEGER PRIMARY KEY,
+    surface_norm      TEXT NOT NULL,
+    vocalized         TEXT NOT NULL,
+    lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
+    cat_id            INTEGER NOT NULL,
+    pattern           TEXT,
+    unimorph_tags     TEXT NOT NULL,
+    is_broken_plural  INTEGER NOT NULL DEFAULT 0,
+    score_prior       REAL NOT NULL DEFAULT 0.0
+);
+CREATE INDEX idx_ar_stems_surf ON arabic_stems(surface_norm);
+
+-- Precompiled compatibility matrices (AB, BC, AC) stored as compact binary bitsets
+CREATE TABLE arabic_compat (
+    matrix_name       TEXT PRIMARY KEY CHECK (matrix_name IN ('AB', 'BC', 'AC')),
+    rows              INTEGER NOT NULL,
+    cols              INTEGER NOT NULL,
+    bitset_blob       BLOB NOT NULL
+) WITHOUT ROWID;
+
+-- Light-verb / multi-word expression patterns (Persian, Urdu, German separable verbs)
+CREATE TABLE mwe_patterns (
+    id                INTEGER PRIMARY KEY,
+    head_norm         TEXT NOT NULL,          -- Trigger word (e.g. 'انجام' or 'auf')
+    partner_lemma     TEXT NOT NULL,          -- Partner verb/noun (e.g. 'دادن' or 'machen')
+    combined_lemma    TEXT NOT NULL,
+    gloss             TEXT NOT NULL,
+    pos               TEXT NOT NULL
+);
+CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
+```
+
+### 5.3 Binary FST Loading Strategy
+1. **Zero-Copy Index (`fst` crate)**: `surface.fst`, `stems.fst`, and `charsplit.fst` are opened with `memmap2::Mmap` and wrapped in `fst::Map<Mmap>`. Lookups take `< 5 µs` with zero heap allocation and OS-managed page caching.
+2. **Transducer Abstraction (`TransducerBackend` trait)**:
+   ```rust
+   pub trait TransducerBackend: Send + Sync {
+       fn analyze(&self, surface: &str) -> Vec<TransducerOutput>;
+   }
+   ```
+   - Default backend: `rustfst` (`.rfst` compiled from Apertium AT&T text FSTs during Python ETL) — 100% pure Rust, zero C++ cross-compilation risk.
+   - Optional benchmarked backend: `divvun/hfst-rs` (`.hfstol` memory-mapped) — lower RAM footprint if `rustfst` heap usage exceeds mobile memory budgets (`> 25 MB` RSS per loaded pack).
+
+---
+
+## 6. Script Detection & Language Disambiguation
+
+When the user selects a word without specifying a language, `morph-core` determines candidate languages in `< 0.2 ms`:
+
+### 6.1 Stage 1: Unicode Script Segmentation
+Scan codepoints of `query_surface` (ignoring punctuation and whitespace):
+- **Latin (`U+0041..U+024F`)**: Candidate set `{de, en}`.
+  - Disambiguation signals:
+    - German-exclusive characters (`ä ö ü ß Ä Ö Ü`) → `+0.80` to `de`.
+    - Title-case mid-sentence noun heuristic (when `context` is provided and token is not sentence-initial) → `+0.35` to `de`.
+    - Exact lexicon hit in `de` vs `en` `surface.fst` + `stems.fst` + context-window token hit ratio (up to 6 surrounding words).
+- **Arabic Script (`U+0600..U+06FF`, `U+0750..U+077F`, `U+FB50..U+FDFF`, `U+FE70..U+FEFF`)**: Candidate set `{ar, fa, ur}`.
+
+### 6.2 Stage 2: Arabic vs. Persian vs. Urdu Disambiguation
+Because Arabic, Persian, and Urdu share thousands of loanwords (e.g., `کتاب`, `سلام`, `علم`, `مدرسه`), disambiguation uses a deterministic weighted scoring model:
+
+| Signal | Arabic (`ar`) | Persian (`fa`) | Urdu (`ur`) |
+| :--- | :---: | :---: | :---: |
+| Urdu-exclusive codepoints: `ٹ ڈ ڑ ں ے ہ ھ ۂ ۓ` (`U+0679, 0688, 0691, 06BA, 06D2, 06C1, 06BE, 06C2, 06D3`) | `0.0` (eliminated) | `0.0` (eliminated) | `+1.00` |
+| Perso-Urdu codepoints: `پ چ ژ گ` (`U+067E, 0686, 0698, 06AF`) | `0.0` (eliminated) | `+0.50` | `+0.50` |
+| Persian-standard `ک` (`U+06A9`) or `ی` (`U+06CC`) | `-0.30` | `+0.35` | `+0.35` |
+| Arabic-standard `ك` (`U+0643`), `ي` (`U+064A`), `ة` (`U+0629`), `أ/إ/آ` with tanwin/tashkil | `+0.45` | `-0.15` | `-0.20` |
+| `ZWNJ` (`U+200C`) present in token or context | `-0.20` | `+0.60` | `+0.10` |
+| Arabic definite article `الـ` at token start | `+0.35` | `+0.05` | `+0.05` |
+| **Context Window Voting** (up to ±5 tokens around selection) | Score all context tokens with the table above + function-word sets (`في، من، على، هذا` vs `است، در، به، را، که` vs `ہے، میں، کا، کی، کے، نے، سے`) | | |
+
+### 6.3 Multi-Language Ambiguity Fallback
+- If the top language score exceeds the runner-up by `>= 0.25`, `morph-core` runs only the top language (for speed).
+- If scores are within `0.25` (e.g., isolated single word `کتاب` with no context), `morph-core` analyzes the top-2 (or all 3) loaded candidate languages, interleaves parses by combined `language_prior * parse_score`, and tags each `CandidateParse` with its `language` so the UI displays a language badge (`AR` / `FA` / `UR`).
+- Users may also pin an explicit `language_hint: Option<Language>` to bypass auto-detection.
+
+---
+
+## 7. UniFFI Interface (`crates/morph-uniffi`)
+
+We use **UniFFI proc-macros** (`uniffi = "0.28"`) in `crates/morph-uniffi/src/lib.rs` to avoid `.udl`/Rust drift. All types are immutable value records (`Send + Sync`), and `MorphEngine` is exposed as an `Arc`-backed UniFFI `Object`.
+
+### 7.1 Rust Proc-Macro API Surface
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum Language { De, En, Ar, Fa, Ur }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Script { Latin, Arabic, Mixed, Unknown }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PartOfSpeech {
+    Noun, Verb, Adj, Adv, Pron, Adp, Conj, Part, Det, Num, Propn, Intj, Aux, Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MorphemeType {
+    Proclitic, Prefix, Root, Pattern, Stem, LinkingElement, Suffix, Enclitic, ZeroMorpheme,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct TextSpan {
+    pub byte_start: u32,
+    pub byte_end: u32,
+    pub utf16_start: u32,
+    pub utf16_end: u32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Morpheme {
+    pub morpheme_type: MorphemeType,
+    pub surface: String,
+    pub citation: Option<String>,
+    pub gloss: String,
+    pub span: Option<TextSpan>,
+    pub is_non_concatenative: bool,
+    pub features: Vec<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CandidateParse {
+    pub rank: u8,
+    pub language: Language,
+    pub score: f32,
+    pub lemma: String,
+    pub lemma_unvocalized: Option<String>,
+    pub pos: PartOfSpeech,
+    pub gloss: String,
+    pub root: Option<String>,
+    pub pattern: Option<String>,
+    pub morphemes: Vec<Morpheme>,
+    pub unimorph_tags: Vec<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct LanguageScore {
+    pub language: Language,
+    pub score: f32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct AnalysisResponse {
+    pub query_surface: String,
+    pub normalized_surface: String,
+    pub detected_script: Script,
+    pub language_candidates: Vec<LanguageScore>,
+    pub parses: Vec<CandidateParse>,
+    pub elapsed_us: u64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PackInfo {
+    pub language: Language,
+    pub pack_version: String,
+    pub schema_version: String,
+    pub size_bytes: u64,
+    pub licenses_summary: String,
+}
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum MorphError {
+    #[error("Pack directory not found: {path}")]
+    PackNotFound { path: String },
+    #[error("Invalid or corrupted pack ({lang}): {reason}")]
+    InvalidPack { lang: String, reason: String },
+    #[error("Incompatible schema version: expected {expected}, found {found}")]
+    SchemaMismatch { expected: String, found: String },
+    #[error("Internal engine error: {message}")]
+    Internal { message: String },
+}
+
+#[derive(uniffi::Object)]
+pub struct MorphEngine { /* inner Arc<morph_core::Engine> */ }
+
+#[uniffi::export]
+impl MorphEngine {
+    #[uniffi::constructor]
+    pub fn open(packs_dir: String) -> Result<Arc<Self>, MorphError>;
+
+    pub fn loaded_packs(&self) -> Vec<PackInfo>;
+
+    pub fn analyze(
+        &self,
+        surface: String,
+        language_hint: Option<Language>,
+        max_parses: u8,
+    ) -> Result<AnalysisResponse, MorphError>;
+
+    pub fn analyze_with_context(
+        &self,
+        surface: String,
+        context_sentence: String,
+        cursor_utf16_offset: Option<u32>,
+        language_hint: Option<Language>,
+        max_parses: u8,
+    ) -> Result<AnalysisResponse, MorphError>;
+}
+```
+
+### 7.2 Swift & Kotlin Consumption
+- **Swift (macOS)**: `let engine = try MorphEngine(packsDir: packsURL.path)` → `let res = try engine.analyzeWithContext(surface: word, contextSentence: sentence, cursorUtf16Offset: offset, languageHint: nil, maxParses: 5)`. Called on a background `Task.detached` so the main UI thread never blocks (even though `< 5 ms`).
+- **Kotlin (Android)**: `val engine = MorphEngine(packsDir)` (singleton in `Application`) → `engine.analyze(surface = selectedText, languageHint = null, maxParses = 5u)` called on `Dispatchers.Default`.
+
+---
+
+## 8. Native OS Capture & Popup UI Specification
+
+### 8.1 macOS Shell (`apps/macos/`)
+- **Lifecycle**: Menu-bar-only app (`LSUIElement = true`, `NSStatusItem` with pack manager, hotkey config, and Accessibility permission status).
+- **Global Hotkey**: Default `⌘ + ⇧ + D` (configurable) registered via Carbon `RegisterEventHotKey` (requires no Input Monitoring permission).
+- **Text & Context Capture Pipeline (`AccessibilityCapture.swift`)**:
+  1. Query `AXUIElementCreateSystemWide()` → `kAXFocusedUIElementAttribute`.
+  2. Read `kAXSelectedTextAttribute` (the selected word).
+  3. Attempt to read `kAXValueAttribute` + `kAXSelectedTextRangeAttribute` to extract the surrounding sentence (±120 chars bounded by sentence punctuation `. ! ? ؟ \n`) and compute `cursor_utf16_offset`.
+  4. **Pasteboard Fallback (`PasteboardFallback.swift`)**: If the focused app does not expose `AXSelectedText` (e.g., certain Electron/PDF/browser canvas views) or returns empty, snapshot the current `NSPasteboard.general` items, synthesize `⌘C` via `CGEvent`, wait up to `80 ms` for `changeCount` increment, read the string, and restore the original pasteboard contents. Never trigger on password fields (`kAXSubroleAttribute == kAXSecureTextFieldSubrole`).
+- **Floating Popup (`FloatingPanel.swift`)**:
+  - `NSPanel` subclass with style mask `[.nonactivatingPanel, .titled, .fullSizeContentView]` (titlebar hidden), `level = .floating`, `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`.
+  - Positioned near the selection bounding box (`kAXBoundsForRangeParameterizedAttribute`), falling back to `NSEvent.mouseLocation`, clamped to the active `NSScreen.visibleFrame`.
+  - Dismisses on `Esc`, outside click, or focus loss (unless pinned by user).
+
+### 8.2 Android Shell (`apps/android/`)
+- **Zero-Permission Entry Point (`ProcessTextActivity.kt`)**:
+  - Registers `<intent-filter>` for `android.intent.action.PROCESS_TEXT` with `mimeType="text/plain"`.
+  - Uses `@style/Theme.Poppy.Translucent` (`windowIsTranslucent = true`, no title bar) so the underlying app remains visible behind the scrim.
+  - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)`, trims surrounding punctuation, invokes `MorphEngine.analyze()`, and renders a Jetpack Compose `ModalBottomSheet`.
+  - Finishes immediately (`finish()`) when the bottom sheet is dismissed.
+- **Future `AccessibilityService` Hook (`TextCaptureProvider.kt`)**:
+  - All capture sources implement `interface TextCaptureProvider { fun capture(): CapturedText? }` (where `CapturedText(val surface: String, val context: String?)`).
+  - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `MorphBottomSheet` or `MorphEngineBridge`.
+
+### 8.3 RTL / BiDi Morpheme Chip Rendering Rules (macOS & Android)
+
+Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips with English glosses and Latin UniMorph tags) will break visually unless strict BiDi isolation is enforced:
+
+1. **Flow Direction Follows Target Language**:
+   - For `de` and `en`: Morpheme chip row flows **Left-to-Right (LTR)** (`Environment(\.layoutDirection, .leftToRight)` in SwiftUI; `LayoutDirection.Ltr` in Compose).
+   - For `ar`, `fa`, and `ur`: Morpheme chip row flows **Right-to-Left (RTL)** (`LayoutDirection.rightToLeft` / `LayoutDirection.Rtl`) so the first proclitic (`وـ`) appears on the **right** and the final enclitic (`ـهم`) appears on the **left**, matching natural reading order of the surface word.
+2. **Per-Chip Unicode BiDi Isolation**:
+   - Every chip's surface text MUST be wrapped in Unicode First-Strong Isolate characters: `"\u{2068}\(morpheme.surface)\u{2069}"` (`FSI` ... `PDI`) so punctuation, hyphens (`-s-`, `ك-ت-ب`), or mixed-script glosses never reorder adjacent chips.
+3. **Color-Coded Morpheme Roles** (consistent across macOS & Android, accessible WCAG AA contrast):
+   - `Proclitic` / `Prefix`: Blue tint
+   - `Stem`: Neutral/Primary surface highlight
+   - `Root` (non-concatenative): Amber/Gold badge with `√` prefix (e.g., `√ ك-ت-ب`)
+   - `Pattern` (non-concatenative): Purple/Indigo badge (e.g., `فِعَال`)
+   - `LinkingElement`: Muted Slate/Gray (`-s-`)
+   - `Suffix` / `Enclitic`: Teal/Green tint
+4. **Non-Concatenative Root + Pattern Layout (Arabic)**:
+   - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `√ ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
+5. **Typography**:
+   - Urdu (`ur`) chips and lemmas prefer Nastaliq fonts (`Noto Nastaliq Urdu` bundled or system `Geeza Pro` fallback on macOS; `Noto Nastaliq Urdu` on Android) with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
+   - Arabic (`ar`) and Persian (`fa`) use `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn` with `1.35x` line height.
+
+---
+
+## 9. Open-Source Dataset & Dependency Licensing Matrix
+
+### 9.1 Linguistic Datasets
+
+| Language | Dataset / Resource | Role in ETL | Exact License | Distribution Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **German (`de`)** | **DEMorphy** (`DuyguA/DEMorphy` + `german-morph-dictionaries`) | Inflectional lexicon & morphological tags | Code: **MIT**; Dict data: **CC BY-SA 4.0** | Attribution + ShareAlike applies to compiled `de.pack` |
+| **German (`de`)** | **CharSplit** (`dtuggener/CharSplit`) | Compound splitting n-gram model | **MIT** | Permissive |
+| **German (`de`)** | **UniMorph `deu`** (`unimorph/deu`) | Standardized UniMorph 4.0 inflectional paradigms | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `de.pack` |
+| **German (`de`)** | **Kaikki.org / Wiktionary `de`** (`wiktextract`) | English glosses, lemmas, compound/separable verb metadata | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `de.pack` |
+| **English (`en`)** | **UniMorph `eng`** (`unimorph/eng`) | Inflectional paradigms & irregulars | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `en.pack` |
+| **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
+| **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
+| **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
+| **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
+| **Persian (`fa`)** | **Hazm** (`roshan-research/hazm`) | Persian verb/noun lexicons & ZWNJ normalization lists | **MIT** | Permissive |
+| **Persian (`fa`)** | **Apertium `apertium-pes`** | Persian inflectional/clitic FST | **GPL-3.0** | Copyleft; isolated inside `fa.pack` |
+| **Persian (`fa`)** | **UniMorph `fas`** + **Kaikki.org `fa`** | UniMorph tags, English glosses, light verb MWEs | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack` |
+| **Urdu (`ur`)** | **Apertium `apertium-urd`** | Urdu direct/oblique/verb FST | **GPL-3.0** | Copyleft; isolated inside `ur.pack` |
+| **Urdu (`ur`)** | **UniMorph `urd`** + **Kaikki.org `ur`** | UniMorph tags, English glosses, ezafe/compound entries | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `ur.pack` |
+
+### 9.2 Core Software Libraries
+- **`morph-core` / `morph-uniffi` / `morph-cli`**: Dual-licensed **MIT OR Apache-2.0**.
+- **Rust Crates**: `uniffi` (MPL-2.0), `rusqlite` with `bundled` SQLite (MIT / Public Domain), `fst` (Unlicense / MIT), `memmap2` (MIT / Apache-2.0), `rustfst` (Apache-2.0 / MIT), `unicode-normalization` (MIT / Apache-2.0), `serde` / `serde_json` (MIT / Apache-2.0), `criterion` (Apache-2.0 / MIT).
+
+---
+
+## 10. Design Decisions & Open Risks
+
+1. **CLE Urdu & LDC SAMA Arabic Exclusions (Licensing Risk)**
+   - *Decision*: **CLE Urdu lexical data** is restricted to academic/non-commercial use and charges distribution fees; **CAMeL `calima-msa-s31`** requires a paid LDC SAMA license. Both are **strictly excluded** from Poppy.
+   - *Mitigation*: Urdu relies on `apertium-urd` (GPL-3.0), UniMorph `urd` (CC BY-SA 3.0), and Kaikki.org Urdu Wiktionary (CC BY-SA 4.0). Arabic uses the open CC BY 4.0 / GPL-2.0 CAMeL Morph MSA databases supplemented by `apertium-ara` and Kaikki.org.
+2. **Copyleft / ShareAlike Data Isolation (GPL-3.0 & CC BY-SA)**
+   - *Risk*: Bundling GPL-3.0 (`apertium-*`) or CC BY-SA data directly into the compiled Rust binary could impose copyleft obligations on the application binaries.
+   - *Mitigation*: Compiled language packs (`packs/<lang>.pack/`) are **standalone data files** loaded dynamically at runtime via file path—never compiled into `morph-core` via `include_bytes!`. Each pack embeds its exact license list in `pack_meta` and is accompanied by a `LICENSE-<lang>.txt` attribution file.
+3. **Rust FST Crate Trade-Offs (`fst` vs. `rustfst` vs. `divvun/hfst-rs` vs. `libhfst`)**
+   - *Trade-off*:
+     - C++ `libhfst` FFI is **rejected** due to heavy C++/ICU cross-compilation across macOS universal `.xcframework` and Android NDK ABIs.
+     - BurntSushi `fst` is ultra-fast (`mmap`, `< 5 µs`) but is an acceptor/map (`&str -> u64`), not a string-to-string morphological transducer.
+     - `rustfst` is mature pure Rust and handles full weighted OpenFST transduction, but loads transducers into heap RAM (higher memory usage than mmap).
+     - `divvun/hfst-rs` reads memory-mapped `.hfstol`/`.thfst` in pure Rust with low RAM, but has a smaller ecosystem.
+   - *Mitigation*: Use `fst` for all lexicon/stem/n-gram indices, a table-driven Rust analyzer for Arabic (fastest & smallest), and hide Apertium FST execution behind a `TransducerBackend` trait so we can start with `rustfst` and swap to `divvun/hfst-rs` if RSS exceeds `25 MB` per pack on Android.
+4. **Dataset Download Stability & Reproducibility**
+   - *Risk*: Kaikki.org dumps and GitHub raw URLs change frequently; large Wiktionary dumps (`en` is multi-GB raw) take time to download and filter.
+   - *Mitigation*: `data_pipeline/common/download.py` pins exact commit hashes/release dates, caches downloads locally under `data_pipeline/.cache/`, verifies SHA-256 checksums, and streams Kaikki JSONL line-by-line without loading full dumps into RAM.
+5. **Urdu Nastaliq Space-Omission Ambiguity**
+   - *Risk*: Aggressively splitting concatenated Urdu words at non-joining characters can produce false-positive splits for valid single words.
+   - *Mitigation*: Space-omission splitting runs **only** as a lower-priority fallback when exact/inflected lookup fails (or with a strict penalty score), and requires the right-hand segment to belong to a curated closed class of Urdu postpositions/auxiliaries or verified high-frequency stems.
+6. **macOS Accessibility Permissions & Non-Standard Text Views**
+   - *Risk*: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
+   - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
