@@ -63,7 +63,7 @@ jobs:
   build-macos:
     name: Package macOS Universal App
     needs: [build-packs]
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -113,12 +113,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK 27
-        run: sdkmanager --install "ndk;27.2.12479018"
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -134,7 +128,7 @@ jobs:
 
       - name: Build Android .so & APK
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME || env.ANDROID_NDK_HOME }}
         run: |
           ./scripts/build-android.sh
           (cd apps/android && ./gradlew assembleDebug)
