@@ -92,7 +92,16 @@ poppy/
 
 ## Quick Start
 
-### Prerequisites
+### Install Prebuilt Releases
+
+- **macOS (Homebrew)**:
+  ```bash
+  brew install --cask m-sameer/poppy/poppy
+  brew install m-sameer/poppy/poppy-cli
+  ```
+- **Android & Offline Language Packs**: Download `Poppy-android-debug.apk` and `*.poppypack.zip` (`de`, `en`, `ar`, `fa`, `ur`) from [GitHub Releases](https://github.com/m-sameer/poppy/releases/latest) (verified with `SHA256SUMS.txt`).
+
+### Prerequisites (Building from Source)
 
 - **Rust** (1.80+ with `cargo`)
 - **Python 3.11+** (for building offline language packs)
