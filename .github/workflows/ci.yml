@@ -1,0 +1,194 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-lint:
+    name: Rust Format, Clippy & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust unit tests (pack-independent)
+        run: cargo test -p morph-core --lib
+
+  python-etl-unit:
+    name: Python ETL Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: pip install pytest
+
+      - name: Run ETL unit tests
+        run: pytest data_pipeline/tests/test_unimorph_map.py data_pipeline/tests/test_schema_and_verify.py -v
+
+  packs-and-golden:
+    name: Build 5 Packs & Run 50-Case Golden Oracle
+    needs: [rust-lint, python-etl-unit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: Cache raw linguistic datasets
+        uses: actions/cache@v4
+        with:
+          path: data_pipeline/.cache
+          key: datasets-v1-${{ hashFiles('data_pipeline/langs/*.py', 'data_pipeline/common/download.py') }}
+          restore-keys: |
+            datasets-v1-
+
+      - name: Build and verify all 5 offline language packs (< 40 MB each)
+        run: |
+          for lang in de en ar fa ur; do
+            python3 -m data_pipeline.build_pack --lang "$lang"
+            python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
+          done
+
+      - name: Run full Python ETL integration tests
+        run: pytest data_pipeline/tests -v
+
+      - name: Run full Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Run 50-case golden test oracle (de, en, ar, fa, ur)
+        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+
+      - name: Upload compiled packs for native shell jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-packs
+          path: packs/*.pack/
+          retention-days: 1
+
+  macos-build:
+    name: macOS XCFramework, App Bundle & Smoke Tests
+    needs: [packs-and-golden]
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download compiled packs
+        uses: actions/download-artifact@v4
+        with:
+          name: compiled-packs
+          path: packs
+
+      - name: Setup Rust (universal macOS targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build universal MorphCore.xcframework & Swift bindings
+        run: ./scripts/build-macos.sh
+
+      - name: Run Swift XCTest suite
+        run: swift test --package-path apps/macos
+
+      - name: Run PoppySmokeRunner
+        run: swift run --package-path apps/macos PoppySmokeRunner
+
+      - name: Bundle macOS app
+        run: ./scripts/bundle-macos-app.sh
+
+  android-build:
+    name: Android NDK .so, Compose APK & Unit Tests
+    needs: [packs-and-golden]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download compiled packs
+        uses: actions/download-artifact@v4
+        with:
+          name: compiled-packs
+          path: packs
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27
+        run: sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Setup Rust (Android targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build Android .so libraries & Kotlin UniFFI bindings
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: ./scripts/build-android.sh
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK & Run Gradle Unit Tests
+        working-directory: apps/android
+        run: ./gradlew assembleDebug testDebugUnitTest

@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-packs:
+    name: Build & Package Offline Language Packs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build, verify, and archive all 5 packs
+        run: |
+          mkdir -p dist/packs
+          for lang in de en ar fa ur; do
+            python3 -m data_pipeline.build_pack --lang "$lang"
+            python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
+            (cd packs && zip -0 -r "../dist/packs/${lang}.poppypack.zip" "${lang}.pack")
+          done
+
+      - name: Run 50-case golden test oracle
+        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+
+      - name: Upload pack archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-packs
+          path: dist/packs/*.zip
+
+      - name: Upload raw packs for native builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-packs
+          path: packs/*.pack/
+          retention-days: 1
+
+  build-macos:
+    name: Package macOS Universal App
+    needs: [build-packs]
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download raw packs
+        uses: actions/download-artifact@v4
+        with:
+          name: raw-packs
+          path: packs
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build universal XCFramework & bundle macOS app
+        run: |
+          ./scripts/build-macos.sh
+          ./scripts/bundle-macos-app.sh
+          mkdir -p dist/macos
+          ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Poppy.app dist/macos/Poppy-macos-universal.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/macos/Poppy-macos-universal.zip
+
+  build-android:
+    name: Package Android APK
+    needs: [build-packs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download raw packs
+        uses: actions/download-artifact@v4
+        with:
+          name: raw-packs
+          path: packs
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27
+        run: sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Build Android .so & APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          ./scripts/build-android.sh
+          (cd apps/android && ./gradlew assembleDebug)
+          mkdir -p dist/android
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist/android/Poppy-android-debug.apk
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/android/Poppy-android-debug.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-packs, build-macos, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: release-assets/*
