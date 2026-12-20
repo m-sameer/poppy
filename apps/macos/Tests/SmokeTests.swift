@@ -1,10 +1,12 @@
+import AppKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import PoppyBridge
+@testable import PoppyMacOSCore
 
 final class SmokeTests: XCTestCase {
     private func packsDirectoryURL() -> URL {
-        // Resolve <repo>/packs from apps/macos/Tests/SmokeTests.swift
         let fileURL = URL(fileURLWithPath: #filePath)
         return fileURL
             .deletingLastPathComponent() // Tests
@@ -53,22 +55,68 @@ final class SmokeTests: XCTestCase {
         let topAr = try XCTUnwrap(arResponse.parses.first)
         XCTAssertEqual(topAr.language, .ar)
         XCTAssertEqual(topAr.root, "ك-ت-ب")
-        XCTAssertTrue(
-            topAr.morphemes.contains(where: { $0.morphemeType == .proclitic }),
-            "Expected Arabic proclitic chips"
+        XCTAssertTrue(topAr.morphemes.contains(where: { $0.morphemeType == .proclitic }))
+        XCTAssertTrue(topAr.morphemes.contains(where: { $0.morphemeType == .root && $0.isNonConcatenative }))
+        XCTAssertTrue(topAr.morphemes.contains(where: { $0.morphemeType == .pattern && $0.isNonConcatenative }))
+        XCTAssertTrue(topAr.morphemes.contains(where: { $0.morphemeType == .enclitic }))
+    }
+
+    func testBiDiIsolationAndLTRRTLChipOrdering() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+
+        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .de), .leftToRight)
+        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .en), .leftToRight)
+        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .ar), .rightToLeft)
+        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .fa), .rightToLeft)
+        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .ur), .rightToLeft)
+
+        let deTop = try XCTUnwrap(
+            bridge.analyze(surface: "Arbeitsvertragsrecht", languageHint: .de, maxParses: 5).parses.first
         )
-        XCTAssertTrue(
-            topAr.morphemes.contains(where: { $0.morphemeType == .root && $0.isNonConcatenative }),
-            "Expected non-concatenative Root chip"
+        for m in deTop.morphemes {
+            let formatted = MorphemeChipLayout.formattedSurface(for: m)
+            XCTAssertTrue(formatted.contains("\u{2068}") && formatted.contains("\u{2069}"))
+        }
+
+        let arTop = try XCTUnwrap(
+            bridge.analyze(surface: "وبكتابهم", languageHint: .ar, maxParses: 5).parses.first
         )
-        XCTAssertTrue(
-            topAr.morphemes.contains(where: { $0.morphemeType == .pattern && $0.isNonConcatenative }),
-            "Expected non-concatenative Pattern chip"
+        let arSlots = MorphemeChipLayout.buildSlots(from: arTop.morphemes)
+        XCTAssertEqual(arSlots.count, arTop.morphemes.count - 1)
+        if case .single(let first) = arSlots.first {
+            XCTAssertEqual(first.morphemeType, .proclitic)
+        } else {
+            XCTFail("Expected first Arabic logical slot to be Proclitic")
+        }
+        if case .single(let last) = arSlots.last {
+            XCTAssertEqual(last.morphemeType, .enclitic)
+        } else {
+            XCTFail("Expected last Arabic logical slot to be Enclitic")
+        }
+        XCTAssertTrue(arSlots.contains { slot in
+            if case .stackedRootPattern(let root, _) = slot {
+                return root.surface == "ك-ت-ب"
+            }
+            return false
+        })
+    }
+
+    func testSentenceExtractionAndPanelClamping() {
+        let text = "Erster Satz. Das Arbeitsvertragsrecht regelt die Beziehungen. Dritter Satz."
+        let range = (text as NSString).range(of: "Arbeitsvertragsrecht")
+        let extracted = AccessibilityCapture.extractSentenceContext(from: text, selectedRange: range)
+        XCTAssertEqual(extracted?.sentence, "Das Arbeitsvertragsrecht regelt die Beziehungen.")
+        XCTAssertEqual(extracted?.cursorUtf16Offset, 4)
+
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 875)
+        let size = CGSize(width: 440, height: 220)
+        let origin = FloatingPanel.clampedOrigin(
+            anchorRect: CGRect(x: 1350, y: 40, width: 60, height: 20),
+            panelSize: size,
+            visibleFrame: visible
         )
-        XCTAssertTrue(
-            topAr.morphemes.contains(where: { $0.morphemeType == .enclitic }),
-            "Expected Arabic enclitic chip"
-        )
+        XCTAssertLessThanOrEqual(origin.x + size.width, visible.maxX)
+        XCTAssertGreaterThanOrEqual(origin.y, 60)
     }
 
     func testInvalidPacksDirectoryThrowsTypedMorphError() {

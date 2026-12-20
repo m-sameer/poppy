@@ -1,0 +1,299 @@
+import PoppyBridge
+import SwiftUI
+
+/// Observable state driving `PopupContentView`.
+public final class PopupViewModel: ObservableObject {
+    public enum Status: Equatable {
+        case idle
+        case loading(surface: String)
+        case loaded(AnalysisResponse)
+        case error(title: String, detail: String, showAccessibilityAction: Bool)
+    }
+
+    @Published public var status: Status = .idle
+    @Published public var selectedParseIndex: Int = 0
+    @Published public var isPinned: Bool = false
+
+    public var onTogglePin: ((Bool) -> Void)?
+    public var onDismiss: (() -> Void)?
+    public var onOpenAccessibilitySettings: (() -> Void)?
+
+    public init(status: Status = .idle) {
+        self.status = status
+    }
+
+    public func present(_ response: AnalysisResponse) {
+        self.selectedParseIndex = 0
+        self.status = .loaded(response)
+    }
+
+    public func presentError(title: String, detail: String, showAccessibilityAction: Bool = false) {
+        self.status = .error(
+            title: title,
+            detail: detail,
+            showAccessibilityAction: showAccessibilityAction
+        )
+    }
+
+    public func togglePin() {
+        isPinned.toggle()
+        onTogglePin?(isPinned)
+    }
+}
+
+/// Main SwiftUI view hosted inside `FloatingPanel` (`SPEC.md §8.1`, `§8.3`).
+public struct PopupContentView: View {
+    @ObservedObject public var viewModel: PopupViewModel
+
+    public init(viewModel: PopupViewModel) {
+        self.viewModel = viewModel
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            headerBar
+
+            Divider()
+
+            switch viewModel.status {
+            case .idle:
+                Text("Select a word and press ⌘⇧D to analyze.")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+                    .padding(.vertical, 8)
+
+            case .loading(let surface):
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Analyzing \(BiDiFormatting.isolate(surface))…")
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.vertical, 8)
+
+            case .error(let title, let detail, let showAccessibilityAction):
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(title, systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline)
+                        .foregroundColor(.orange)
+                    Text(detail)
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if showAccessibilityAction {
+                        Button("Open Accessibility Settings") {
+                            viewModel.onOpenAccessibilitySettings?()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.vertical, 4)
+
+            case .loaded(let response):
+                if response.parses.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("No morphological parses found")
+                            .font(.headline)
+                        Text("Normalized token: \(BiDiFormatting.isolate(response.normalizedSurface))")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.vertical, 6)
+                } else {
+                    loadedBody(response: response)
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 440, alignment: .topLeading)
+        .background(.regularMaterial)
+    }
+
+    // MARK: - Subviews
+
+    @ViewBuilder
+    private var headerBar: some View {
+        HStack(alignment: .center, spacing: 8) {
+            if case .loaded(let response) = viewModel.status {
+                let topLang = currentParse(in: response)?.language ?? response.languageCandidates.first?.language
+                Text(BiDiFormatting.isolate(response.querySurface))
+                    .font(
+                        topLang.map { BiDiFormatting.surfaceFont(for: $0, size: 17, weight: .bold) }
+                            ?? .system(size: 17, weight: .bold)
+                    )
+                    .lineLimit(1)
+
+                if let lang = topLang {
+                    Text(BiDiFormatting.languageBadgeCode(lang))
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                        .foregroundColor(.accentColor)
+                }
+
+                Spacer()
+
+                Text(formatLatency(response.elapsedUs))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(.secondary)
+            } else {
+                Text("Poppy")
+                    .font(.headline)
+                Spacer()
+            }
+
+            Button(action: { viewModel.togglePin() }) {
+                Image(systemName: viewModel.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 12))
+                    .foregroundColor(viewModel.isPinned ? .accentColor : .secondary)
+            }
+            .buttonStyle(.plain)
+            .help(viewModel.isPinned ? "Unpin popup" : "Pin popup")
+
+            Button(action: { viewModel.onDismiss?() }) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss (Esc)")
+        }
+    }
+
+    @ViewBuilder
+    private func loadedBody(response: AnalysisResponse) -> some View {
+        let parses = response.parses
+        let safeIndex = min(max(0, viewModel.selectedParseIndex), parses.count - 1)
+        let active = parses[safeIndex]
+
+        // Ranked parse switcher when multiple candidates exist.
+        if parses.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Array(parses.enumerated()), id: \.offset) { index, parse in
+                        let isSelected = index == safeIndex
+                        Button(action: { viewModel.selectedParseIndex = index }) {
+                            HStack(spacing: 4) {
+                                Text("#\(parse.rank)")
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                Text(BiDiFormatting.isolate(parse.lemma))
+                                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                                Text(posShortName(parse.pos))
+                                    .font(.system(size: 9, weight: .medium))
+                                    .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                            )
+                            .foregroundColor(isSelected ? .white : .primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+
+        // Lemma + POS + Gloss section.
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(BiDiFormatting.isolate(active.lemma))
+                    .font(BiDiFormatting.surfaceFont(for: active.language, size: 18, weight: .bold))
+
+                if let unvoc = active.lemmaUnvocalized, !unvoc.isEmpty, unvoc != active.lemma {
+                    Text("(\(BiDiFormatting.isolate(unvoc)))")
+                        .font(BiDiFormatting.surfaceFont(for: active.language, size: 13, weight: .regular))
+                        .foregroundColor(.secondary)
+                }
+
+                Text(posShortName(active.pos))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.16)))
+                    .foregroundColor(.secondary)
+
+                Spacer()
+
+                Text(String(format: "%.0f%%", active.score * 100))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.secondary)
+            }
+
+            if !active.gloss.isEmpty {
+                Text(active.gloss)
+                    .font(.body)
+                    .foregroundColor(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        // BiDi-isolated morpheme chip bar.
+        MorphemeChipBar(morphemes: active.morphemes, language: active.language)
+
+        // UniMorph 4.0 feature tags.
+        if !active.unimorphTags.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(active.unimorphTags, id: \.self) { tag in
+                        Text(tag)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color.primary.opacity(0.07))
+                            )
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+
+        // Optional linguistic notes (e.g. broken plural, separable verb, compound breakdown).
+        if let notes = active.notes, !notes.isEmpty {
+            Text(notes)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func currentParse(in response: AnalysisResponse) -> CandidateParse? {
+        guard !response.parses.isEmpty else { return nil }
+        let idx = min(max(0, viewModel.selectedParseIndex), response.parses.count - 1)
+        return response.parses[idx]
+    }
+
+    private func formatLatency(_ elapsedUs: UInt64) -> String {
+        if elapsedUs < 1000 {
+            return "\(elapsedUs) µs"
+        }
+        return String(format: "%.1f ms", Double(elapsedUs) / 1000.0)
+    }
+
+    private func posShortName(_ pos: PartOfSpeech) -> String {
+        switch pos {
+        case .noun: return "NOUN"
+        case .verb: return "VERB"
+        case .adj: return "ADJ"
+        case .adv: return "ADV"
+        case .pron: return "PRON"
+        case .adp: return "ADP"
+        case .conj: return "CONJ"
+        case .part: return "PART"
+        case .det: return "DET"
+        case .num: return "NUM"
+        case .propn: return "PROPN"
+        case .intj: return "INTJ"
+        case .aux: return "AUX"
+        case .unknown: return "UNK"
+        }
+    }
+}
