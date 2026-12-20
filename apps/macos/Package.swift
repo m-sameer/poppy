@@ -11,6 +11,14 @@ let package = Package(
             name: "PoppyBridge",
             targets: ["PoppyBridge"]
         ),
+        .library(
+            name: "PoppyMacOSCore",
+            targets: ["PoppyMacOSCore"]
+        ),
+        .executable(
+            name: "Poppy",
+            targets: ["Poppy"]
+        ),
         .executable(
             name: "PoppySmokeRunner",
             targets: ["PoppySmokeRunner"]
@@ -26,14 +34,32 @@ let package = Package(
             dependencies: ["MorphCoreFFI"],
             path: "Sources/Bridge"
         ),
+        .target(
+            name: "PoppyMacOSCore",
+            dependencies: ["PoppyBridge"],
+            path: "Sources",
+            exclude: ["Bridge", "Launcher", "SmokeRunner"],
+            sources: ["Capture", "UI", "PoppyApp.swift"],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("SwiftUI"),
+                .linkedFramework("Carbon"),
+                .linkedFramework("ApplicationServices"),
+            ]
+        ),
+        .executableTarget(
+            name: "Poppy",
+            dependencies: ["PoppyMacOSCore", "PoppyBridge"],
+            path: "Sources/Launcher"
+        ),
         .executableTarget(
             name: "PoppySmokeRunner",
-            dependencies: ["PoppyBridge"],
+            dependencies: ["PoppyMacOSCore", "PoppyBridge"],
             path: "Sources/SmokeRunner"
         ),
         .testTarget(
             name: "PoppySmokeTests",
-            dependencies: ["PoppyBridge"],
+            dependencies: ["PoppyMacOSCore", "PoppyBridge"],
             path: "Tests"
         ),
     ]

@@ -21,6 +21,7 @@ packs/*.pack/*.hfstol
 
 # Generated native bridge binaries & build dirs
 apps/macos/.build/
+apps/macos/build/
 apps/macos/Frameworks/MorphCore.xcframework/
 apps/macos/Sources/Bridge/Generated/
 apps/android/.gradle/
