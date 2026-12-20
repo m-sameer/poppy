@@ -14,7 +14,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/m-sameer/poppy"
-authors = ["Mohammad Sameer <msameer@noreply.codeberg.org>"]
+authors = ["Mohammad Sameer <28915865+m-sameer@users.noreply.github.com>"]
 
 [workspace.dependencies]
 fst = "0.4"
