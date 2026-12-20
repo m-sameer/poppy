@@ -1,0 +1,18 @@
+[package]
+name = "morph-uniffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "morph_uniffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+morph-core = { path = "../morph-core" }
+thiserror.workspace = true
+uniffi = { workspace = true, features = ["cli"] }
