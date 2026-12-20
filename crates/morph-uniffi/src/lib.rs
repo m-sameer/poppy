@@ -276,8 +276,8 @@ pub enum MorphError {
     InvalidPack { lang: String, reason: String },
     #[error("Incompatible schema version: expected {expected}, found {found}")]
     SchemaMismatch { expected: String, found: String },
-    #[error("Internal engine error: {message}")]
-    Internal { message: String },
+    #[error("Internal engine error: {detail}")]
+    Internal { detail: String },
 }
 
 impl From<morph_core::schema::MorphError> for MorphError {
@@ -290,7 +290,9 @@ impl From<morph_core::schema::MorphError> for MorphError {
             morph_core::schema::MorphError::SchemaMismatch { expected, found } => {
                 Self::SchemaMismatch { expected, found }
             }
-            morph_core::schema::MorphError::Internal { message } => Self::Internal { message },
+            morph_core::schema::MorphError::Internal { message } => {
+                Self::Internal { detail: message }
+            }
         }
     }
 }
