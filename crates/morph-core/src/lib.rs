@@ -8,6 +8,7 @@ pub mod pack;
 pub mod ranker;
 pub mod schema;
 pub mod script;
+pub mod tokenize;
 pub mod transducer;
 
 use std::collections::HashMap;
@@ -18,8 +19,12 @@ use std::time::Instant;
 use crate::normalize::{clean_query_token, normalize_for_language};
 use crate::pack::LoadedPack;
 use crate::ranker::rank_and_dedup;
-use crate::schema::{AnalysisResponse, CandidateParse, Language, MorphError, PackInfo};
+use crate::schema::{
+    AnalysisResponse, CandidateParse, Language, MorphError, PackInfo, SentenceAnalysisResponse,
+    TokenAnalysis,
+};
 use crate::script::{detect_script, rank_languages};
+use crate::tokenize::{split_sentences, tokenize_sentence};
 
 /// Shared offline morphological engine holding memory-mapped language packs.
 pub struct Engine {
@@ -161,6 +166,13 @@ impl Engine {
                 Language::Ar => analyzers::arabic::analyze(pack, &cleaned, context)?,
                 Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
                 Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
+                Language::He => analyzers::hebrew::analyze(pack, &cleaned, context)?,
+                Language::Hi => analyzers::hindi::analyze(pack, &cleaned, context)?,
+                Language::Sd => analyzers::sindhi::analyze(pack, &cleaned, context)?,
+                Language::Az => analyzers::azerbaijani::analyze(pack, &cleaned, context)?,
+                Language::Pa => analyzers::punjabi::analyze(pack, &cleaned, context)?,
+                Language::Bn => analyzers::bengali::analyze(pack, &cleaned, context)?,
+                Language::Tr => analyzers::turkish::analyze(pack, &cleaned, context)?,
             };
             all_parses.extend(lang_parses);
         }
@@ -169,7 +181,8 @@ impl Engine {
             .iter()
             .map(|ls| (ls.language, ls.score))
             .collect();
-        let parses = rank_and_dedup(all_parses, &lang_priors, limit);
+        let mut parses = rank_and_dedup(all_parses, &lang_priors, limit);
+        self.hydrate_parses_by_language(&mut parses, 2);
 
         Ok(AnalysisResponse {
             query_surface: raw_surface.to_string(),
@@ -179,5 +192,91 @@ impl Engine {
             parses,
             elapsed_us: start.elapsed().as_micros() as u64,
         })
+    }
+
+    /// Analyze a full sentence (or multi-sentence passage) into selectable word tokens
+    /// with context-aware morphological parses, etymologies, and literary examples.
+    pub fn analyze_sentence(
+        &self,
+        text: &str,
+        language_hint: Option<Language>,
+        max_parses_per_token: u8,
+    ) -> Result<SentenceAnalysisResponse, MorphError> {
+        let start = Instant::now();
+        let detected_script = detect_script(text);
+        let sentences = split_sentences(text);
+        let token_spans = tokenize_sentence(text, language_hint);
+
+        let language_candidates = rank_languages(
+            text,
+            Some(text),
+            detected_script,
+            language_hint,
+            &self.packs,
+        );
+        let dominant_language = language_candidates.first().map(|ls| ls.language);
+
+        let limit = (max_parses_per_token as usize).clamp(1, 10);
+        let max_tokens = 128usize;
+        let mut tokens = Vec::with_capacity(token_spans.len().min(max_tokens));
+
+        for span in token_spans.into_iter().take(max_tokens) {
+            // Only apply sentence-level dominant language if the token shares the same script
+            // (allows code-switching inside mixed-script sentences).
+            let per_token_hint = language_hint.or_else(|| {
+                let dom = dominant_language?;
+                if span.script == detected_script {
+                    Some(dom)
+                } else {
+                    None
+                }
+            });
+            let analysis = self.analyze_internal(
+                &span.surface,
+                Some(text),
+                Some(span.span.utf16_start),
+                per_token_hint,
+                limit as u8,
+            )?;
+            tokens.push(TokenAnalysis {
+                index: span.index,
+                surface: span.surface,
+                normalized_surface: analysis.normalized_surface,
+                span: span.span,
+                detected_script: span.script,
+                parses: analysis.parses,
+            });
+        }
+
+        Ok(SentenceAnalysisResponse {
+            text: text.to_string(),
+            detected_script,
+            dominant_language,
+            language_candidates,
+            sentences,
+            tokens,
+            elapsed_us: start.elapsed().as_micros() as u64,
+        })
+    }
+
+    fn hydrate_parses_by_language(&self, parses: &mut [CandidateParse], max_examples: usize) {
+        let mut by_lang: HashMap<Language, Vec<usize>> = HashMap::new();
+        for (idx, parse) in parses.iter().enumerate() {
+            by_lang.entry(parse.language).or_default().push(idx);
+        }
+        for (lang, indices) in by_lang {
+            let Some(pack) = self.packs.get(&lang) else {
+                continue;
+            };
+            if !pack.has_etymologies && !pack.has_literary_examples {
+                continue;
+            }
+            let mut subset: Vec<CandidateParse> =
+                indices.iter().map(|&i| parses[i].clone()).collect();
+            pack.hydrate_parses(&mut subset, max_examples);
+            for (i, enriched) in indices.into_iter().zip(subset) {
+                parses[i] = enriched;
+            }
+        }
     }
 }

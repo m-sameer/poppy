@@ -1,0 +1,58 @@
+{
+  "lang": "bn",
+  "pack_version": "0.1.0",
+  "schema_version": "1.1.0",
+  "built_at": "2026-12-20T19:31:11Z",
+  "total_bytes": 11439537,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
+  "datasets": [
+    {
+      "id": "kaikki-bn",
+      "name": "Kaikki.org Bengali Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Bengali/kaikki.org-dictionary-Bengali.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "a8500d351ae2ccc8501e5cdfeb7c20a98759ef317f4a72aaf58d15f22f26f1e9",
+      "size_bytes": 5248158
+    },
+    {
+      "id": "unimorph-ben",
+      "name": "UniMorph Bengali (ben)",
+      "url": "https://raw.githubusercontent.com/unimorph/ben/master/ben",
+      "pinned_ref": "master",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/ben)",
+      "sha256": "b0f1e2d005bce183dfcc2a570de1ce3d4d9a17feafa6c222b3f72b3e6ff894b2",
+      "size_bytes": 251991
+    },
+    {
+      "id": "apertium-ben",
+      "name": "Apertium Bengali Monodix (apertium-ben)",
+      "url": "https://raw.githubusercontent.com/apertium/apertium-ben/master/apertium-ben.ben.dix",
+      "pinned_ref": "master",
+      "license": "GPL-3.0",
+      "attribution": "Apertium Project (apertium/apertium-ben)",
+      "sha256": "d1578491c088f64d95a57acd7580a089632ce64748349bbe6347bfe4960ce7b2",
+      "size_bytes": 1408252
+    }
+  ],
+  "files": {
+    "LICENSE-bn.txt": {
+      "size_bytes": 1333,
+      "sha256": "2fbc5a33f76c40e5797019561393d3dc615418ebf168418a5741ffb7e81882dc"
+    },
+    "lexicon.db": {
+      "size_bytes": 10944512,
+      "sha256": "e62ddb897256626e5aab80d2d0ed3454cff200ac9ff8139e2d9da8868ca4c400"
+    },
+    "stems.fst": {
+      "size_bytes": 191553,
+      "sha256": "9f0eb69f4c75ed5dbaeb240e49ba3e0c445335910319e5a637fb525f44804a1a"
+    },
+    "surface.fst": {
+      "size_bytes": 302139,
+      "sha256": "55c60280743d426dc608dfe400d9e2d876a98992920bea34d8204a65f1e071af"
+    }
+  }
+}

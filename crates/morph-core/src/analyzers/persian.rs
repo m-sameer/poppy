@@ -120,6 +120,8 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> CandidateParse {
         }],
         unimorph_tags: tags,
         notes: None,
+        etymology: None,
+        literary_examples: Vec::new(),
     }
 }
 
@@ -183,6 +185,8 @@ fn analyze_verb(
                         cop_tags.iter().map(|s| (*s).to_string()).collect(),
                     ));
                     out.push(CandidateParse {
+                        etymology: None,
+                        literary_examples: Vec::new(),
                         rank: 0,
                         language: Language::Fa,
                         score: 0.94,
@@ -325,6 +329,8 @@ fn analyze_verb(
                     0.82
                 };
                 out.push(CandidateParse {
+                    etymology: None,
+                    literary_examples: Vec::new(),
                     rank: 0,
                     language: Language::Fa,
                     score,
@@ -387,6 +393,8 @@ fn analyze_verb(
                 }
 
                 out.push(CandidateParse {
+                    etymology: None,
+                    literary_examples: Vec::new(),
                     rank: 0,
                     language: Language::Fa,
                     score: 0.94,
@@ -443,6 +451,8 @@ fn analyze_nominal_and_adj(
                         ),
                     ];
                     out.push(CandidateParse {
+                        etymology: None,
+                        literary_examples: Vec::new(),
                         rank: 0,
                         language: Language::Fa,
                         score: 0.94,
@@ -499,6 +509,8 @@ fn analyze_nominal_and_adj(
                             vec![enc_tag.into()],
                         ));
                         out.push(CandidateParse {
+                            etymology: None,
+                            literary_examples: Vec::new(),
                             rank: 0,
                             language: Language::Fa,
                             score: 0.95,
@@ -554,6 +566,8 @@ fn analyze_nominal_and_adj(
                             morphemes,
                             unimorph_tags: vec!["N".into(), "PL".into(), enc_tag.into()],
                             notes: None,
+                            etymology: None,
+                            literary_examples: Vec::new(),
                         });
                     }
                 }
@@ -590,6 +604,8 @@ fn analyze_nominal_and_adj(
                             morphemes,
                             unimorph_tags: vec!["N".into(), "SG".into(), enc_tag.into()],
                             notes: None,
+                            etymology: None,
+                            literary_examples: Vec::new(),
                         });
                     }
                 }
@@ -631,6 +647,8 @@ fn analyze_nominal_and_adj(
                     morphemes,
                     unimorph_tags: vec!["N".into(), "PL".into(), "EZ".into()],
                     notes: None,
+                    etymology: None,
+                    literary_examples: Vec::new(),
                 });
             }
         }
@@ -650,6 +668,8 @@ fn analyze_nominal_and_adj(
                     vec!["PL".into()],
                 ));
                 out.push(CandidateParse {
+                    etymology: None,
+                    literary_examples: Vec::new(),
                     rank: 0,
                     language: Language::Fa,
                     score: 0.94,
@@ -697,6 +717,8 @@ fn analyze_nominal_and_adj(
                     morphemes,
                     unimorph_tags: vec!["N".into(), "PL".into()],
                     notes: None,
+                    etymology: None,
+                    literary_examples: Vec::new(),
                 });
             }
         }
@@ -832,6 +854,8 @@ fn analyze_light_verb_mwe(
                 }],
                 unimorph_tags: vec!["N".into(), "SG".into()],
                 notes: Some(format!("Light verb MWE in context: {}", mwe.combined_lemma)),
+                etymology: None,
+                literary_examples: Vec::new(),
             });
         }
     }

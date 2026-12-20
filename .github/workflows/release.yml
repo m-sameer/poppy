@@ -35,17 +35,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build, verify, and archive all 5 packs
+      - name: Build, verify, and archive all 12 packs
         run: |
           mkdir -p dist/packs
-          for lang in de en ar fa ur; do
+          for lang in de en ar fa ur he hi az sd pa bn tr; do
             python3 -m data_pipeline.build_pack --lang "$lang"
+            python3 -m data_pipeline.common.enrich_pack --lang "$lang"
             python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
             (cd packs && zip -0 -r "../dist/packs/${lang}.poppypack.zip" "${lang}.pack")
           done
 
-      - name: Run 50-case golden test oracle
-        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+      - name: Run 120-case golden test oracle
+        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur,he,hi,az,sd,pa,bn,tr
 
       - name: Upload pack archives
         uses: actions/upload-artifact@v4

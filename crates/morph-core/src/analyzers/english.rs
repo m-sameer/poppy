@@ -341,6 +341,8 @@ fn parse_from_morph_row(surface: &str, row: &MorphFormRow) -> Result<CandidatePa
         morphemes,
         unimorph_tags: tags,
         notes: None,
+        etymology: None,
+        literary_examples: Vec::new(),
     })
 }
 
@@ -538,6 +540,8 @@ fn peel_affixes(
             morphemes: morphemes.clone(),
             unimorph_tags: tags_to_use,
             notes: Some(format!("Derived from {}", base_lemma.lemma)),
+            etymology: None,
+            literary_examples: Vec::new(),
         });
     } else if sufs
         .last()
@@ -560,6 +564,8 @@ fn peel_affixes(
             morphemes: morphemes.clone(),
             unimorph_tags: derived_tags.clone(),
             notes: Some(format!("Productive derivation from {}", base_lemma.lemma)),
+            etymology: None,
+            literary_examples: Vec::new(),
         });
     }
 
@@ -577,6 +583,8 @@ fn peel_affixes(
         morphemes: morphemes.clone(),
         unimorph_tags: derived_tags.clone(),
         notes: Some("Multi-affix derivational analysis".to_string()),
+        etymology: None,
+        literary_examples: Vec::new(),
     });
 
     // If there is an intermediate lexicalized stem (e.g. `understand` inside `misunderstandings`,
@@ -598,6 +606,8 @@ fn peel_affixes(
                 morphemes: morphemes.clone(),
                 unimorph_tags: derived_tags.clone(),
                 notes: Some(format!("Intermediate stem {}", inter_lemma.lemma)),
+                etymology: None,
+                literary_examples: Vec::new(),
             });
         }
     }
@@ -623,6 +633,8 @@ fn peel_affixes(
                 morphemes,
                 unimorph_tags: derived_tags,
                 notes: Some(format!("Intermediate stem {}", inter_lemma.lemma)),
+                etymology: None,
+                literary_examples: Vec::new(),
             });
         }
     }

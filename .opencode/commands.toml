@@ -1,0 +1,218 @@
+# OpenCode Custom Commands for Poppy
+# Define reusable commands that automatically select the right model
+
+# Format: opencode <command> [args]
+
+[commands]
+
+# Code Review Command
+# Usage: opencode run review [file|pr]
+[commands.review]
+description = "Review code for quality, security, and best practices"
+model = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+prompt = """
+Review the following code for:
+1. Code quality and best practices
+2. Potential bugs or edge cases
+3. Security issues
+4. Performance concerns
+5. Readability and maintainability
+
+Provide specific, actionable feedback with code examples where helpful.
+"""
+
+# Feature Implementation Command
+# Usage: opencode run feature <description>
+[commands.feature]
+description = "Implement a new feature"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Implement the following feature:
+
+Requirements:
+- Follow existing code patterns in the Poppy codebase
+- Write tests for new functionality
+- Update documentation as needed
+- Ensure compatibility with all supported languages (de, en, ar, fa, ur)
+
+Consider:
+- Layer decoupling (Python ETL, Rust Core, UniFFI, Native Shells)
+- Performance budgets (< 20ms p99 latency, < 40MB pack size)
+- Licensing hygiene for language data
+"""
+
+# Bug Fix Command
+# Usage: opencode run fix <bug description>
+[commands.fix]
+description = "Fix a bug or issue"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Analyze and fix the following bug:
+
+Approach:
+1. Understand the root cause
+2. Propose a fix
+3. Implement the fix
+4. Add tests to prevent regression
+5. Verify no existing tests break
+"""
+
+# Test Generation Command
+# Usage: opencode run test <file|function>
+[commands.test]
+description = "Generate unit tests"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Generate comprehensive unit tests for the specified code.
+
+Requirements:
+- Cover happy paths and edge cases
+- Include error handling tests
+- Follow existing test patterns in the codebase
+- For Rust: use cargo test
+- For Python: use pytest
+- For Swift: use XCTest
+- For Kotlin: use JUnit/Gradle tests
+"""
+
+# Documentation Command
+# Usage: opencode run docs <file|section>
+[commands.docs]
+description = "Write or update documentation"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Write clear, comprehensive documentation for the specified code or feature.
+
+Include:
+- Purpose and overview
+- Usage examples
+- API reference (if applicable)
+- Edge cases and limitations
+- Related code or features
+
+Style:
+- Clear and concise
+- Code examples where helpful
+- Proper formatting (Markdown)
+"""
+
+# Architecture Command
+# Usage: opencode run architecture <topic>
+[commands.architecture]
+description = "Design or review architecture"
+model = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+prompt = """
+Analyze and provide architectural guidance for:
+
+Consider:
+- Layer decoupling requirements
+- Performance implications
+- Scalability
+- Maintainability
+- Testing strategy
+- Data vs code separation (licensing)
+
+Provide:
+1. Current state analysis
+2. Proposed changes (if any)
+3. Trade-offs and alternatives
+4. Implementation plan
+"""
+
+# DevOps Command
+# Usage: opencode run devops <task>
+[commands.devops]
+description = "CI/CD, deployment, infrastructure tasks"
+model = "academiccloud/devstral-2-123b-instruct-2512"
+variant = "high"
+prompt = """
+Handle the following DevOps task:
+
+Focus on:
+- GitHub Actions workflows
+- Build automation (cargo, gradle, xcodebuild)
+- Artifact management
+- Release processes
+- Environment configuration
+
+Ensure:
+- Idempotent operations
+- Proper error handling
+- Security best practices
+- Efficient caching
+"""
+
+# Quick Edit Command
+# Usage: opencode run quick <change>
+[commands.quick]
+description = "Make quick edits or fixes"
+model = "academiccloud/deepseek-v4-flash-0731"
+variant = "low"
+prompt = """
+Make the following quick change:
+
+Be efficient and focused. Only change what's necessary.
+Run linting/formatting after making changes.
+"""
+
+# Learning/Explanation Command
+# Usage: opencode run explain <concept|code>
+[commands.explain]
+description = "Explain code or concepts"
+model = "academiccloud/gemma-4-31b-it"
+variant = "low"
+prompt = """
+Explain the following in clear, accessible terms:
+
+Include:
+- What it does
+- How it works
+- Why it's designed this way
+- Examples if helpful
+- Related concepts
+
+Target audience: Developer familiar with the project but new to this specific area.
+"""
+
+# Golden Test Command
+# Usage: opencode run golden <lang>
+[commands.golden]
+description = "Run golden tests for a language"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Run and analyze golden tests for the specified language.
+
+Check:
+- Morphological parse accuracy
+- Lemma correctness
+- UniMorph tag accuracy
+- Morpheme breakdown
+
+Report any failures with specific examples and proposed fixes.
+"""
+
+# Pack Build Command
+# Usage: opencode run pack <lang>
+[commands.pack]
+description = "Build and verify a language pack"
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+prompt = """
+Build and verify a language pack.
+
+Steps:
+1. Run data_pipeline.build_pack --lang <lang>
+2. Verify pack size < 40 MB
+3. Run verify_pack.py
+4. Run golden tests
+5. Report any issues
+
+Ensure licensing compliance and data separation.
+"""

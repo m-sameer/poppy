@@ -1,0 +1,20 @@
+Poppy Offline Language Pack (az) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org Azerbaijani Wiktionary (wiktextract) (kaikki-az)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Azerbaijani/kaikki.org-dictionary-Azerbaijani.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     efec4754678d4b999b1e411634dd484b42a5170c148937ceae5113f5539ca7cd
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- UniMorph Azerbaijani (aze) (unimorph-aze)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/aze/fd9fa8f004be414c1a837bf0845697cc94f553a1/aze
+  Pinned Ref:  fd9fa8f004be414c1a837bf0845697cc94f553a1
+  SHA-256:     1736642125985f6da4a7491dc708b45cfb6f7c4ef93575dc6025bd2b873d14bc
+  Attribution: UniMorph Project (unimorph/aze)

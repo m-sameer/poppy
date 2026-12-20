@@ -1,0 +1,44 @@
+name: Model Setup Helper
+
+on:
+  workflow_call:
+    inputs:
+      task_type:
+        description: "Task type for model selection (e.g., ci_cd_pipelines, code_reviews)"
+        required: false
+        type: string
+        default: "ci_cd_pipelines"
+    outputs:
+      model_id:
+        description: "Selected model ID"
+        value: ${{ jobs.setup-model.outputs.model_id }}
+      model_variant:
+        description: "Selected model variant (low/medium/high)"
+        value: ${{ jobs.setup-model.outputs.model_variant }}
+      model_tier:
+        description: "Model tier (heavy/standard/fast/coder/devops/explainer)"
+        value: ${{ jobs.setup-model.outputs.model_tier }}
+
+jobs:
+  setup-model:
+    runs-on: ubuntu-latest
+    outputs:
+      model_id: ${{ steps.model.outputs.model_id }}
+      model_variant: ${{ steps.model.outputs.model_variant }}
+      model_tier: ${{ steps.model.outputs.model_tier }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Select model for task
+        id: model
+        run: |
+          eval "$(python3 scripts/model-router.py --task ${{ inputs.task_type }} --output env)"
+          echo "model_id=$MODEL_ID" >> $GITHUB_OUTPUT
+          echo "model_variant=$MODEL_VARIANT" >> $GITHUB_OUTPUT
+          echo "model_tier=$MODEL_TIER" >> $GITHUB_OUTPUT
+          echo "Selected model: $MODEL_ID (variant: $MODEL_VARIANT, tier: $MODEL_TIER)"

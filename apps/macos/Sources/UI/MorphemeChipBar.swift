@@ -14,18 +14,33 @@ public enum BiDiFormatting {
         "\(fsi)\(text)\(pdi)"
     }
 
-    /// Returns the required chip-row layout direction for a target language (`SPEC.md §8.3`).
-    public static func layoutDirection(for language: Language) -> LayoutDirection {
+    /// Returns true if `surface` contains Perso-Arabic script codepoints.
+    public static func containsPersoArabic(_ surface: String?) -> Bool {
+        guard let surface, !surface.isEmpty else { return false }
+        return surface.unicodeScalars.contains { scalar in
+            let v = scalar.value
+            return (0x0600...0x06FF).contains(v)
+                || (0x0750...0x077F).contains(v)
+                || (0x08A0...0x08FF).contains(v)
+                || (0xFB50...0xFDFF).contains(v)
+                || (0xFE70...0xFEFF).contains(v)
+        }
+    }
+
+    /// Returns the required chip-row layout direction for a target language and optional surface (`SPEC.md §8.3`).
+    public static func layoutDirection(for language: Language, surface: String? = nil) -> LayoutDirection {
         switch language {
-        case .ar, .fa, .ur:
+        case .ar, .fa, .ur, .he, .sd:
             return .rightToLeft
-        case .de, .en:
+        case .pa:
+            return containsPersoArabic(surface) ? .rightToLeft : .leftToRight
+        case .de, .en, .hi, .bn, .tr, .az:
             return .leftToRight
         }
     }
 
-    public static func isRTL(_ language: Language) -> Bool {
-        layoutDirection(for: language) == .rightToLeft
+    public static func isRTL(_ language: Language, surface: String? = nil) -> Bool {
+        layoutDirection(for: language, surface: surface) == .rightToLeft
     }
 
     public static func languageBadgeCode(_ language: Language) -> String {
@@ -35,6 +50,13 @@ public enum BiDiFormatting {
         case .ar: return "AR"
         case .fa: return "FA"
         case .ur: return "UR"
+        case .he: return "HE"
+        case .hi: return "HI"
+        case .bn: return "BN"
+        case .pa: return "PA"
+        case .sd: return "SD"
+        case .tr: return "TR"
+        case .az: return "AZ"
         }
     }
 
@@ -45,27 +67,52 @@ public enum BiDiFormatting {
         case .ar: return "Arabic"
         case .fa: return "Persian"
         case .ur: return "Urdu"
+        case .he: return "Hebrew"
+        case .hi: return "Hindi"
+        case .bn: return "Bengali"
+        case .pa: return "Punjabi"
+        case .sd: return "Sindhi"
+        case .tr: return "Turkish"
+        case .az: return "Azerbaijani"
         }
     }
 
-    /// Line-height multiplier per `SPEC.md §8.3.5`.
-    public static func lineHeightMultiplier(for language: Language) -> CGFloat {
+    /// Line-height multiplier per `SPEC.md §8.3.5` (prevents Nastaliq/Arabic/niqqud/matras clipping).
+    public static func lineHeightMultiplier(for language: Language, surface: String? = nil) -> CGFloat {
         switch language {
         case .ur: return 1.6
-        case .ar, .fa: return 1.35
-        case .de, .en: return 1.15
+        case .pa: return containsPersoArabic(surface) ? 1.6 : 1.4
+        case .ar, .fa, .sd: return 1.4
+        case .he: return 1.3
+        case .hi, .bn: return 1.4
+        case .de, .en, .tr, .az: return 1.2
         }
     }
 
-    /// Resolves the best available font for the language (`SPEC.md §8.3.5`).
-    public static func surfaceFont(for language: Language, size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+    /// Resolves the best available font for the language and script (`SPEC.md §8.3.5`).
+    public static func surfaceFont(
+        for language: Language,
+        size: CGFloat,
+        weight: Font.Weight = .semibold,
+        surface: String? = nil
+    ) -> Font {
         let candidates: [String]
         switch language {
         case .ur:
             candidates = ["Noto Nastaliq Urdu", "Geeza Pro"]
-        case .ar, .fa:
+        case .pa:
+            candidates = containsPersoArabic(surface)
+                ? ["Noto Nastaliq Urdu", "Geeza Pro"]
+                : ["Mukta Mahee", "Kohinoor Gurmukhi"]
+        case .ar, .fa, .sd:
             candidates = ["Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
-        case .de, .en:
+        case .he:
+            candidates = ["Arial Hebrew"]
+        case .hi:
+            candidates = ["Kohinoor Devanagari"]
+        case .bn:
+            candidates = ["Kohinoor Bangla"]
+        case .de, .en, .tr, .az:
             return .system(size: size, weight: weight, design: .default)
         }
 
@@ -216,7 +263,8 @@ public struct MorphemeChipBar: View {
 
     public var body: some View {
         let slots = MorphemeChipLayout.buildSlots(from: morphemes)
-        let direction = BiDiFormatting.layoutDirection(for: language)
+        let sampleSurface = morphemes.first(where: { !$0.surface.isEmpty })?.surface
+        let direction = BiDiFormatting.layoutDirection(for: language, surface: sampleSurface)
 
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .center, spacing: 6) {
@@ -242,11 +290,11 @@ private struct SingleMorphemeChip: View {
 
     var body: some View {
         let style = MorphemeChipPalette.palette(for: morpheme.morphemeType)
-        let lineSpacing = max(0, (BiDiFormatting.lineHeightMultiplier(for: language) - 1.0) * 14)
+        let lineSpacing = max(0, (BiDiFormatting.lineHeightMultiplier(for: language, surface: morpheme.surface) - 1.0) * 14)
 
         VStack(alignment: .center, spacing: 2) {
             Text(MorphemeChipLayout.formattedSurface(for: morpheme))
-                .font(BiDiFormatting.surfaceFont(for: language, size: 15, weight: .semibold))
+                .font(BiDiFormatting.surfaceFont(for: language, size: 15, weight: .semibold, surface: morpheme.surface))
                 .foregroundColor(style.foreground)
                 .lineSpacing(lineSpacing)
                 .fixedSize(horizontal: true, vertical: true)
@@ -286,12 +334,12 @@ private struct StackedRootPatternChip: View {
     var body: some View {
         let rootStyle = MorphemeChipPalette.palette(for: .root)
         let patternStyle = MorphemeChipPalette.palette(for: .pattern)
-        let lineSpacing = max(0, (BiDiFormatting.lineHeightMultiplier(for: language) - 1.0) * 13)
+        let lineSpacing = max(0, (BiDiFormatting.lineHeightMultiplier(for: language, surface: root.surface) - 1.0) * 13)
 
         VStack(alignment: .center, spacing: 3) {
             HStack(spacing: 4) {
                 Text(MorphemeChipLayout.formattedSurface(for: root))
-                    .font(BiDiFormatting.surfaceFont(for: language, size: 14, weight: .bold))
+                    .font(BiDiFormatting.surfaceFont(for: language, size: 14, weight: .bold, surface: root.surface))
                     .foregroundColor(rootStyle.foreground)
                     .lineSpacing(lineSpacing)
             }
@@ -309,7 +357,7 @@ private struct StackedRootPatternChip: View {
 
             HStack(spacing: 4) {
                 Text(MorphemeChipLayout.formattedSurface(for: pattern))
-                    .font(BiDiFormatting.surfaceFont(for: language, size: 13, weight: .semibold))
+                    .font(BiDiFormatting.surfaceFont(for: language, size: 13, weight: .semibold, surface: pattern.surface))
                     .foregroundColor(patternStyle.foreground)
                     .lineSpacing(lineSpacing)
             }

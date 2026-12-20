@@ -1,0 +1,48 @@
+{
+  "lang": "az",
+  "pack_version": "0.1.0",
+  "schema_version": "1.1.0",
+  "built_at": "2026-12-20T22:48:17Z",
+  "total_bytes": 4690222,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL",
+  "datasets": [
+    {
+      "id": "kaikki-az",
+      "name": "Kaikki.org Azerbaijani Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Azerbaijani/kaikki.org-dictionary-Azerbaijani.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "efec4754678d4b999b1e411634dd484b42a5170c148937ceae5113f5539ca7cd",
+      "size_bytes": 16423490
+    },
+    {
+      "id": "unimorph-aze",
+      "name": "UniMorph Azerbaijani (aze)",
+      "url": "https://raw.githubusercontent.com/unimorph/aze/fd9fa8f004be414c1a837bf0845697cc94f553a1/aze",
+      "pinned_ref": "fd9fa8f004be414c1a837bf0845697cc94f553a1",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/aze)",
+      "sha256": "1736642125985f6da4a7491dc708b45cfb6f7c4ef93575dc6025bd2b873d14bc",
+      "size_bytes": 274525
+    }
+  ],
+  "files": {
+    "LICENSE-az.txt": {
+      "size_bytes": 1079,
+      "sha256": "cf1b3ef4d5c7dc2da14e9749d0cf67a857173c9b148939c6ec4dcc729555580b"
+    },
+    "lexicon.db": {
+      "size_bytes": 4481024,
+      "sha256": "d4a01fb8b170d096eb125446dbc8ac4996a9b6e0042471da1c00d9d7d914465d"
+    },
+    "stems.fst": {
+      "size_bytes": 103109,
+      "sha256": "27277b974312cfb98128efb4fca8f2dd5795be7662b17f823a0908f5420f0a05"
+    },
+    "surface.fst": {
+      "size_bytes": 105010,
+      "sha256": "9cd4c421012164f521407d730469e94d73721c518c414cb60c6283f04be6cb42"
+    }
+  }
+}

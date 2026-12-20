@@ -41,6 +41,7 @@ fn main() -> ExitCode {
 
     match args[0].as_str() {
         "analyze" => cmd_analyze(&args[1..]),
+        "sentence" => cmd_sentence(&args[1..]),
         "info" => cmd_info(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
@@ -60,8 +61,99 @@ fn print_usage() {
         "Usage:\n  \
          morph-cli info --packs <DIR>\n  \
          morph-cli analyze --packs <DIR> [--lang <CODE>] [--context <TEXT>] [--max <K>] [--json] <SURFACE>\n  \
+         morph-cli sentence --packs <DIR> [--lang <CODE>] [--max <K>] [--json] <TEXT>\n  \
          morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
+}
+
+fn cmd_sentence(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut lang_hint: Option<Language> = None;
+    let mut max_parses: u8 = 3;
+    let mut as_json = false;
+    let mut text: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--packs" if i + 1 < args.len() => {
+                packs_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--lang" if i + 1 < args.len() => {
+                lang_hint = Language::parse_code(&args[i + 1]);
+                i += 2;
+            }
+            "--max" if i + 1 < args.len() => {
+                max_parses = args[i + 1].parse().unwrap_or(3);
+                i += 2;
+            }
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            arg if !arg.starts_with("--") && text.is_none() => {
+                text = Some(arg.to_string());
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+
+    let Some(sentence) = text else {
+        eprintln!("Missing <TEXT> argument for sentence");
+        print_usage();
+        return ExitCode::from(2);
+    };
+
+    let engine = match Engine::open(&packs_dir) {
+        Ok(e) => e,
+        Err(err) => {
+            eprintln!("Error opening packs: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let resp = match engine.analyze_sentence(&sentence, lang_hint, max_parses) {
+        Ok(r) => r,
+        Err(err) => {
+            eprintln!("Sentence analysis error: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&resp).expect("serialize sentence response")
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    println!(
+        "Script: {:?} | Dominant: {:?} | Tokens: {} | {} µs",
+        resp.detected_script,
+        resp.dominant_language,
+        resp.tokens.len(),
+        resp.elapsed_us
+    );
+    for tok in &resp.tokens {
+        if let Some(top) = tok.parses.first() {
+            println!(
+                "  [{}] {} -> {} ({:?}) — {}",
+                tok.index, tok.surface, top.lemma, top.pos, top.gloss
+            );
+            if let Some(etym) = &top.etymology {
+                println!("      etym: {}", etym.summary);
+            }
+            if let Some(ex) = top.literary_examples.first() {
+                println!("      ex ({:?}): {}", ex.kind, ex.text.replace('\n', " / "));
+            }
+        } else {
+            println!("  [{}] {} -> (no parses)", tok.index, tok.surface);
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn cmd_info(args: &[String]) -> ExitCode {

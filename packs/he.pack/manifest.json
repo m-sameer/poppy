@@ -1,0 +1,48 @@
+{
+  "lang": "he",
+  "pack_version": "0.1.0",
+  "schema_version": "1.1.0",
+  "built_at": "2026-12-20T22:48:40Z",
+  "total_bytes": 9115324,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL",
+  "datasets": [
+    {
+      "id": "unimorph-heb",
+      "name": "UniMorph Hebrew (heb)",
+      "url": "https://raw.githubusercontent.com/unimorph/heb/b2bff12338caa1922e6aeea128c617730f93d334/heb",
+      "pinned_ref": "b2bff12338caa1922e6aeea128c617730f93d334",
+      "license": "CC BY-SA 3.0",
+      "attribution": "UniMorph Project (unimorph/heb)",
+      "sha256": "d671647f0a4fb55c97d27ebe9ebe3321c956d8560afb0f08ef95174beb97174d",
+      "size_bytes": 1153218
+    },
+    {
+      "id": "kaikki-he",
+      "name": "Kaikki.org Hebrew Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/Hebrew/kaikki.org-dictionary-Hebrew.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "e21e3f9731a2075c45f9884071c7711aa725a1cc72a3bc85866d036a250e3759",
+      "size_bytes": 8786413
+    }
+  ],
+  "files": {
+    "LICENSE-he.txt": {
+      "size_bytes": 1059,
+      "sha256": "e59b392eafe435db36613812a09cc89398d33efbab636851643f68966df5e95e"
+    },
+    "lexicon.db": {
+      "size_bytes": 8859648,
+      "sha256": "922b9a12bd4d01caa449294125010d67bea196902c813659c16da5db0fb12694"
+    },
+    "stems.fst": {
+      "size_bytes": 184296,
+      "sha256": "521ab2b496d642279c918dc1f40c845e535187da63da7d93843d88e9898a7b2c"
+    },
+    "surface.fst": {
+      "size_bytes": 70321,
+      "sha256": "d06132d066bfdab79c7a93e82cc4557d94c024fd0f367af5a4eed707f8b33f24"
+    }
+  }
+}

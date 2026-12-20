@@ -60,6 +60,8 @@ fun MorphBottomSheet(
     state: MorphLookupUiState,
     onSelectParse: (Int) -> Unit,
     onDismiss: () -> Unit,
+    showUniMorphTags: Boolean = true,
+    showLatency: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -72,6 +74,9 @@ fun MorphBottomSheet(
         MorphAnalysisContent(
             state = state,
             onSelectParse = onSelectParse,
+            scrollable = true,
+            showUniMorphTags = showUniMorphTags,
+            showLatency = showLatency,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
@@ -83,15 +88,27 @@ fun MorphBottomSheet(
 
 /**
  * Reusable analysis body rendered inside [MorphBottomSheet] or [com.poppy.MainActivity].
+ *
+ * Set [scrollable] to `false` when embedding inside an already vertically scrollable container
+ * (such as [com.poppy.MainActivity]) to avoid Jetpack Compose infinite-height scroll crashes.
  */
 @Composable
 fun MorphAnalysisContent(
     state: MorphLookupUiState,
     onSelectParse: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = true,
+    showUniMorphTags: Boolean = true,
+    showLatency: Boolean = true,
 ) {
+    val columnModifier = if (scrollable) {
+        modifier.verticalScroll(rememberScrollState())
+    } else {
+        modifier
+    }
+
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = columnModifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (state) {
@@ -132,6 +149,8 @@ fun MorphAnalysisContent(
                     response = state.response,
                     selectedParseIndex = state.selectedParseIndex,
                     onSelectParse = onSelectParse,
+                    showUniMorphTags = showUniMorphTags,
+                    showLatency = showLatency,
                 )
             }
         }
@@ -143,6 +162,8 @@ private fun LoadedAnalysisBody(
     response: AnalysisResponse,
     selectedParseIndex: Int,
     onSelectParse: (Int) -> Unit,
+    showUniMorphTags: Boolean,
+    showLatency: Boolean,
 ) {
     val parses = response.parses
     val safeIndex = if (parses.isEmpty()) 0 else selectedParseIndex.coerceIn(0, parses.lastIndex)
@@ -182,12 +203,14 @@ private fun LoadedAnalysisBody(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Text(
-            text = BiDiFormatting.formatLatency(response.elapsedUs),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (showLatency) {
+            Text(
+                text = BiDiFormatting.formatLatency(response.elapsedUs),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
@@ -277,7 +300,7 @@ private fun LoadedAnalysisBody(
                 text = BiDiFormatting.isolate(active.lemma),
                 fontFamily = ScriptTypography.fontFamilyFor(active.language),
                 fontSize = 20.sp,
-                lineHeight = (20f * BiDiFormatting.lineHeightMultiplierFor(active.language)).sp,
+                lineHeight = (20f * BiDiFormatting.lineHeightMultiplierFor(active.language, active.lemma)).sp,
                 fontWeight = FontWeight.Bold,
             )
 
@@ -331,7 +354,7 @@ private fun LoadedAnalysisBody(
     )
 
     // UniMorph 4.0 feature tags
-    if (active.unimorphTags.isNotEmpty()) {
+    if (showUniMorphTags && active.unimorphTags.isNotEmpty()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -365,6 +388,19 @@ private fun LoadedAnalysisBody(
             text = notes,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    // Offline etymology card (schema 1.1.0)
+    active.etymology?.let { etym ->
+        EtymologyCard(etymology = etym)
+    }
+
+    // Offline literary example / couplet / idiom card (schema 1.1.0)
+    active.literaryExamples.firstOrNull()?.let { ex ->
+        LiteraryExampleCard(
+            example = ex,
+            language = active.language,
         )
     }
 }

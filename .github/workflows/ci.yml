@@ -59,7 +59,7 @@ jobs:
         run: pytest data_pipeline/tests/test_unimorph_map.py data_pipeline/tests/test_schema_and_verify.py -v
 
   packs-and-golden:
-    name: Build 5 Packs & Run 50-Case Golden Oracle
+    name: Build 12 Packs & Run 120-Case Golden Oracle
     needs: [rust-lint, python-etl-unit]
     runs-on: ubuntu-latest
     steps:
@@ -87,10 +87,11 @@ jobs:
           restore-keys: |
             datasets-v1-
 
-      - name: Build and verify all 5 offline language packs (< 40 MB each)
+      - name: Build and verify all 12 offline language packs (< 40 MB each)
         run: |
-          for lang in de en ar fa ur; do
+          for lang in de en ar fa ur he hi az sd pa bn tr; do
             python3 -m data_pipeline.build_pack --lang "$lang"
+            python3 -m data_pipeline.common.enrich_pack --lang "$lang"
             python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
           done
 
@@ -100,8 +101,8 @@ jobs:
       - name: Run full Rust workspace tests
         run: cargo test --workspace
 
-      - name: Run 50-case golden test oracle (de, en, ar, fa, ur)
-        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+      - name: Run 120-case golden test oracle (all 12 languages)
+        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur,he,hi,az,sd,pa,bn,tr
 
       - name: Upload compiled packs for native shell jobs
         uses: actions/upload-artifact@v4

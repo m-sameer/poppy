@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used strictly for optional, user-initiated language pack downloads in Pack Manager.
+         Core morphological lookups in morph-core are 100% offline with zero network calls. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".PoppyApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Poppy">
 

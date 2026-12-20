@@ -40,7 +40,8 @@ fun MorphemeChipRow(
     modifier: Modifier = Modifier,
 ) {
     val slots = MorphemeChipLayout.buildSlots(morphemes)
-    val direction = BiDiFormatting.layoutDirectionFor(language)
+    val sampleSurface = morphemes.firstOrNull { it.surface.isNotEmpty() }?.surface
+    val direction = BiDiFormatting.layoutDirectionFor(language, sampleSurface)
     val darkTheme = isSystemInDarkTheme()
 
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -83,7 +84,7 @@ private fun SingleMorphemeChip(
 ) {
     val style = MorphemeChipPalette.styleFor(morpheme.morphemeType, darkTheme)
     val baseFontSizeSp = 16f
-    val lineHeightSp = (baseFontSizeSp * BiDiFormatting.lineHeightMultiplierFor(language)).sp
+    val lineHeightSp = (baseFontSizeSp * BiDiFormatting.lineHeightMultiplierFor(language, morpheme.surface)).sp
     val fontFamily = ScriptTypography.fontFamilyFor(language)
 
     Surface(
@@ -132,8 +133,8 @@ private fun StackedRootPatternChip(
     val rootStyle = MorphemeChipPalette.styleFor(MorphemeType.ROOT, darkTheme)
     val patternStyle = MorphemeChipPalette.styleFor(MorphemeType.PATTERN, darkTheme)
     val fontFamily = ScriptTypography.fontFamilyFor(language)
-    val rootLineHeight = (15f * BiDiFormatting.lineHeightMultiplierFor(language)).sp
-    val patternLineHeight = (14f * BiDiFormatting.lineHeightMultiplierFor(language)).sp
+    val rootLineHeight = (15f * BiDiFormatting.lineHeightMultiplierFor(language, root.surface)).sp
+    val patternLineHeight = (14f * BiDiFormatting.lineHeightMultiplierFor(language, pattern.surface)).sp
 
     Surface(
         shape = RoundedCornerShape(12.dp),

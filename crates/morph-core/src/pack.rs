@@ -1,16 +1,21 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
+use std::io::Read;
 use std::path::Path;
 use std::sync::Mutex;
 
+use flate2::read::ZlibDecoder;
 use fst::Map;
 use memmap2::Mmap;
 use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
 
-use crate::schema::{Language, MorphError, PackInfo, PartOfSpeech};
+use crate::schema::{
+    CandidateParse, EtymologyEntry, EtymologyStep, ExampleKind, Language, LiteraryExample,
+    MorphError, PackInfo, PartOfSpeech,
+};
 
-pub const EXPECTED_SCHEMA_VERSION: &str = "1.0.0";
+pub const EXPECTED_SCHEMA_VERSION: &str = "1.1.0";
 
 #[derive(Debug, Clone)]
 pub struct LemmaRow {
@@ -129,6 +134,8 @@ pub struct LoadedPack {
     stems_fst: Map<Mmap>,
     charsplit_fst: Option<Map<Mmap>>,
     pub arabic_tables: Option<ArabicTables>,
+    pub has_etymologies: bool,
+    pub has_literary_examples: bool,
 }
 
 impl LoadedPack {
@@ -188,7 +195,7 @@ impl LoadedPack {
                 lang: lang_code.clone(),
                 reason: "pack_meta missing 'schema_version'".to_string(),
             })?;
-        if schema_version != EXPECTED_SCHEMA_VERSION {
+        if schema_version != EXPECTED_SCHEMA_VERSION && schema_version != "1.0.0" {
             return Err(MorphError::SchemaMismatch {
                 expected: EXPECTED_SCHEMA_VERSION.to_string(),
                 found: schema_version.clone(),
@@ -217,11 +224,14 @@ impl LoadedPack {
             None
         };
 
-        let arabic_tables = if language == Language::Ar {
+        let arabic_tables = if language == Language::Ar || language == Language::He {
             Some(load_arabic_tables(&conn, lang_code)?)
         } else {
             None
         };
+
+        let has_etymologies = table_exists(&conn, "etymologies");
+        let has_literary_examples = table_exists(&conn, "literary_examples");
 
         let size_bytes = compute_dir_size(pack_dir);
         let info = PackInfo {
@@ -239,6 +249,8 @@ impl LoadedPack {
             stems_fst,
             charsplit_fst,
             arabic_tables,
+            has_etymologies,
+            has_literary_examples,
         })
     }
 
@@ -255,6 +267,41 @@ impl LoadedPack {
     #[inline]
     pub fn charsplit_score(&self, key: &str) -> Option<u64> {
         self.charsplit_fst.as_ref().and_then(|m| m.get(key))
+    }
+
+    /// Hydrate `etymology` and `literary_examples` only for surviving top-`k` parses.
+    ///
+    /// Acquires the SQLite mutex once for the entire batch to keep latency well under `< 20 ms` p99.
+    pub fn hydrate_parses(&self, parses: &mut [CandidateParse], max_examples: usize) {
+        if (!self.has_etymologies && !self.has_literary_examples) || parses.is_empty() {
+            return;
+        }
+        let Ok(conn) = self.conn.lock() else {
+            return;
+        };
+
+        let mut lemma_id_cache: HashMap<String, Option<i64>> = HashMap::new();
+        for parse in parses.iter_mut() {
+            let key = parse
+                .lemma_unvocalized
+                .as_deref()
+                .unwrap_or(&parse.lemma)
+                .to_string();
+            let lemma_id = *lemma_id_cache.entry(key).or_insert_with(|| {
+                find_lemma_id(&conn, &parse.lemma, parse.lemma_unvocalized.as_deref())
+            });
+            let Some(lid) = lemma_id else {
+                continue;
+            };
+
+            if self.has_etymologies && parse.etymology.is_none() {
+                parse.etymology = query_etymology(&conn, lid);
+            }
+            if self.has_literary_examples && parse.literary_examples.is_empty() && max_examples > 0
+            {
+                parse.literary_examples = query_literary_examples(&conn, lid, max_examples);
+            }
+        }
     }
 
     pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
@@ -291,6 +338,14 @@ impl LoadedPack {
         } else {
             Ok(None)
         }
+    }
+
+    /// Look up a lemma by primary key, erroring if the id is missing (`SPEC.md §5.1`).
+    pub fn get_lemma(&self, id: i64) -> Result<LemmaRow, MorphError> {
+        self.lookup_lemma_by_id(id)?
+            .ok_or_else(|| MorphError::Internal {
+                message: format!("lemma id {id} not found in lemmas table"),
+            })
     }
 
     pub fn lookup_morph_forms(&self, surface_norm: &str) -> Result<Vec<MorphFormRow>, MorphError> {
@@ -601,4 +656,104 @@ fn compute_dir_size(dir: &Path) -> u64 {
         }
     }
     total
+}
+
+fn table_exists(conn: &Connection, name: &str) -> bool {
+    conn.query_row(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1",
+        [name],
+        |_| Ok(()),
+    )
+    .is_ok()
+}
+
+fn inflate_zlib(blob: &[u8]) -> Option<String> {
+    let mut decoder = ZlibDecoder::new(blob);
+    let mut out = String::new();
+    decoder.read_to_string(&mut out).ok()?;
+    Some(out)
+}
+
+fn find_lemma_id(conn: &Connection, lemma: &str, lemma_unvocalized: Option<&str>) -> Option<i64> {
+    if let Ok(mut stmt) = conn.prepare_cached("SELECT id FROM lemmas WHERE lemma = ?1 LIMIT 1") {
+        if let Ok(id) = stmt.query_row([lemma], |r| r.get::<_, i64>(0)) {
+            return Some(id);
+        }
+    }
+    if let Some(unvoc) = lemma_unvocalized {
+        if let Ok(mut stmt) =
+            conn.prepare_cached("SELECT id FROM lemmas WHERE lemma_unvocalized = ?1 LIMIT 1")
+        {
+            if let Ok(id) = stmt.query_row([unvoc], |r| r.get::<_, i64>(0)) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn query_etymology(conn: &Connection, lemma_id: i64) -> Option<EtymologyEntry> {
+    let mut stmt = conn
+        .prepare_cached(
+            "SELECT origin_lang, summary_z, steps_json_z FROM etymologies WHERE lemma_id = ?1 LIMIT 1",
+        )
+        .ok()?;
+    stmt.query_row([lemma_id], |row| {
+        let origin_lang: Option<String> = row.get(0)?;
+        let summary_z: Vec<u8> = row.get(1)?;
+        let steps_z: Option<Vec<u8>> = row.get(2)?;
+        Ok((origin_lang, summary_z, steps_z))
+    })
+    .ok()
+    .and_then(|(origin_lang, summary_z, steps_z)| {
+        let summary = inflate_zlib(&summary_z)?;
+        let steps: Vec<EtymologyStep> = steps_z
+            .as_deref()
+            .and_then(inflate_zlib)
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        Some(EtymologyEntry {
+            origin_lang,
+            summary,
+            steps,
+        })
+    })
+}
+
+fn query_literary_examples(
+    conn: &Connection,
+    lemma_id: i64,
+    max_examples: usize,
+) -> Vec<LiteraryExample> {
+    let Ok(mut stmt) = conn.prepare_cached(
+        "SELECT kind, text_z, translation_z, attribution \
+         FROM literary_examples WHERE lemma_id = ?1 ORDER BY rank ASC LIMIT ?2",
+    ) else {
+        return Vec::new();
+    };
+    let rows = stmt.query_map(rusqlite::params![lemma_id, max_examples as i64], |row| {
+        let kind_str: String = row.get(0)?;
+        let text_z: Vec<u8> = row.get(1)?;
+        let tr_z: Option<Vec<u8>> = row.get(2)?;
+        let attribution: Option<String> = row.get(3)?;
+        Ok((kind_str, text_z, tr_z, attribution))
+    });
+    let Ok(iter) = rows else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in iter.flatten() {
+        let (kind_str, text_z, tr_z, attribution) = item;
+        let Some(text) = inflate_zlib(&text_z) else {
+            continue;
+        };
+        let translation = tr_z.as_deref().and_then(inflate_zlib);
+        out.push(LiteraryExample {
+            kind: ExampleKind::parse_str(&kind_str),
+            text,
+            translation,
+            attribution,
+        });
+    }
+    out
 }

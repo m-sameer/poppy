@@ -12,11 +12,14 @@ import com.poppy.bridge.generated.MorphException
 import com.poppy.capture.CapturedText
 import com.poppy.capture.ProcessTextCaptureProvider
 import com.poppy.capture.TextCaptureProvider
+import com.poppy.settings.PoppySettings
 import com.poppy.storage.PackStorageException
 import com.poppy.ui.MorphBottomSheet
 import com.poppy.ui.MorphLookupUiState
 import com.poppy.ui.PoppyTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -40,27 +43,41 @@ class ProcessTextActivity : ComponentActivity() {
         }
 
         val app = application as PoppyApplication
+        val settings = app.preferences.load()
 
         setContent {
             PoppyTheme {
                 var uiState by remember {
                     mutableStateOf<MorphLookupUiState>(MorphLookupUiState.Loading(captured.surface))
                 }
-
-                LaunchedEffect(captured) {
-                    uiState = runAnalysis(app, captured)
+                var showSheet by remember {
+                    mutableStateOf(settings.popupDelayMs == 0)
                 }
 
-                MorphBottomSheet(
-                    state = uiState,
-                    onSelectParse = { index ->
-                        val current = uiState
-                        if (current is MorphLookupUiState.Loaded) {
-                            uiState = current.copy(selectedParseIndex = index)
-                        }
-                    },
-                    onDismiss = { finish() },
-                )
+                LaunchedEffect(captured) {
+                    launch {
+                        uiState = runAnalysis(app, captured, settings)
+                    }
+                    if (settings.popupDelayMs > 0) {
+                        delay(settings.popupDelayMs.toLong())
+                        showSheet = true
+                    }
+                }
+
+                if (showSheet) {
+                    MorphBottomSheet(
+                        state = uiState,
+                        onSelectParse = { index ->
+                            val current = uiState
+                            if (current is MorphLookupUiState.Loaded) {
+                                uiState = current.copy(selectedParseIndex = index)
+                            }
+                        },
+                        onDismiss = { finish() },
+                        showUniMorphTags = settings.showUniMorphTags,
+                        showLatency = settings.showLatency,
+                    )
+                }
             }
         }
     }
@@ -68,6 +85,7 @@ class ProcessTextActivity : ComponentActivity() {
     private suspend fun runAnalysis(
         app: PoppyApplication,
         captured: CapturedText,
+        settings: PoppySettings,
     ): MorphLookupUiState {
         return try {
             val engine = app.getOrOpenEngine()
@@ -78,18 +96,23 @@ class ProcessTextActivity : ComponentActivity() {
                         surface = captured.surface,
                         contextSentence = context,
                         cursorUtf16Offset = null,
-                        languageHint = null,
-                        maxParses = 5u,
+                        languageHint = settings.defaultLanguage,
+                        maxParses = settings.maxParses.toUByte(),
                     )
                 } else {
                     engine.analyze(
                         surface = captured.surface,
-                        languageHint = null,
-                        maxParses = 5u,
+                        languageHint = settings.defaultLanguage,
+                        maxParses = settings.maxParses.toUByte(),
                     )
                 }
             }
             MorphLookupUiState.Loaded(response = response, selectedParseIndex = 0)
+        } catch (e: UnsatisfiedLinkError) {
+            MorphLookupUiState.Error(
+                title = "Native engine unavailable",
+                detail = e.message ?: "Unable to load libmorph_uniffi on this device.",
+            )
         } catch (e: PackStorageException) {
             MorphLookupUiState.Error(
                 title = "Pack storage error",

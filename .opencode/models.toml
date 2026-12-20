@@ -1,0 +1,128 @@
+# Model Routing Configuration for Poppy
+# Usage: Scripts can read this config to select the optimal model for each task type
+
+[provider]
+default = "academiccloud"
+
+# Model tiers by task complexity
+# - "heavy": Complex reasoning, architecture, large refactors
+# - "standard": Daily development, features, tests
+# - "fast": Quick tasks, linting, simple Q&A
+# - "specialized": Task-specific optimized models
+
+[models.heavy]
+# Complex reasoning, multi-file refactors, architectural decisions
+id = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+use_cases = [
+  "architectural_decisions",
+  "complex_refactors", 
+  "code_reviews",
+  "debugging_intricate_bugs",
+  "comprehensive_documentation",
+  "security_audits",
+  "performance_optimization"
+]
+
+[models.standard]
+# Daily development work - balanced speed/quality
+id = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+use_cases = [
+  "feature_implementation",
+  "unit_tests",
+  "bug_fixes",
+  "code_explanations",
+  "api_integrations",
+  "refactoring"
+]
+
+[models.fast]
+# Rapid iterations, simple tasks
+id = "academiccloud/deepseek-v4-flash-0731"
+variant = "low"
+use_cases = [
+  "quick_edits",
+  "syntax_questions",
+  "linting_fixes",
+  "grep_search",
+  "small_utilities",
+  "autocomplete"
+]
+
+[models.coder]
+# Code generation and algorithms
+id = "academiccloud/qwen3-coder-next"
+variant = "medium"
+use_cases = [
+  "code_generation",
+  "algorithms",
+  "competitive_programming",
+  "language_idioms",
+  "boilerplate"
+]
+
+[models.devops]
+# DevOps, CI/CD, infrastructure
+id = "academiccloud/devstral-2-123b-instruct-2512"
+variant = "high"
+use_cases = [
+  "ci_cd_pipelines",
+  "infrastructure_as_code",
+  "containerization",
+  "cloud_architecture",
+  "deployment_scripts",
+  "build_automation"
+]
+
+[models.explainer]
+# Learning and understanding code
+id = "academiccloud/gemma-4-31b-it"
+variant = "low"
+use_cases = [
+  "code_explanations",
+  "learning_frameworks",
+  "documentation_reading",
+  "onboarding"
+]
+
+# Task type to model mapping
+# Scripts can lookup task_type to get the appropriate model
+[routing]
+# Heavy tasks
+architectural_decisions = "heavy"
+complex_refactors = "heavy"
+code_reviews = "heavy"
+security_audits = "heavy"
+performance_optimization = "heavy"
+
+# Standard tasks
+feature_implementation = "standard"
+unit_tests = "standard"
+bug_fixes = "standard"
+api_integrations = "standard"
+refactoring = "standard"
+test_fixing = "standard"
+
+# Fast tasks
+quick_edits = "fast"
+syntax_questions = "fast"
+linting_fixes = "fast"
+grep_search = "fast"
+small_utilities = "fast"
+formatting = "fast"
+
+# Specialized tasks
+code_generation = "coder"
+algorithms = "coder"
+boilerplate = "coder"
+ci_cd_pipelines = "devops"
+infrastructure_as_code = "devops"
+deployment_scripts = "devops"
+build_automation = "devops"
+code_explanations = "explainer"
+learning = "explainer"
+documentation = "standard"
+
+# Default fallback
+default = "standard"

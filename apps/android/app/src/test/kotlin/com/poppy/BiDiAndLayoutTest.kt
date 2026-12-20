@@ -39,9 +39,18 @@ class BiDiAndLayoutTest {
         assertEquals(LayoutDirection.Rtl, BiDiFormatting.layoutDirectionFor(Language.UR))
 
         assertEquals(1.6f, BiDiFormatting.lineHeightMultiplierFor(Language.UR), 0.001f)
-        assertEquals(1.35f, BiDiFormatting.lineHeightMultiplierFor(Language.AR), 0.001f)
-        assertEquals(1.35f, BiDiFormatting.lineHeightMultiplierFor(Language.FA), 0.001f)
-        assertEquals(1.15f, BiDiFormatting.lineHeightMultiplierFor(Language.DE), 0.001f)
+        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.AR), 0.001f)
+        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.FA), 0.001f)
+        assertEquals(1.3f, BiDiFormatting.lineHeightMultiplierFor(Language.HE), 0.001f)
+        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.HI), 0.001f)
+        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.BN), 0.001f)
+        assertEquals(1.2f, BiDiFormatting.lineHeightMultiplierFor(Language.DE), 0.001f)
+
+        // Punjabi dual-script: Gurmukhi LTR (1.4x) vs Shahmukhi RTL (1.6x)
+        assertEquals(LayoutDirection.Ltr, BiDiFormatting.layoutDirectionFor(Language.PA, "ਕਿਤਾਬ"))
+        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.PA, "ਕਿਤਾਬ"), 0.001f)
+        assertEquals(LayoutDirection.Rtl, BiDiFormatting.layoutDirectionFor(Language.PA, "کتاب"))
+        assertEquals(1.6f, BiDiFormatting.lineHeightMultiplierFor(Language.PA, "کتاب"), 0.001f)
     }
 
     @Test

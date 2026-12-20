@@ -1,5 +1,12 @@
 pub mod arabic;
+pub mod azerbaijani;
+pub mod bengali;
 pub mod english;
 pub mod german;
+pub mod hebrew;
+pub mod hindi;
 pub mod persian;
+pub mod punjabi;
+pub mod sindhi;
+pub mod turkish;
 pub mod urdu;

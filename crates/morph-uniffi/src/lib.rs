@@ -13,6 +13,13 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
+    He,
+    Hi,
+    Az,
+    Sd,
+    Pa,
+    Bn,
+    Tr,
 }
 
 impl From<Language> for morph_core::schema::Language {
@@ -23,6 +30,13 @@ impl From<Language> for morph_core::schema::Language {
             Language::Ar => Self::Ar,
             Language::Fa => Self::Fa,
             Language::Ur => Self::Ur,
+            Language::He => Self::He,
+            Language::Hi => Self::Hi,
+            Language::Az => Self::Az,
+            Language::Sd => Self::Sd,
+            Language::Pa => Self::Pa,
+            Language::Bn => Self::Bn,
+            Language::Tr => Self::Tr,
         }
     }
 }
@@ -35,6 +49,13 @@ impl From<morph_core::schema::Language> for Language {
             morph_core::schema::Language::Ar => Self::Ar,
             morph_core::schema::Language::Fa => Self::Fa,
             morph_core::schema::Language::Ur => Self::Ur,
+            morph_core::schema::Language::He => Self::He,
+            morph_core::schema::Language::Hi => Self::Hi,
+            morph_core::schema::Language::Az => Self::Az,
+            morph_core::schema::Language::Sd => Self::Sd,
+            morph_core::schema::Language::Pa => Self::Pa,
+            morph_core::schema::Language::Bn => Self::Bn,
+            morph_core::schema::Language::Tr => Self::Tr,
         }
     }
 }
@@ -43,6 +64,11 @@ impl From<morph_core::schema::Language> for Language {
 pub enum Script {
     Latin,
     Arabic,
+    Hebrew,
+    Devanagari,
+    Bengali,
+    Gurmukhi,
+    Cyrillic,
     Mixed,
     Unknown,
 }
@@ -52,6 +78,11 @@ impl From<morph_core::schema::Script> for Script {
         match value {
             morph_core::schema::Script::Latin => Self::Latin,
             morph_core::schema::Script::Arabic => Self::Arabic,
+            morph_core::schema::Script::Hebrew => Self::Hebrew,
+            morph_core::schema::Script::Devanagari => Self::Devanagari,
+            morph_core::schema::Script::Bengali => Self::Bengali,
+            morph_core::schema::Script::Gurmukhi => Self::Gurmukhi,
+            morph_core::schema::Script::Cyrillic => Self::Cyrillic,
             morph_core::schema::Script::Mixed => Self::Mixed,
             morph_core::schema::Script::Unknown => Self::Unknown,
         }
@@ -170,6 +201,170 @@ impl From<morph_core::schema::Morpheme> for Morpheme {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct EtymologyStep {
+    pub rel: String,
+    pub lang: String,
+    pub term: Option<String>,
+    pub tr: Option<String>,
+    pub gloss: Option<String>,
+}
+
+impl From<morph_core::schema::EtymologyStep> for EtymologyStep {
+    fn from(value: morph_core::schema::EtymologyStep) -> Self {
+        Self {
+            rel: value.rel,
+            lang: value.lang,
+            term: value.term,
+            tr: value.tr,
+            gloss: value.gloss,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct EtymologyEntry {
+    pub origin_lang: Option<String>,
+    pub summary: String,
+    pub steps: Vec<EtymologyStep>,
+}
+
+impl From<morph_core::schema::EtymologyEntry> for EtymologyEntry {
+    fn from(value: morph_core::schema::EtymologyEntry) -> Self {
+        Self {
+            origin_lang: value.origin_lang,
+            summary: value.summary,
+            steps: value.steps.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ExampleKind {
+    Couplet,
+    Quote,
+    Idiom,
+    Proverb,
+    Usage,
+}
+
+impl From<morph_core::schema::ExampleKind> for ExampleKind {
+    fn from(value: morph_core::schema::ExampleKind) -> Self {
+        match value {
+            morph_core::schema::ExampleKind::Couplet => Self::Couplet,
+            morph_core::schema::ExampleKind::Quote => Self::Quote,
+            morph_core::schema::ExampleKind::Idiom => Self::Idiom,
+            morph_core::schema::ExampleKind::Proverb => Self::Proverb,
+            morph_core::schema::ExampleKind::Usage => Self::Usage,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct LiteraryExample {
+    pub kind: ExampleKind,
+    pub text: String,
+    pub translation: Option<String>,
+    pub attribution: Option<String>,
+}
+
+impl From<morph_core::schema::LiteraryExample> for LiteraryExample {
+    fn from(value: morph_core::schema::LiteraryExample) -> Self {
+        Self {
+            kind: value.kind.into(),
+            text: value.text,
+            translation: value.translation,
+            attribution: value.attribution,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SentenceSplit {
+    pub text: String,
+    pub span: TextSpan,
+}
+
+impl From<morph_core::schema::SentenceSplit> for SentenceSplit {
+    fn from(value: morph_core::schema::SentenceSplit) -> Self {
+        Self {
+            text: value.text,
+            span: value.span.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TokenSpan {
+    pub index: u32,
+    pub surface: String,
+    pub span: TextSpan,
+    pub script: Script,
+}
+
+impl From<morph_core::schema::TokenSpan> for TokenSpan {
+    fn from(value: morph_core::schema::TokenSpan) -> Self {
+        Self {
+            index: value.index,
+            surface: value.surface,
+            span: value.span.into(),
+            script: value.script.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TokenAnalysis {
+    pub index: u32,
+    pub surface: String,
+    pub normalized_surface: String,
+    pub span: TextSpan,
+    pub detected_script: Script,
+    pub parses: Vec<CandidateParse>,
+}
+
+impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
+    fn from(value: morph_core::schema::TokenAnalysis) -> Self {
+        Self {
+            index: value.index,
+            surface: value.surface,
+            normalized_surface: value.normalized_surface,
+            span: value.span.into(),
+            detected_script: value.detected_script.into(),
+            parses: value.parses.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SentenceAnalysisResponse {
+    pub text: String,
+    pub detected_script: Script,
+    pub dominant_language: Option<Language>,
+    pub language_candidates: Vec<LanguageScore>,
+    pub sentences: Vec<SentenceSplit>,
+    pub tokens: Vec<TokenAnalysis>,
+    pub elapsed_us: u64,
+}
+
+impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResponse {
+    fn from(value: morph_core::schema::SentenceAnalysisResponse) -> Self {
+        Self {
+            text: value.text,
+            detected_script: value.detected_script.into(),
+            dominant_language: value.dominant_language.map(Into::into),
+            language_candidates: value
+                .language_candidates
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+            sentences: value.sentences.into_iter().map(Into::into).collect(),
+            tokens: value.tokens.into_iter().map(Into::into).collect(),
+            elapsed_us: value.elapsed_us,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct CandidateParse {
     pub rank: u8,
@@ -184,6 +379,8 @@ pub struct CandidateParse {
     pub morphemes: Vec<Morpheme>,
     pub unimorph_tags: Vec<String>,
     pub notes: Option<String>,
+    pub etymology: Option<EtymologyEntry>,
+    pub literary_examples: Vec<LiteraryExample>,
 }
 
 impl From<morph_core::schema::CandidateParse> for CandidateParse {
@@ -201,6 +398,12 @@ impl From<morph_core::schema::CandidateParse> for CandidateParse {
             morphemes: value.morphemes.into_iter().map(Into::into).collect(),
             unimorph_tags: value.unimorph_tags,
             notes: value.notes,
+            etymology: value.etymology.map(Into::into),
+            literary_examples: value
+                .literary_examples
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         }
     }
 }
@@ -348,6 +551,31 @@ impl MorphEngine {
             max_parses,
         )?;
         Ok(res.into())
+    }
+
+    pub fn analyze_sentence(
+        &self,
+        text: String,
+        language_hint: Option<Language>,
+        max_parses_per_token: u8,
+    ) -> Result<SentenceAnalysisResponse, MorphError> {
+        let res = self.inner.analyze_sentence(
+            &text,
+            language_hint.map(Into::into),
+            max_parses_per_token,
+        )?;
+        Ok(res.into())
+    }
+
+    pub fn tokenize_sentence(
+        &self,
+        sentence: String,
+        language_hint: Option<Language>,
+    ) -> Vec<TokenSpan> {
+        morph_core::tokenize::tokenize_sentence(&sentence, language_hint.map(Into::into))
+            .into_iter()
+            .map(Into::into)
+            .collect()
     }
 }
 

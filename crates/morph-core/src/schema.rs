@@ -10,6 +10,13 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
+    He,
+    Hi,
+    Az,
+    Sd,
+    Pa,
+    Bn,
+    Tr,
 }
 
 impl Language {
@@ -20,6 +27,13 @@ impl Language {
             Language::Ar => "ar",
             Language::Fa => "fa",
             Language::Ur => "ur",
+            Language::He => "he",
+            Language::Hi => "hi",
+            Language::Az => "az",
+            Language::Sd => "sd",
+            Language::Pa => "pa",
+            Language::Bn => "bn",
+            Language::Tr => "tr",
         }
     }
 
@@ -30,12 +44,41 @@ impl Language {
             "ar" => Some(Language::Ar),
             "fa" => Some(Language::Fa),
             "ur" => Some(Language::Ur),
+            "he" => Some(Language::He),
+            "hi" => Some(Language::Hi),
+            "az" => Some(Language::Az),
+            "sd" => Some(Language::Sd),
+            "pa" => Some(Language::Pa),
+            "bn" => Some(Language::Bn),
+            "tr" => Some(Language::Tr),
             _ => None,
         }
     }
 
     pub fn is_rtl(self) -> bool {
-        matches!(self, Language::Ar | Language::Fa | Language::Ur)
+        matches!(
+            self,
+            Language::Ar | Language::Fa | Language::Ur | Language::He | Language::Sd | Language::Pa
+        )
+    }
+
+    /// Surface-aware RTL check. Punjabi (`Pa`) is dual-script: Gurmukhi is LTR,
+    /// while Shahmukhi (Perso-Arabic) is RTL.
+    pub fn is_rtl_for_surface(self, surface: &str) -> bool {
+        if self == Language::Pa {
+            surface.chars().any(|c| {
+                matches!(
+                    c as u32,
+                    0x0600..=0x06FF
+                        | 0x0750..=0x077F
+                        | 0x08A0..=0x08FF
+                        | 0xFB50..=0xFDFF
+                        | 0xFE70..=0xFEFF
+                )
+            })
+        } else {
+            self.is_rtl()
+        }
     }
 }
 
@@ -44,6 +87,11 @@ impl Language {
 pub enum Script {
     Latin,
     Arabic,
+    Hebrew,
+    Devanagari,
+    Bengali,
+    Gurmukhi,
+    Cyrillic,
     Mixed,
     Unknown,
 }
@@ -85,6 +133,26 @@ impl PartOfSpeech {
             "INTJ" => PartOfSpeech::Intj,
             "AUX" => PartOfSpeech::Aux,
             _ => PartOfSpeech::Unknown,
+        }
+    }
+
+    /// Canonical UniMorph POS string (inverse of `parse_str`, `SPEC.md §3.1`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PartOfSpeech::Noun => "NOUN",
+            PartOfSpeech::Verb => "VERB",
+            PartOfSpeech::Adj => "ADJ",
+            PartOfSpeech::Adv => "ADV",
+            PartOfSpeech::Pron => "PRON",
+            PartOfSpeech::Adp => "ADP",
+            PartOfSpeech::Conj => "CONJ",
+            PartOfSpeech::Part => "PART",
+            PartOfSpeech::Det => "DET",
+            PartOfSpeech::Num => "NUM",
+            PartOfSpeech::Propn => "PROPN",
+            PartOfSpeech::Intj => "INTJ",
+            PartOfSpeech::Aux => "AUX",
+            PartOfSpeech::Unknown => "UNKNOWN",
         }
     }
 
@@ -181,6 +249,101 @@ pub struct Morpheme {
     pub features: Vec<String>,
 }
 
+/// Structured etymology step derived from Wiktionary templates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtymologyStep {
+    pub rel: String,
+    pub lang: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tr: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gloss: Option<String>,
+}
+
+/// Offline etymology entry hydrated from `etymologies` table (`schema_version = "1.1.0"`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EtymologyEntry {
+    pub origin_lang: Option<String>,
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<EtymologyStep>,
+}
+
+/// Literary example category (`couplet`, `quote`, `idiom`, `proverb`, `usage`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExampleKind {
+    Couplet,
+    Quote,
+    Idiom,
+    Proverb,
+    Usage,
+}
+
+impl ExampleKind {
+    pub fn parse_str(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "couplet" => Self::Couplet,
+            "quote" => Self::Quote,
+            "idiom" => Self::Idiom,
+            "proverb" => Self::Proverb,
+            _ => Self::Usage,
+        }
+    }
+}
+
+/// Offline literary example / couplet / idiom hydrated from `literary_examples` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiteraryExample {
+    pub kind: ExampleKind,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<String>,
+}
+
+/// Sentence span returned by `tokenize::split_sentences`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SentenceSplit {
+    pub text: String,
+    pub span: TextSpan,
+}
+
+/// Word token span returned by `tokenize::tokenize_sentence`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenSpan {
+    pub index: u32,
+    pub surface: String,
+    pub span: TextSpan,
+    pub script: Script,
+}
+
+/// Analyzed word token within a `SentenceAnalysisResponse`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TokenAnalysis {
+    pub index: u32,
+    pub surface: String,
+    pub normalized_surface: String,
+    pub span: TextSpan,
+    pub detected_script: Script,
+    pub parses: Vec<CandidateParse>,
+}
+
+/// Full response for sentence-level morphological analysis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SentenceAnalysisResponse {
+    pub text: String,
+    pub detected_script: Script,
+    pub dominant_language: Option<Language>,
+    pub language_candidates: Vec<LanguageScore>,
+    pub sentences: Vec<SentenceSplit>,
+    pub tokens: Vec<TokenAnalysis>,
+    pub elapsed_us: u64,
+}
+
 /// A ranked morphological parse candidate (`SPEC.md §3.1`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CandidateParse {
@@ -196,6 +359,10 @@ pub struct CandidateParse {
     pub morphemes: Vec<Morpheme>,
     pub unimorph_tags: Vec<String>,
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etymology: Option<EtymologyEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub literary_examples: Vec<LiteraryExample>,
 }
 
 /// Ranked language candidate probability (`SPEC.md §3.1`).

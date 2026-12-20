@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LANGS="de,en,ar,fa,ur"
+LANGS="de,en,ar,fa,ur,he,hi,az,sd,pa,bn,tr"
 PACKS_DIR="${ROOT_DIR}/packs"
 ORACLE="${ROOT_DIR}/tests/golden_tests.json"
 

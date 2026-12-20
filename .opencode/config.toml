@@ -1,0 +1,152 @@
+# OpenCode Configuration for Poppy
+# Model routing and task-specific model selection
+
+[general]
+# Default provider
+provider = "academiccloud"
+
+# Auto-approve settings
+auto_approve = ["read", "glob", "grep"]
+
+[models]
+# Default model for general tasks
+default = "academiccloud/qwen3.5-397b-a17b"
+
+# Task-specific model overrides
+# These models are used when OpenCode detects the task type
+
+# Heavy tasks - complex reasoning, architecture, security
+[models.tasks.heavy]
+pattern = ["architect", "refactor.*multiple", "security.*audit", "performance.*optim", "complex.*bug"]
+model = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+
+# Standard development tasks
+[models.tasks.standard]
+pattern = ["implement", "feature", "test", "bug.*fix", "api", "integration"]
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+
+# Fast tasks - quick edits, simple questions
+[models.tasks.fast]
+pattern = ["quick", "fix.*typo", "lint", "format", "explain.*simple", "what.*does"]
+model = "academiccloud/deepseek-v4-flash-0731"
+variant = "low"
+
+# Code generation and algorithms
+[models.tasks.coder]
+pattern = ["generate.*code", "algorithm", "boilerplate", "scaffold", "create.*function"]
+model = "academiccloud/qwen3-coder-next"
+variant = "medium"
+
+# DevOps and CI/CD
+[models.tasks.devops]
+pattern = ["ci.*cd", "pipeline", "deploy", "docker", "kubernetes", "infrastructure", "github.*action", "workflow"]
+model = "academiccloud/devstral-2-123b-instruct-2512"
+variant = "high"
+
+# Code explanations and learning
+[models.tasks.explainer]
+pattern = ["explain", "learn", "understand", "how.*works", "tutorial", "guide"]
+model = "academiccloud/gemma-4-31b-it"
+variant = "low"
+
+# Code review
+[models.tasks.review]
+pattern = ["review", "pr", "pull.*request", "code.*quality", "audit"]
+model = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+
+# Test generation and fixing
+[models.tasks.testing]
+pattern = ["test", "spec", "coverage", "mock", "assert"]
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+
+# Documentation
+[models.tasks.docs]
+pattern = ["document", "readme", "comment", "docstring", "api.*doc"]
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+
+# Rust-specific tasks
+[models.tasks.rust]
+pattern = ["cargo", "rust", "crate", "uniffi", "ffi"]
+model = "academiccloud/qwen3.5-397b-a17b"
+variant = "high"
+
+# Python-specific tasks
+[models.tasks.python]
+pattern = ["python", "pip", "etl", "data.*pipeline"]
+model = "academiccloud/apertus-70b-instruct-2509"
+variant = "medium"
+
+[session]
+# Auto-save session state
+auto_save = true
+
+# Session directory
+directory = ".opencode/sessions"
+
+[agent]
+# Default agent configuration
+name = "poppy-assistant"
+
+# Rate limiting and concurrency controls
+[rate_limiting]
+# Maximum concurrent subagents (CRITICAL: keep at 1 to avoid rate limits)
+max_concurrent_subagents = 1
+
+# Estimated API requests per subagent task (for budgeting)
+estimated_requests_per_task = 15
+
+# Hourly request budget (keep 20% buffer below provider limit)
+hourly_budget = 320  # 80% of 400 limit
+
+# Minimum gap between subagent spawns (seconds)
+spawn_cooldown_seconds = 30
+
+# Auto-pause when approaching budget
+auto_pause_threshold = 0.8  # Pause at 80% of hourly budget
+
+# Checkpoint interval (tasks per checkpoint)
+checkpoint_every_n_tasks = 3
+
+# Subagent model policy (user directive 2026-12-20)
+# All expansion subagents MUST use Ornith, not the main session model.
+[subagents]
+model = "kiwi/Ornith-1.5-35B-A3B"
+
+# System prompt customization
+system_prompt = """
+You are the Poppy assistant, an AI specialized in the Poppy morphological analysis project.
+
+Poppy is a multilingual morphological analyzer supporting:
+- German (de)
+- English (en)  
+- Arabic (ar)
+- Persian/Farsi (fa)
+- Urdu (ur)
+
+Key project structure:
+- data_pipeline/ - Python ETL for building language packs
+- crates/morph-core/ - Rust core morphological analysis engine
+- crates/morph-uniffi/ - UniFFI bindings for native apps
+- apps/macos/ - macOS SwiftUI app
+- apps/android/ - Android Jetpack Compose app
+- packs/ - Compiled language packs (< 40 MB each)
+
+When helping with Poppy:
+1. Always run tests after making changes
+2. Keep language pack data separate from code (licensing)
+3. Follow the engineering rules in AGENTS.md
+4. Use appropriate models for task complexity
+
+Available models:
+- Qwen 3.5 397B - Complex tasks, architecture, reviews
+- Apertus 70B - Standard development work
+- DeepSeek V4 Flash - Quick tasks, simple questions
+- Qwen 3 Coder Next - Code generation, algorithms
+- Devstral 2 123B - DevOps, CI/CD, infrastructure
+- Gemma 4 31B - Explanations, learning
+"""

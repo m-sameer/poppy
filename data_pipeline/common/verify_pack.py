@@ -140,7 +140,7 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             raise ValueError("lexicon.db has 0 lemmas")
 
         extra: dict[str, int] = {}
-        if lang == "ar":
+        if lang in ("ar", "he"):
             ar_affixes = conn.execute("SELECT COUNT(*) FROM arabic_affixes").fetchone()[0]
             ar_stems = conn.execute("SELECT COUNT(*) FROM arabic_stems").fetchone()[0]
             ar_compat = {
@@ -151,14 +151,14 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             }
             if ar_affixes <= 0 or ar_stems <= 0:
                 raise ValueError(
-                    f"Arabic pack missing 3-part analyzer tables (affixes={ar_affixes}, stems={ar_stems})"
+                    f"{lang.upper()} pack missing 3-part analyzer tables (affixes={ar_affixes}, stems={ar_stems})"
                 )
             for mat in ("AB", "BC", "AC"):
                 if mat not in ar_compat or ar_compat[mat][2] == 0:
-                    raise ValueError(f"Arabic pack missing compatibility matrix '{mat}'")
+                    raise ValueError(f"{lang.upper()} pack missing compatibility matrix '{mat}'")
             extra["arabic_affixes"] = ar_affixes
             extra["arabic_stems"] = ar_stems
-        elif lang in ("de", "en", "fa", "ur"):
+        else:
             if form_count <= 0:
                 raise ValueError(f"{lang} pack has 0 morph_forms")
             mwe_count = conn.execute("SELECT COUNT(*) FROM mwe_patterns").fetchone()[0]

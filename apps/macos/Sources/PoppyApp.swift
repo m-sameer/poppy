@@ -11,7 +11,10 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
     private let hotkeyManager = HotkeyManager()
     private let capture = AccessibilityCapture()
     private let popupViewModel = PopupViewModel()
+    private let settings = PoppySettings()
     private var floatingPanel: FloatingPanel?
+    private var guideWindow: NSWindow?
+    private var settingsWindow: NSWindow?
 
     private var engineBridge: MorphEngineBridge?
     private var engineLoadError: String?
@@ -54,15 +57,26 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             _ = AccessibilityCapture.isAccessibilityTrusted(prompt: true)
             AccessibilityCapture.openAccessibilitySettings()
         }
+        popupViewModel.onOpenGuide = { [weak self] in
+            self?.openQuickGuide()
+        }
+        popupViewModel.onOpenSettings = { [weak self] in
+            self?.openSettingsWindow()
+        }
 
-        let hosting = NSHostingView(rootView: PopupContentView(viewModel: popupViewModel))
+        let hosting = NSHostingView(rootView: PopupContentView(viewModel: popupViewModel, settings: settings))
         floatingPanel = FloatingPanel(contentView: hosting)
     }
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            if let image = NSImage(
+            if let image = Bundle.main.image(forResource: "StatusBarIcon") {
+                image.isTemplate = true
+                image.size = NSSize(width: 18, height: 18)
+                image.accessibilityDescription = "Poppy"
+                button.image = image
+            } else if let image = NSImage(
                 systemSymbolName: "character.book.closed.fill",
                 accessibilityDescription: "Poppy"
             ) {
@@ -257,6 +271,24 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
 
         statusMenu.addItem(.separator())
 
+        let guideItem = NSMenuItem(
+            title: "Quick Guide…",
+            action: #selector(openQuickGuide),
+            keyEquivalent: ""
+        )
+        guideItem.target = self
+        statusMenu.addItem(guideItem)
+
+        let settingsItem = NSMenuItem(
+            title: "Settings…",
+            action: #selector(openSettingsWindow),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        statusMenu.addItem(settingsItem)
+
+        statusMenu.addItem(.separator())
+
         let quitItem = NSMenuItem(
             title: "Quit Poppy",
             action: #selector(quitApp),
@@ -314,6 +346,54 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             languageHint: .ar,
             anchorRect: CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1))
         )
+    }
+
+    @objc private func openQuickGuide() {
+        let view = QuickGuideView(hotkeyDisplay: selectedCombo.displayString)
+        let hosting = NSHostingView(rootView: view)
+        if let existing = guideWindow {
+            existing.contentView = hosting
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 540),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Poppy — Quick Guide"
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        guideWindow = window
+    }
+
+    @objc private func openSettingsWindow() {
+        let view = SettingsView(settings: settings)
+        let hosting = NSHostingView(rootView: view)
+        if let existing = settingsWindow {
+            existing.contentView = hosting
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 390),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Poppy Settings"
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow = window
     }
 
     @objc private func quitApp() {
@@ -375,11 +455,17 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             return
         }
 
+        let effectiveLanguageHint = languageHint ?? settings.defaultLanguage
+        let maxParses = UInt8(clamping: settings.maxParses)
+        let delayMs = settings.popupDelayMs
+
         popupViewModel.status = .loading(surface: surface)
-        floatingPanel?.show(near: anchorRect)
+        if delayMs == 0 {
+            floatingPanel?.show(near: anchorRect)
+        }
 
         Task { @MainActor [weak self] in
-            let analysisResult: Result<AnalysisResponse, Error> = await Task.detached(
+            async let analysisTask: Result<AnalysisResponse, Error> = Task.detached(
                 priority: .userInitiated
             ) {
                 do {
@@ -389,14 +475,14 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                             surface: surface,
                             contextSentence: contextSentence,
                             cursorUtf16Offset: cursorUtf16Offset,
-                            languageHint: languageHint,
-                            maxParses: 5
+                            languageHint: effectiveLanguageHint,
+                            maxParses: maxParses
                         )
                     } else {
                         response = try bridge.analyze(
                             surface: surface,
-                            languageHint: languageHint,
-                            maxParses: 5
+                            languageHint: effectiveLanguageHint,
+                            maxParses: maxParses
                         )
                     }
                     return .success(response)
@@ -405,6 +491,11 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                 }
             }.value
 
+            if delayMs > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+            }
+
+            let analysisResult = await analysisTask
             guard let self else { return }
             switch analysisResult {
             case .success(let response):

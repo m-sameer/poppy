@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360">
+  <defs>
+    <linearGradient id="l-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#FAF8F7"/>
+      <stop offset="100%" stop-color="#F3ECEA"/>
+    </linearGradient>
+    <radialGradient id="l-glow" cx="18%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#E63946" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#E63946" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lp-top" cx="50%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#FF5A63"/>
+      <stop offset="52%" stop-color="#E63946"/>
+      <stop offset="100%" stop-color="#B81422"/>
+    </radialGradient>
+    <radialGradient id="lp-side" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#F7525E"/>
+      <stop offset="55%" stop-color="#DC2D3B"/>
+      <stop offset="100%" stop-color="#A8111F"/>
+    </radialGradient>
+    <radialGradient id="lp-bottom" cx="50%" cy="72%" r="72%">
+      <stop offset="0%" stop-color="#F24B57"/>
+      <stop offset="52%" stop-color="#D92635"/>
+      <stop offset="100%" stop-color="#9E101C"/>
+    </radialGradient>
+    <filter id="l-chip-shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1B1D2A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="360" rx="24" fill="url(#l-bg)"/>
+  <rect width="1280" height="360" rx="24" fill="url(#l-glow)"/>
+  <rect x="1" y="1" width="1278" height="358" rx="23" fill="none" stroke="#E5DDD9" stroke-width="2"/>
+
+  <!-- Left: Poppy Emblem -->
+  <g transform="translate(158, 180) scale(0.30)">
+    <path d="M 0 0 C -58 -122, -210 -198, -284 -102 C -336 -34, -314 102, -218 148 C -138 186, -52 108, 0 0 Z" fill="url(#lp-side)"/>
+    <path d="M 0 0 C 58 -122, 210 -198, 284 -102 C 336 -34, 314 102, 218 148 C 138 186, 52 108, 0 0 Z" fill="url(#lp-side)"/>
+    <path d="M 0 0 C -114 48, -198 184, -124 272 C -64 342, 64 342, 124 272 C 198 184, 114 48, 0 0 Z" fill="url(#lp-bottom)"/>
+    <path d="M 0 0 C -126 -46, -214 -182, -138 -276 C -80 -346, -24 -304, 0 -276 C 24 -304, 80 -346, 138 -276 C 214 -182, 126 -46, 0 0 Z" fill="url(#lp-top)"/>
+    <path d="M -112 -148 C -138 -206, -104 -270, -52 -268 C -20 -266, -4 -238, 0 -226 C -26 -246, -78 -238, -100 -184 Z" fill="#FF6B6B" opacity="0.58"/>
+    <g stroke="#F4A261" stroke-width="8" stroke-linecap="round">
+      <line x1="0" y1="-64" x2="0" y2="-112"/>
+      <line x1="45" y1="-45" x2="79" y2="-79"/>
+      <line x1="64" y1="0" x2="112" y2="0"/>
+      <line x1="45" y1="45" x2="79" y2="79"/>
+      <line x1="0" y1="64" x2="0" y2="112"/>
+      <line x1="-45" y1="45" x2="-79" y2="79"/>
+      <line x1="-64" y1="0" x2="-112" y2="0"/>
+      <line x1="-45" y1="-45" x2="-79" y2="-79"/>
+    </g>
+    <g fill="#F4A261">
+      <circle cx="0" cy="-116" r="11"/>
+      <circle cx="82" cy="-82" r="11"/>
+      <circle cx="116" cy="0" r="11"/>
+      <circle cx="82" cy="82" r="11"/>
+      <circle cx="0" cy="116" r="11"/>
+      <circle cx="-82" cy="82" r="11"/>
+      <circle cx="-116" cy="0" r="11"/>
+      <circle cx="-82" cy="-82" r="11"/>
+    </g>
+    <circle cx="0" cy="0" r="76" fill="#1B1D2A"/>
+    <circle cx="0" cy="0" r="14" fill="#F4A261"/>
+  </g>
+
+  <!-- Brand Wordmark & Tagline -->
+  <text x="292" y="168" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="-2.5" fill="#1B1D2A">Poppy</text>
+  <text x="296" y="218" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="500" fill="#525866">Offline morphology for 12 languages</text>
+
+  <!-- Right: Multi-script morpheme chips showcase -->
+  <g filter="url(#l-chip-shadow)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans', 'Geeza Pro', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Mukta Mahee', sans-serif" font-size="18" font-weight="600">
+    <!-- Row 1: Latin (Arbeit + -s- + recht) -->
+    <g transform="translate(768, 72)">
+      <rect x="0" y="0" width="94" height="42" rx="11" fill="#FDECEE" stroke="#F5C2C7" stroke-width="1.5"/>
+      <text x="47" y="27" text-anchor="middle" fill="#A8111F">Arbeit</text>
+      <text x="108" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="122" y="0" width="58" height="42" rx="11" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1.5"/>
+      <text x="151" y="27" text-anchor="middle" fill="#92400E">-s-</text>
+      <text x="194" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="208" y="0" width="84" height="42" rx="11" fill="#E6F4F1" stroke="#99D8C9" stroke-width="1.5"/>
+      <text x="250" y="27" text-anchor="middle" fill="#0F766E">recht</text>
+    </g>
+
+    <!-- Row 2: Arabic (و + √ك-ت-ب/فِعَال + هم) -->
+    <g transform="translate(744, 134)">
+      <rect x="0" y="0" width="50" height="42" rx="11" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.5"/>
+      <text x="25" y="27" text-anchor="middle" fill="#3730A3">و</text>
+      <text x="64" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="78" y="0" width="166" height="42" rx="11" fill="#FDECEE" stroke="#F5C2C7" stroke-width="1.5"/>
+      <text x="161" y="27" text-anchor="middle" fill="#A8111F">√ك-ت-ب / فِعَال</text>
+      <text x="258" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="272" y="0" width="58" height="42" rx="11" fill="#E6F4F1" stroke="#99D8C9" stroke-width="1.5"/>
+      <text x="301" y="27" text-anchor="middle" fill="#0F766E">هم</text>
+    </g>
+
+    <!-- Row 3: Hebrew (ו + √כ-ת-ב + ים) -->
+    <g transform="translate(790, 196)">
+      <rect x="0" y="0" width="46" height="42" rx="11" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.5"/>
+      <text x="23" y="27" text-anchor="middle" fill="#3730A3">ו</text>
+      <text x="60" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="74" y="0" width="112" height="42" rx="11" fill="#FDECEE" stroke="#F5C2C7" stroke-width="1.5"/>
+      <text x="130" y="27" text-anchor="middle" fill="#A8111F">√כ-ת-ב</text>
+      <text x="200" y="27" text-anchor="middle" fill="#94A3B8" font-size="18">+</text>
+      <rect x="214" y="0" width="58" height="42" rx="11" fill="#E6F4F1" stroke="#99D8C9" stroke-width="1.5"/>
+      <text x="243" y="27" text-anchor="middle" fill="#0F766E">ים</text>
+    </g>
+
+    <!-- Row 4: Devanagari, Bengali, Gurmukhi -->
+    <g transform="translate(712, 258)" font-size="16">
+      <!-- Devanagari -->
+      <rect x="0" y="0" width="144" height="40" rx="11" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1.5"/>
+      <text x="72" y="26" text-anchor="middle" fill="#92400E">किताब + ों</text>
+      <!-- Bengali -->
+      <rect x="158" y="0" width="150" height="40" rx="11" fill="#E6F4F1" stroke="#99D8C9" stroke-width="1.5"/>
+      <text x="233" y="26" text-anchor="middle" fill="#0F766E">বই + গুলো</text>
+      <!-- Gurmukhi -->
+      <rect x="322" y="0" width="146" height="40" rx="11" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.5"/>
+      <text x="395" y="26" text-anchor="middle" fill="#3730A3">ਕਿਤਾਬ + ਾਂ</text>
+    </g>
+  </g>
+</svg>

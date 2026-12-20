@@ -137,7 +137,7 @@ object ScriptTypography {
 
     fun fontFamilyFor(language: Language): FontFamily = when (language) {
         Language.UR -> urduFontFamily
-        Language.AR, Language.FA -> arabicFontFamily
-        Language.DE, Language.EN -> FontFamily.Default
+        Language.AR, Language.FA, Language.SD -> arabicFontFamily
+        Language.DE, Language.EN, Language.HE, Language.HI, Language.BN, Language.PA, Language.TR, Language.AZ -> FontFamily.Default
     }
 }

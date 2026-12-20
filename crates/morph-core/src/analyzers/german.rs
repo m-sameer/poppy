@@ -352,6 +352,8 @@ fn build_parse_from_form_row(
         morphemes,
         unimorph_tags: tags,
         notes: None,
+        etymology: None,
+        literary_examples: Vec::new(),
     })
 }
 
@@ -452,6 +454,8 @@ fn try_separable_verb(
                         morphemes,
                         unimorph_tags: vec!["V".to_string(), "NFIN".to_string()],
                         notes: Some(format!("Separable verb: {pref}|{inf}")),
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     }));
                 }
             }
@@ -554,6 +558,8 @@ fn try_separable_verb(
                     morphemes,
                     unimorph_tags: vec!["V".to_string(), "V.PTCP".to_string(), "PST".to_string()],
                     notes: Some(format!("Separable verb: {pref}|{base_inf}")),
+                    etymology: None,
+                    literary_examples: Vec::new(),
                 }));
             }
         }
@@ -716,6 +722,8 @@ fn analyze_oov_compound_or_derivation(
         morphemes,
         unimorph_tags,
         notes: note,
+        etymology: None,
+        literary_examples: Vec::new(),
     }))
 }
 

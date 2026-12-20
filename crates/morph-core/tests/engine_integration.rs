@@ -32,7 +32,7 @@ fn loaded_packs_reports_all_five_languages_with_licenses() {
         assert!(langs.contains(&expected), "missing pack for {:?}", expected);
     }
     for p in packs {
-        assert_eq!(p.schema_version, "1.0.0");
+        assert_eq!(p.schema_version, "1.1.0");
         assert!(!p.licenses_summary.is_empty());
         assert!(p.size_bytes > 0);
         assert!(p.size_bytes < 40 * 1024 * 1024);

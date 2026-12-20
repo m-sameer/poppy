@@ -1,6 +1,16 @@
-# Poppy
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/poppy-header-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/poppy-header-light.svg" />
+    <img alt="Poppy — Offline morphology for 12 languages" src="assets/brand/poppy-header-light.svg" width="100%" />
+  </picture>
+</p>
 
-[![CI](https://github.com/m-sameer/poppy/actions/workflows/ci.yml/badge.svg)](https://github.com/m-sameer/poppy/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/m-sameer/poppy/actions/workflows/ci.yml"><img src="https://github.com/m-sameer/poppy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/languages-12-E63946" alt="12 languages" />
+  <img src="https://img.shields.io/badge/offline-100%25-0F766E" alt="100% offline" />
+</p>
 
 **An offline-first, system-wide morphological popup dictionary for macOS and Android.**
 

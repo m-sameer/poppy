@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Soft paper-porcelain squircle background -->
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDFB"/>
+      <stop offset="100%" stop-color="#F4ECE8"/>
+    </linearGradient>
+
+    <!-- Subtle inner shadow glow behind poppy -->
+    <radialGradient id="petal-ambient" cx="50%" cy="52%" r="42%">
+      <stop offset="0%" stop-color="#B81422" stop-opacity="0.22"/>
+      <stop offset="70%" stop-color="#B81422" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#B81422" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Primary crimson gradients for upper/lower petals -->
+    <radialGradient id="petal-top" cx="50%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#FF5A63"/>
+      <stop offset="48%" stop-color="#E63946"/>
+      <stop offset="100%" stop-color="#B81422"/>
+    </radialGradient>
+    <radialGradient id="petal-bottom" cx="50%" cy="72%" r="72%">
+      <stop offset="0%" stop-color="#F24B57"/>
+      <stop offset="52%" stop-color="#D92635"/>
+      <stop offset="100%" stop-color="#9E101C"/>
+    </radialGradient>
+    <radialGradient id="petal-side" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#F7525E"/>
+      <stop offset="55%" stop-color="#DC2D3B"/>
+      <stop offset="100%" stop-color="#A8111F"/>
+    </radialGradient>
+
+    <!-- Coral edge highlight -->
+    <linearGradient id="coral-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF8585" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#FF6B6B" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Charcoal core gradient -->
+    <radialGradient id="core-grad" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#2E3247"/>
+      <stop offset="65%" stop-color="#1B1D2A"/>
+      <stop offset="100%" stop-color="#11121B"/>
+    </radialGradient>
+
+    <!-- Squircle shadow -->
+    <filter id="card-shadow" x="-8%" y="-8%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#1B1D2A" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <!-- Apple 824x824 squircle grid centered in 1024x1024 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg-grad)" filter="url(#card-shadow)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#E5D7D2" stroke-width="2"/>
+
+  <!-- Soft ambient shadow under the flower -->
+  <circle cx="512" cy="526" r="310" fill="url(#petal-ambient)"/>
+
+  <!-- 4-petal geometric poppy blossom -->
+  <g transform="translate(512, 512)">
+    <!-- Back-side petals: Left and Right -->
+    <path d="M 0 0 C -58 -122, -210 -198, -284 -102 C -336 -34, -314 102, -218 148 C -138 186, -52 108, 0 0 Z"
+          fill="url(#petal-side)"/>
+    <path d="M 0 0 C 58 -122, 210 -198, 284 -102 C 336 -34, 314 102, 218 148 C 138 186, 52 108, 0 0 Z"
+          fill="url(#petal-side)"/>
+
+    <!-- Coral inner highlights on side petals -->
+    <path d="M -68 -48 C -126 -112, -208 -134, -252 -76 C -274 -46, -264 6, -238 28 C -210 -46, -138 -82, -68 -48 Z"
+          fill="url(#coral-sheen)" opacity="0.72"/>
+    <path d="M 68 -48 C 126 -112, 208 -134, 252 -76 C 274 -46, 264 6, 238 28 C 210 -46, 138 -82, 68 -48 Z"
+          fill="url(#coral-sheen)" opacity="0.72"/>
+
+    <!-- Bottom petal -->
+    <path d="M 0 0 C -114 48, -198 184, -124 272 C -64 342, 64 342, 124 272 C 198 184, 114 48, 0 0 Z"
+          fill="url(#petal-bottom)"/>
+    <path d="M -72 132 C -50 186, 50 186, 72 132 C 88 214, 48 274, 0 278 C -48 274, -88 214, -72 132 Z"
+          fill="#8E0E19" opacity="0.18"/>
+
+    <!-- Top petal (foreground hero) -->
+    <path d="M 0 0 C -126 -46, -214 -182, -138 -276 C -80 -346, -24 -304, 0 -276 C 24 -304, 80 -346, 138 -276 C 214 -182, 126 -46, 0 0 Z"
+          fill="url(#petal-top)"/>
+
+    <!-- Coral highlight arcs on top petal -->
+    <path d="M -112 -148 C -138 -206, -104 -270, -52 -268 C -20 -266, -4 -238, 0 -226 C -26 -246, -78 -238, -100 -184 C -106 -170, -110 -158, -112 -148 Z"
+          fill="#FF6B6B" opacity="0.58"/>
+    <path d="M 112 -148 C 138 -206, 104 -270, 52 -268 C 20 -266, 4 -238, 0 -226 C 26 -246, 78 -238, 100 -184 C 106 -170, 110 -158, 112 -148 Z"
+          fill="#FF6B6B" opacity="0.38"/>
+
+    <!-- Subtle inner petal crease lines -->
+    <path d="M -18 -56 C -42 -118, -68 -178, -62 -224" fill="none" stroke="#8E0E19" stroke-width="5" stroke-linecap="round" opacity="0.22"/>
+    <path d="M 18 -56 C 42 -118, 68 -178, 62 -224" fill="none" stroke="#8E0E19" stroke-width="5" stroke-linecap="round" opacity="0.22"/>
+    <path d="M 0 58 C -10 124, -12 188, 0 238" fill="none" stroke="#7A0B14" stroke-width="5" stroke-linecap="round" opacity="0.22"/>
+
+    <!-- Golden-amber stamens radiating around the core -->
+    <g stroke="#F4A261" stroke-width="7.5" stroke-linecap="round">
+      <line x1="0" y1="-64" x2="0" y2="-112"/>
+      <line x1="45" y1="-45" x2="79" y2="-79"/>
+      <line x1="64" y1="0" x2="112" y2="0"/>
+      <line x1="45" y1="45" x2="79" y2="79"/>
+      <line x1="0" y1="64" x2="0" y2="112"/>
+      <line x1="-45" y1="45" x2="-79" y2="79"/>
+      <line x1="-64" y1="0" x2="-112" y2="0"/>
+      <line x1="-45" y1="-45" x2="-79" y2="-79"/>
+    </g>
+    <g fill="#F4A261">
+      <circle cx="0" cy="-116" r="10.5"/>
+      <circle cx="82" cy="-82" r="10.5"/>
+      <circle cx="116" cy="0" r="10.5"/>
+      <circle cx="82" cy="82" r="10.5"/>
+      <circle cx="0" cy="116" r="10.5"/>
+      <circle cx="-82" cy="82" r="10.5"/>
+      <circle cx="-116" cy="0" r="10.5"/>
+      <circle cx="-82" cy="-82" r="10.5"/>
+    </g>
+    <!-- Delicate inner anther highlights -->
+    <g fill="#FCD5A5">
+      <circle cx="-2" cy="-118" r="3.6"/>
+      <circle cx="80" cy="-84" r="3.6"/>
+      <circle cx="114" cy="-2" r="3.6"/>
+      <circle cx="80" cy="80" r="3.6"/>
+      <circle cx="-2" cy="114" r="3.6"/>
+      <circle cx="-84" cy="80" r="3.6"/>
+      <circle cx="-118" cy="-2" r="3.6"/>
+      <circle cx="-84" cy="-84" r="3.6"/>
+    </g>
+
+    <!-- Ink-charcoal central seed pod -->
+    <circle cx="0" cy="0" r="76" fill="url(#core-grad)"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#393E56" stroke-width="2.5" opacity="0.7"/>
+    <!-- Seed pod radial score lines -->
+    <g stroke="#2C3042" stroke-width="3" stroke-linecap="round">
+      <line x1="0" y1="-44" x2="0" y2="-16"/>
+      <line x1="31" y1="-31" x2="11" y2="-11"/>
+      <line x1="44" y1="0" x2="16" y2="0"/>
+      <line x1="31" y1="31" x2="11" y2="11"/>
+      <line x1="0" y1="44" x2="0" y2="16"/>
+      <line x1="-31" y1="31" x2="-11" y2="11"/>
+      <line x1="-44" y1="0" x2="-16" y2="0"/>
+      <line x1="-31" y1="-31" x2="-11" y2="-11"/>
+    </g>
+    <circle cx="0" cy="0" r="14" fill="#F4A261" opacity="0.9"/>
+  </g>
+</svg>

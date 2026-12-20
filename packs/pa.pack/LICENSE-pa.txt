@@ -1,0 +1,13 @@
+Poppy Offline Language Pack (pa) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org Punjabi Wiktionary (wiktextract) (kaikki-pa)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Punjabi/kaikki.org-dictionary-Punjabi.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     fb81aff046cdc236e7509f7aab4c7c97240b1767fd6dc8398398d30977dc157f
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)

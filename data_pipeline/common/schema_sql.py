@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 
 REQUIRED_META_KEYS = (
     "lang",
@@ -93,6 +93,24 @@ CREATE TABLE mwe_patterns (
     pos               TEXT NOT NULL
 );
 CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
+
+CREATE TABLE etymologies (
+    lemma_id       INTEGER PRIMARY KEY REFERENCES lemmas(id),
+    origin_lang    TEXT,
+    summary_z      BLOB NOT NULL,
+    steps_json_z   BLOB
+) WITHOUT ROWID;
+
+CREATE TABLE literary_examples (
+    id             INTEGER PRIMARY KEY,
+    lemma_id       INTEGER NOT NULL REFERENCES lemmas(id),
+    kind           TEXT NOT NULL CHECK (kind IN ('couplet', 'quote', 'idiom', 'proverb', 'usage')),
+    text_z         BLOB NOT NULL,
+    translation_z  BLOB,
+    attribution    TEXT,
+    rank           INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX idx_lit_examples_lemma ON literary_examples(lemma_id);
 """
 
 

@@ -11,6 +11,7 @@ keywords = ["morphology", "nlp", "dictionary", "unimorph", "offline"]
 categories = ["text-processing", "internationalization"]
 
 [dependencies]
+flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 fst.workspace = true
 memmap2.workspace = true
 rusqlite.workspace = true

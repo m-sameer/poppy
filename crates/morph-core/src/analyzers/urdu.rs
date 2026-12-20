@@ -123,6 +123,8 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> Result<CandidateParse
         morphemes,
         unimorph_tags: tags,
         notes: None,
+        etymology: None,
+        literary_examples: Vec::new(),
     })
 }
 
@@ -245,6 +247,8 @@ fn analyze_ezafe(
         morphemes: morphemes.clone(),
         unimorph_tags: tags.clone(),
         notes: Some("Ezafe construction".to_string()),
+        etymology: None,
+        literary_examples: Vec::new(),
     });
 
     // Also emit under the head lemma (e.g. وزیر, قابل)
@@ -262,6 +266,8 @@ fn analyze_ezafe(
             morphemes,
             unimorph_tags: tags,
             notes: Some(format!("Ezafe head ({left} + ِ + {right})")),
+            etymology: None,
+            literary_examples: Vec::new(),
         });
     }
 
@@ -333,6 +339,8 @@ fn analyze_productive(
                         morphemes: morphemes.clone(),
                         unimorph_tags: tags.clone(),
                         notes: Some(format!("Causative of {}", base_verb.lemma)),
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     });
 
                     // Emit base verb lemma (e.g. سمجھنا)
@@ -349,6 +357,8 @@ fn analyze_productive(
                         morphemes,
                         unimorph_tags: tags,
                         notes: Some("Causative derivation".to_string()),
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     });
                 }
             }
@@ -401,6 +411,8 @@ fn analyze_productive(
                         morphemes,
                         unimorph_tags: vec!["N".into(), "PL".into(), "OBL".into()],
                         notes: Some(format!("Derived from {} + -ی + -وں", bl.lemma)),
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     });
                 }
             }
@@ -442,6 +454,8 @@ fn analyze_productive(
                         morphemes,
                         unimorph_tags: vec!["N".into(), "MASC".into(), "PL".into(), "OBL".into()],
                         notes: None,
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     });
                 }
             } else if let Some(lemma) = lookup_stem_lemma(pack, before_on)? {
@@ -490,6 +504,8 @@ fn analyze_productive(
                         morphemes,
                         unimorph_tags: tags,
                         notes: None,
+                        etymology: None,
+                        literary_examples: Vec::new(),
                     });
                 }
             }
@@ -547,6 +563,8 @@ fn analyze_productive(
                             morphemes,
                             unimorph_tags: extra_tags.iter().map(|s| (*s).to_string()).collect(),
                             notes: None,
+                            etymology: None,
+                            literary_examples: Vec::new(),
                         });
                     }
                 }
@@ -618,6 +636,8 @@ fn analyze_nastaliq_split(
 
                 emitted_lemmas.insert(lf.lemma.clone());
                 out.push(CandidateParse {
+                    etymology: None,
+                    literary_examples: Vec::new(),
                     rank: 0,
                     language: Language::Ur,
                     score: 0.93,
@@ -667,6 +687,8 @@ fn analyze_nastaliq_split(
                     ),
                 ];
                 out.push(CandidateParse {
+                    etymology: None,
+                    literary_examples: Vec::new(),
                     rank: 0,
                     language: Language::Ur,
                     score: 0.88,

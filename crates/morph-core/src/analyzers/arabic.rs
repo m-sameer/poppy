@@ -109,7 +109,181 @@ pub fn analyze(
         }
     }
 
+    if parses.is_empty() && n_chars >= 6 {
+        parses.extend(analyze_classical_stacked(pack, &norm)?);
+    }
+
     Ok(parses)
+}
+
+/// Fallback for Classical/Qur'anic Arabic verbs with stacked interrogative proclitics
+/// (`أَفَـ` / `أَوَ`) and doubly-transitive object enclitic chains (`ـنَاكُمُوهَا`, `ـتُمُوهُ`, etc.).
+///
+/// Runs only when standard 3-part CAMeL MSA lookup returns no parses.
+fn analyze_classical_stacked(
+    pack: &LoadedPack,
+    norm: &str,
+) -> Result<Vec<CandidateParse>, MorphError> {
+    let mut results = Vec::new();
+    let mut body = norm;
+    let mut leading_clitics: Vec<(&str, &str, &str)> = Vec::new();
+    let lead_bytes: usize;
+
+    // Optional leading interrogative `أَ` (`ا` normalized) before conjunction `ف` or `و`.
+    if body.starts_with("اف") || body.starts_with("او") {
+        let conj_str = if body.starts_with("اف") { "ف" } else { "و" };
+        let conj_cit = if conj_str == "ف" { "فَ" } else { "وَ" };
+        let conj_gloss = if conj_str == "ف" { "then/so" } else { "and" };
+        leading_clitics.push(("ا", "أَ", "is/did (interrog.)"));
+        leading_clitics.push((conj_str, conj_cit, conj_gloss));
+        lead_bytes = "اف".len();
+        body = &body[lead_bytes..];
+    } else {
+        return Ok(results);
+    }
+
+    // Optional trailing 2nd-object enclitic.
+    let second_objs: &[(&str, &str, &str)] = &[
+        ("هما", "هُمَا", "them (2nd obj, dual)"),
+        ("هن", "هُنَّ", "them (2nd obj, f.pl)"),
+        ("هم", "هُم", "them (2nd obj, m.pl)"),
+        ("ها", "هَا", "it/her (2nd obj, 3fs)"),
+        ("ه", "هُ", "it/him (2nd obj, 3ms)"),
+    ];
+    let mut trailing_clitics: Vec<(&str, &str, &str)> = Vec::new();
+    let mut stem_end_in_body = body.len();
+
+    for &(surf, cit, gloss) in second_objs {
+        if let Some(stripped) = body.strip_suffix(surf) {
+            trailing_clitics.push((surf, cit, gloss));
+            stem_end_in_body = stripped.len();
+            body = stripped;
+            break;
+        }
+    }
+    if trailing_clitics.is_empty() {
+        return Ok(results);
+    }
+
+    // Optional Classical epenthetic `و` after plural object `كم` / subject `تم`.
+    let first_objs: &[(&str, &str, &str)] = &[
+        ("كمو", "كُمُو", "you (1st obj, m.pl)"),
+        ("كم", "كُم", "you (1st obj, m.pl)"),
+        ("تكم", "تُكُم", "I...you"),
+        ("تمو", "تُمُو", "you (subj, m.pl)"),
+        ("نا", "نَا", "us (1st obj, 1pl)"),
+    ];
+    for &(surf, cit, gloss) in first_objs {
+        if let Some(stripped) = body.strip_suffix(surf) {
+            trailing_clitics.insert(0, (surf, cit, gloss));
+            stem_end_in_body = stripped.len();
+            body = stripped;
+            break;
+        }
+    }
+
+    // Optional subject suffix `نَا` before 1st object (e.g. `استسقي + نا + كمو + ها`).
+    if let Some(stripped) = body.strip_suffix("نا") {
+        if stripped.chars().count() >= 3 {
+            trailing_clitics.insert(0, ("نا", "نَا", "we (subj, 1pl)"));
+            stem_end_in_body = stripped.len();
+            body = stripped;
+        }
+    }
+
+    let stems = pack.lookup_arabic_stems(body)?;
+    if stems.is_empty() {
+        return Ok(results);
+    }
+
+    let stem_byte_end = lead_bytes + stem_end_in_body;
+    let stem_span = TextSpan::from_byte_range(norm, lead_bytes, stem_byte_end);
+
+    for stem in stems.iter().take(2) {
+        let mut morphemes = Vec::new();
+        let mut cursor = 0usize;
+        for &(surf, cit, gloss) in &leading_clitics {
+            let end = cursor + surf.len();
+            morphemes.push(Morpheme {
+                morpheme_type: MorphemeType::Proclitic,
+                surface: surf.to_string(),
+                citation: Some(cit.to_string()),
+                gloss: gloss.to_string(),
+                span: Some(TextSpan::from_byte_range(norm, cursor, end)),
+                is_non_concatenative: false,
+                features: vec!["CLIT".to_string()],
+            });
+            cursor = end;
+        }
+
+        if let Some(root) = &stem.root {
+            morphemes.push(Morpheme {
+                morpheme_type: MorphemeType::Root,
+                surface: root.clone(),
+                citation: Some(root.clone()),
+                gloss: stem.gloss.clone(),
+                span: Some(stem_span),
+                is_non_concatenative: true,
+                features: Vec::new(),
+            });
+        }
+        if let Some(pat) = stem.stem_pattern.as_ref().or(stem.lemma_pattern.as_ref()) {
+            morphemes.push(Morpheme {
+                morpheme_type: MorphemeType::Pattern,
+                surface: pat.clone(),
+                citation: Some(pat.clone()),
+                gloss: "pattern".to_string(),
+                span: Some(stem_span),
+                is_non_concatenative: true,
+                features: Vec::new(),
+            });
+        } else {
+            morphemes.push(Morpheme {
+                morpheme_type: MorphemeType::Stem,
+                surface: body.to_string(),
+                citation: Some(stem.vocalized.clone()),
+                gloss: stem.gloss.clone(),
+                span: Some(stem_span),
+                is_non_concatenative: false,
+                features: Vec::new(),
+            });
+        }
+
+        let mut tail = stem_byte_end;
+        for &(surf, cit, gloss) in &trailing_clitics {
+            let end = tail + surf.len();
+            morphemes.push(Morpheme {
+                morpheme_type: MorphemeType::Enclitic,
+                surface: surf.to_string(),
+                citation: Some(cit.to_string()),
+                gloss: gloss.to_string(),
+                span: Some(TextSpan::from_byte_range(norm, tail, end)),
+                is_non_concatenative: false,
+                features: vec!["CLIT".to_string()],
+            });
+            tail = end;
+        }
+
+        let (clean_lemma, clean_lemma_unvoc) = clean_camel_lemma(&stem.lemma, stem.pos);
+        results.push(CandidateParse {
+            rank: 0,
+            language: Language::Ar,
+            score: 0.72,
+            lemma: clean_lemma,
+            lemma_unvocalized: Some(clean_lemma_unvoc),
+            pos: stem.pos,
+            gloss: stem.gloss.clone(),
+            root: stem.root.clone(),
+            pattern: stem.stem_pattern.clone().or_else(|| stem.lemma_pattern.clone()),
+            morphemes,
+            unimorph_tags: vec!["V".to_string(), "PST".to_string(), "1".to_string(), "PL".to_string()],
+            notes: Some("Classical Arabic stacked proclitics + double-object enclitics".to_string()),
+            etymology: None,
+            literary_examples: Vec::new(),
+        });
+    }
+
+    Ok(results)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -386,6 +560,8 @@ fn build_arabic_parse(
         morphemes,
         unimorph_tags: tags,
         notes,
+        etymology: None,
+        literary_examples: Vec::new(),
     }
 }
 

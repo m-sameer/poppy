@@ -17,6 +17,8 @@ public final class PopupViewModel: ObservableObject {
     public var onTogglePin: ((Bool) -> Void)?
     public var onDismiss: (() -> Void)?
     public var onOpenAccessibilitySettings: (() -> Void)?
+    public var onOpenGuide: (() -> Void)?
+    public var onOpenSettings: (() -> Void)?
 
     public init(status: Status = .idle) {
         self.status = status
@@ -44,9 +46,11 @@ public final class PopupViewModel: ObservableObject {
 /// Main SwiftUI view hosted inside `FloatingPanel` (`SPEC.md §8.1`, `§8.3`).
 public struct PopupContentView: View {
     @ObservedObject public var viewModel: PopupViewModel
+    @ObservedObject public var settings: PoppySettings
 
-    public init(viewModel: PopupViewModel) {
+    public init(viewModel: PopupViewModel, settings: PoppySettings = PoppySettings()) {
         self.viewModel = viewModel
+        self.settings = settings
     }
 
     public var body: some View {
@@ -121,8 +125,9 @@ public struct PopupContentView: View {
                 let topLang = currentParse(in: response)?.language ?? response.languageCandidates.first?.language
                 Text(BiDiFormatting.isolate(response.querySurface))
                     .font(
-                        topLang.map { BiDiFormatting.surfaceFont(for: $0, size: 17, weight: .bold) }
-                            ?? .system(size: 17, weight: .bold)
+                        topLang.map {
+                            BiDiFormatting.surfaceFont(for: $0, size: 17, weight: .bold, surface: response.querySurface)
+                        } ?? .system(size: 17, weight: .bold)
                     )
                     .lineLimit(1)
 
@@ -137,13 +142,35 @@ public struct PopupContentView: View {
 
                 Spacer()
 
-                Text(formatLatency(response.elapsedUs))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundColor(.secondary)
+                if settings.showLatency {
+                    Text(formatLatency(response.elapsedUs))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.secondary)
+                }
             } else {
                 Text("Poppy")
                     .font(.headline)
                 Spacer()
+            }
+
+            if let onOpenGuide = viewModel.onOpenGuide {
+                Button(action: onOpenGuide) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Quick Guide")
+            }
+
+            if let onOpenSettings = viewModel.onOpenSettings {
+                Button(action: onOpenSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Settings")
             }
 
             Button(action: { viewModel.togglePin() }) {
@@ -204,11 +231,11 @@ public struct PopupContentView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(BiDiFormatting.isolate(active.lemma))
-                    .font(BiDiFormatting.surfaceFont(for: active.language, size: 18, weight: .bold))
+                    .font(BiDiFormatting.surfaceFont(for: active.language, size: 18, weight: .bold, surface: active.lemma))
 
                 if let unvoc = active.lemmaUnvocalized, !unvoc.isEmpty, unvoc != active.lemma {
                     Text("(\(BiDiFormatting.isolate(unvoc)))")
-                        .font(BiDiFormatting.surfaceFont(for: active.language, size: 13, weight: .regular))
+                        .font(BiDiFormatting.surfaceFont(for: active.language, size: 13, weight: .regular, surface: unvoc))
                         .foregroundColor(.secondary)
                 }
 
@@ -238,7 +265,7 @@ public struct PopupContentView: View {
         MorphemeChipBar(morphemes: active.morphemes, language: active.language)
 
         // UniMorph 4.0 feature tags.
-        if !active.unimorphTags.isEmpty {
+        if settings.showUniMorphTags && !active.unimorphTags.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     ForEach(active.unimorphTags, id: \.self) { tag in
@@ -262,6 +289,16 @@ public struct PopupContentView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+
+        // Offline etymology card (schema 1.1.0).
+        if let etym = active.etymology {
+            EtymologyCard(etymology: etym)
+        }
+
+        // Offline literary example / couplet / idiom card (schema 1.1.0).
+        if let ex = active.literaryExamples.first {
+            LiteraryExampleCard(example: ex, language: active.language)
         }
     }
 

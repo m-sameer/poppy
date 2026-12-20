@@ -1,0 +1,27 @@
+Poppy Offline Language Pack (bn) — Dataset Licenses & Attribution
+========================================================================
+
+This language pack is a standalone data artifact loaded dynamically at
+runtime by morph-core. It incorporates data derived from the following
+open-source linguistic resources:
+
+- Kaikki.org Bengali Wiktionary (wiktextract) (kaikki-bn)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/Bengali/kaikki.org-dictionary-Bengali.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     a8500d351ae2ccc8501e5cdfeb7c20a98759ef317f4a72aaf58d15f22f26f1e9
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- UniMorph Bengali (ben) (unimorph-ben)
+  License:     CC BY-SA 3.0
+  Source:      https://raw.githubusercontent.com/unimorph/ben/master/ben
+  Pinned Ref:  master
+  SHA-256:     b0f1e2d005bce183dfcc2a570de1ce3d4d9a17feafa6c222b3f72b3e6ff894b2
+  Attribution: UniMorph Project (unimorph/ben)
+
+- Apertium Bengali Monodix (apertium-ben) (apertium-ben)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/apertium/apertium-ben/master/apertium-ben.ben.dix
+  Pinned Ref:  master
+  SHA-256:     d1578491c088f64d95a57acd7580a089632ce64748349bbe6347bfe4960ce7b2
+  Attribution: Apertium Project (apertium/apertium-ben)

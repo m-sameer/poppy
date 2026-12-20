@@ -16,6 +16,9 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources/packs"
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/Poppy"
 cp "$MACOS_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
+cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+cp "$MACOS_DIR/Resources/StatusBarIcon.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon.png"
+cp "$MACOS_DIR/Resources/StatusBarIcon@2x.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon@2x.png"
 
 # Copy compiled offline language packs as external data resources (never embedded in binary).
 for pack in "$REPO_ROOT"/packs/*.pack; do

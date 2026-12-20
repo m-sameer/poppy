@@ -1,9 +1,9 @@
 {
   "lang": "ur",
   "pack_version": "0.1.0",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "built_at": "2026-12-20T16:03:11Z",
-  "total_bytes": 11107952,
+  "total_bytes": 12496496,
   "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
   "datasets": [
     {
@@ -43,8 +43,8 @@
       "sha256": "f490254977247369f7f01c6064423f561c80fa289dd63f79f031942ba8988365"
     },
     "lexicon.db": {
-      "size_bytes": 10547200,
-      "sha256": "3dd358a0bc1005bf49ce7d0797a6fd6c519927de2a92ee313542a01bca099401"
+      "size_bytes": 11935744,
+      "sha256": "50fd952a05442da1c770e879de2c9be14a98070522b1dc241106284604449aee"
     },
     "stems.fst": {
       "size_bytes": 186465,

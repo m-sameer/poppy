@@ -3,6 +3,7 @@ package com.poppy
 import android.app.Application
 import com.poppy.bridge.MorphEngineBridge
 import com.poppy.bridge.generated.MorphException
+import com.poppy.settings.PoppyPreferences
 import com.poppy.storage.PackStorageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -17,6 +18,9 @@ class PoppyApplication : Application() {
     lateinit var packStorage: PackStorageManager
         private set
 
+    lateinit var preferences: PoppyPreferences
+        private set
+
     private val engineMutex = Mutex()
     @Volatile
     private var cachedEngine: MorphEngineBridge? = null
@@ -24,6 +28,7 @@ class PoppyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         packStorage = PackStorageManager.forContext(this)
+        preferences = PoppyPreferences.forContext(this)
     }
 
     /**

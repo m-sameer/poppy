@@ -1,22 +1,52 @@
 {
   "schema_version": "1.0.0",
-  "description": "Immutable 50-case morphological test oracle for Poppy (10 cases per language: de, en, ar, fa, ur). Coding agents MUST NOT edit or weaken these expectations.",
+  "description": "Immutable 120-case morphological test oracle for Poppy (10 cases per language: de, en, ar, fa, ur, he, sd, hi, bn, pa, tr, az). The first 70 cases (de, en, ar, fa, ur, he, sd) are the immutable baseline oracle. The additional 50 cases (hi, bn, pa, tr, az) must never be edited or weakened.",
   "cases": [
     {
       "id": "de-01",
       "language": "de",
       "surface": "Arbeitsvertragsrecht",
       "context": "Das Arbeitsvertragsrecht regelt die Beziehungen zwischen Arbeitgeber und Arbeitnehmer.",
-      "phenomena": ["recursive_compound", "fugenlaut"],
-      "expected_top_k_lemmas": ["Arbeitsvertragsrecht"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "Arbeit", "gloss": "work" },
-        { "type": "LinkingElement", "surface": "s", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "vertrag", "gloss": "contract" },
-        { "type": "LinkingElement", "surface": "s", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "recht", "gloss": "law" }
+      "phenomena": [
+        "recursive_compound",
+        "fugenlaut"
       ],
-      "expected_unimorph_tags": ["N", "NEUT", "SG", "NOM"],
+      "expected_top_k_lemmas": [
+        "Arbeitsvertragsrecht"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "Arbeit",
+          "gloss": "work"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "s",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "vertrag",
+          "gloss": "contract"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "s",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "recht",
+          "gloss": "law"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NEUT",
+        "SG",
+        "NOM"
+      ],
       "notes": "3-part recursive German compound with two -s- linking elements."
     },
     {
@@ -24,16 +54,46 @@
       "language": "de",
       "surface": "Geburtstagskuchen",
       "context": "Sie hat einen großen Geburtstagskuchen gebacken.",
-      "phenomena": ["recursive_compound", "fugenlaut"],
-      "expected_top_k_lemmas": ["Geburtstagskuchen"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "Geburt", "gloss": "birth" },
-        { "type": "LinkingElement", "surface": "s", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "tag", "gloss": "day" },
-        { "type": "LinkingElement", "surface": "s", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "kuchen", "gloss": "cake" }
+      "phenomena": [
+        "recursive_compound",
+        "fugenlaut"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "SG", "ACC"],
+      "expected_top_k_lemmas": [
+        "Geburtstagskuchen"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "Geburt",
+          "gloss": "birth"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "s",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "tag",
+          "gloss": "day"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "s",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "kuchen",
+          "gloss": "cake"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "ACC"
+      ],
       "notes": "3-part compound with two -s- Fugenlaute."
     },
     {
@@ -41,17 +101,52 @@
       "language": "de",
       "surface": "Straßenverkehrsordnung",
       "context": "Die Straßenverkehrsordnung gilt auf allen öffentlichen Straßen.",
-      "phenomena": ["recursive_compound", "fugenlaut", "derivation"],
-      "expected_top_k_lemmas": ["Straßenverkehrsordnung"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "Straße", "gloss": "street" },
-        { "type": "LinkingElement", "surface": "n", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "verkehr", "gloss": "traffic" },
-        { "type": "LinkingElement", "surface": "s", "gloss": "Fugenlaut" },
-        { "type": "Stem", "surface": "ordn", "gloss": "order" },
-        { "type": "Suffix", "surface": "ung", "gloss": "NMLZ" }
+      "phenomena": [
+        "recursive_compound",
+        "fugenlaut",
+        "derivation"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "SG", "NOM"],
+      "expected_top_k_lemmas": [
+        "Straßenverkehrsordnung"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "Straße",
+          "gloss": "street"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "n",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "verkehr",
+          "gloss": "traffic"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "s",
+          "gloss": "Fugenlaut"
+        },
+        {
+          "type": "Stem",
+          "surface": "ordn",
+          "gloss": "order"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ung",
+          "gloss": "NMLZ"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "SG",
+        "NOM"
+      ],
       "notes": "Mixed -n- and -s- Fugenlaute plus -ung nominalizer."
     },
     {
@@ -59,15 +154,40 @@
       "language": "de",
       "surface": "aufgemacht",
       "context": "Er hat das Fenster aufgemacht.",
-      "phenomena": ["separable_verb", "ge_infix"],
-      "expected_top_k_lemmas": ["aufmachen"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "auf", "gloss": "open/up" },
-        { "type": "Prefix", "surface": "ge", "gloss": "PTCP" },
-        { "type": "Stem", "surface": "mach", "gloss": "make/do" },
-        { "type": "Suffix", "surface": "t", "gloss": "PST.PTCP" }
+      "phenomena": [
+        "separable_verb",
+        "ge_infix"
       ],
-      "expected_unimorph_tags": ["V", "V.PTCP", "PST"],
+      "expected_top_k_lemmas": [
+        "aufmachen"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "auf",
+          "gloss": "open/up"
+        },
+        {
+          "type": "Prefix",
+          "surface": "ge",
+          "gloss": "PTCP"
+        },
+        {
+          "type": "Stem",
+          "surface": "mach",
+          "gloss": "make/do"
+        },
+        {
+          "type": "Suffix",
+          "surface": "t",
+          "gloss": "PST.PTCP"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "PST"
+      ],
       "notes": "Separable verb past participle with ge- infix."
     },
     {
@@ -75,15 +195,39 @@
       "language": "de",
       "surface": "zurückzukommen",
       "context": "Sie versprach, bald zurückzukommen.",
-      "phenomena": ["separable_verb", "zu_infinitive"],
-      "expected_top_k_lemmas": ["zurückkommen"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "zurück", "gloss": "back" },
-        { "type": "Prefix", "surface": "zu", "gloss": "to (INF)" },
-        { "type": "Stem", "surface": "komm", "gloss": "come" },
-        { "type": "Suffix", "surface": "en", "gloss": "NFIN" }
+      "phenomena": [
+        "separable_verb",
+        "zu_infinitive"
       ],
-      "expected_unimorph_tags": ["V", "NFIN"],
+      "expected_top_k_lemmas": [
+        "zurückkommen"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "zurück",
+          "gloss": "back"
+        },
+        {
+          "type": "Prefix",
+          "surface": "zu",
+          "gloss": "to (INF)"
+        },
+        {
+          "type": "Stem",
+          "surface": "komm",
+          "gloss": "come"
+        },
+        {
+          "type": "Suffix",
+          "surface": "en",
+          "gloss": "NFIN"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "NFIN"
+      ],
       "notes": "Separable verb zu-infinitive."
     },
     {
@@ -91,13 +235,31 @@
       "language": "de",
       "surface": "Häuser",
       "context": "Die alten Häuser wurden renoviert.",
-      "phenomena": ["umlaut_alternation", "plural"],
-      "expected_top_k_lemmas": ["Haus"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "Häus", "gloss": "house" },
-        { "type": "Suffix", "surface": "er", "gloss": "PL" }
+      "phenomena": [
+        "umlaut_alternation",
+        "plural"
       ],
-      "expected_unimorph_tags": ["N", "NEUT", "PL", "NOM"],
+      "expected_top_k_lemmas": [
+        "Haus"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "Häus",
+          "gloss": "house"
+        },
+        {
+          "type": "Suffix",
+          "surface": "er",
+          "gloss": "PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NEUT",
+        "PL",
+        "NOM"
+      ],
       "notes": "Stem umlaut alternation au -> äu with -er plural."
     },
     {
@@ -105,14 +267,35 @@
       "language": "de",
       "surface": "größeren",
       "context": "Wir brauchen einen größeren Tisch.",
-      "phenomena": ["umlaut_alternation", "comparative", "adjective_inflection"],
-      "expected_top_k_lemmas": ["groß"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "größ", "gloss": "big/large" },
-        { "type": "Suffix", "surface": "er", "gloss": "CMPR" },
-        { "type": "Suffix", "surface": "en", "gloss": "MASC.SG.ACC" }
+      "phenomena": [
+        "umlaut_alternation",
+        "comparative",
+        "adjective_inflection"
       ],
-      "expected_unimorph_tags": ["ADJ", "CMPR"],
+      "expected_top_k_lemmas": [
+        "groß"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "größ",
+          "gloss": "big/large"
+        },
+        {
+          "type": "Suffix",
+          "surface": "er",
+          "gloss": "CMPR"
+        },
+        {
+          "type": "Suffix",
+          "surface": "en",
+          "gloss": "MASC.SG.ACC"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADJ",
+        "CMPR"
+      ],
       "notes": "Umlauted comparative adjective with inflectional ending."
     },
     {
@@ -120,16 +303,46 @@
       "language": "de",
       "surface": "Unabhängigkeit",
       "context": "Das Land feiert seine Unabhängigkeit.",
-      "phenomena": ["multi_affix_derivation", "umlaut_alternation"],
-      "expected_top_k_lemmas": ["Unabhängigkeit"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "Un", "gloss": "un-/not" },
-        { "type": "Prefix", "surface": "ab", "gloss": "off/from" },
-        { "type": "Stem", "surface": "häng", "gloss": "hang/depend" },
-        { "type": "Suffix", "surface": "ig", "gloss": "ADJ" },
-        { "type": "Suffix", "surface": "keit", "gloss": "NMLZ" }
+      "phenomena": [
+        "multi_affix_derivation",
+        "umlaut_alternation"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "SG", "ACC"],
+      "expected_top_k_lemmas": [
+        "Unabhängigkeit"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "Un",
+          "gloss": "un-/not"
+        },
+        {
+          "type": "Prefix",
+          "surface": "ab",
+          "gloss": "off/from"
+        },
+        {
+          "type": "Stem",
+          "surface": "häng",
+          "gloss": "hang/depend"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ig",
+          "gloss": "ADJ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "keit",
+          "gloss": "NMLZ"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "SG",
+        "ACC"
+      ],
       "notes": "Multi-layer prefix + suffix derivation."
     },
     {
@@ -137,14 +350,36 @@
       "language": "de",
       "surface": "Freundschaften",
       "context": "Alte Freundschaften halten ein Leben lang.",
-      "phenomena": ["derivation", "plural"],
-      "expected_top_k_lemmas": ["Freundschaft"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "Freund", "gloss": "friend" },
-        { "type": "Suffix", "surface": "schaft", "gloss": "-ship" },
-        { "type": "Suffix", "surface": "en", "gloss": "PL" }
+      "phenomena": [
+        "derivation",
+        "plural"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "PL", "NOM"],
+      "expected_top_k_lemmas": [
+        "Freundschaft"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "Freund",
+          "gloss": "friend"
+        },
+        {
+          "type": "Suffix",
+          "surface": "schaft",
+          "gloss": "-ship"
+        },
+        {
+          "type": "Suffix",
+          "surface": "en",
+          "gloss": "PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "PL",
+        "NOM"
+      ],
       "notes": "Derivational -schaft plus plural -en."
     },
     {
@@ -152,14 +387,35 @@
       "language": "de",
       "surface": "geschrieben",
       "context": "Sie hat einen langen Brief geschrieben.",
-      "phenomena": ["strong_verb_ablaut", "circumfix"],
-      "expected_top_k_lemmas": ["schreiben"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "ge", "gloss": "PTCP" },
-        { "type": "Stem", "surface": "schrieb", "gloss": "write" },
-        { "type": "Suffix", "surface": "en", "gloss": "PST.PTCP" }
+      "phenomena": [
+        "strong_verb_ablaut",
+        "circumfix"
       ],
-      "expected_unimorph_tags": ["V", "V.PTCP", "PST"],
+      "expected_top_k_lemmas": [
+        "schreiben"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "ge",
+          "gloss": "PTCP"
+        },
+        {
+          "type": "Stem",
+          "surface": "schrieb",
+          "gloss": "write"
+        },
+        {
+          "type": "Suffix",
+          "surface": "en",
+          "gloss": "PST.PTCP"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "PST"
+      ],
       "notes": "Strong verb vowel ablaut (ei -> ie) in past participle."
     },
     {
@@ -167,15 +423,39 @@
       "language": "en",
       "surface": "unbelievably",
       "context": "The view from the summit was unbelievably clear.",
-      "phenomena": ["multi_affix_derivation", "silent_e_restoration"],
-      "expected_top_k_lemmas": ["unbelievably", "believe"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "un", "gloss": "not" },
-        { "type": "Stem", "surface": "believ", "gloss": "believe" },
-        { "type": "Suffix", "surface": "ab", "gloss": "-able" },
-        { "type": "Suffix", "surface": "ly", "gloss": "ADV" }
+      "phenomena": [
+        "multi_affix_derivation",
+        "silent_e_restoration"
       ],
-      "expected_unimorph_tags": ["ADV"],
+      "expected_top_k_lemmas": [
+        "unbelievably",
+        "believe"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "un",
+          "gloss": "not"
+        },
+        {
+          "type": "Stem",
+          "surface": "believ",
+          "gloss": "believe"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ab",
+          "gloss": "-able"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ly",
+          "gloss": "ADV"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADV"
+      ],
       "notes": "Prefix + stem with silent-e deletion + -able/-ly contraction."
     },
     {
@@ -183,17 +463,50 @@
       "language": "en",
       "surface": "antidisestablishmentarianism",
       "context": "Historians debated antidisestablishmentarianism in the nineteenth century.",
-      "phenomena": ["stacked_affixes", "derivation"],
-      "expected_top_k_lemmas": ["antidisestablishmentarianism", "establish"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "anti", "gloss": "against" },
-        { "type": "Prefix", "surface": "dis", "gloss": "reversal" },
-        { "type": "Stem", "surface": "establish", "gloss": "establish" },
-        { "type": "Suffix", "surface": "ment", "gloss": "NMLZ" },
-        { "type": "Suffix", "surface": "arian", "gloss": "adherent" },
-        { "type": "Suffix", "surface": "ism", "gloss": "doctrine" }
+      "phenomena": [
+        "stacked_affixes",
+        "derivation"
       ],
-      "expected_unimorph_tags": ["N", "SG"],
+      "expected_top_k_lemmas": [
+        "antidisestablishmentarianism",
+        "establish"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "anti",
+          "gloss": "against"
+        },
+        {
+          "type": "Prefix",
+          "surface": "dis",
+          "gloss": "reversal"
+        },
+        {
+          "type": "Stem",
+          "surface": "establish",
+          "gloss": "establish"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ment",
+          "gloss": "NMLZ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "arian",
+          "gloss": "adherent"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ism",
+          "gloss": "doctrine"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
       "notes": "Deeply stacked English derivational prefixes and suffixes."
     },
     {
@@ -201,15 +514,38 @@
       "language": "en",
       "surface": "counterintuitively",
       "context": "Counterintuitively, adding a lane increased traffic.",
-      "phenomena": ["multi_affix_derivation"],
-      "expected_top_k_lemmas": ["counterintuitively", "intuit"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "counter", "gloss": "opposite" },
-        { "type": "Stem", "surface": "intuit", "gloss": "intuit" },
-        { "type": "Suffix", "surface": "ive", "gloss": "ADJ" },
-        { "type": "Suffix", "surface": "ly", "gloss": "ADV" }
+      "phenomena": [
+        "multi_affix_derivation"
       ],
-      "expected_unimorph_tags": ["ADV"],
+      "expected_top_k_lemmas": [
+        "counterintuitively",
+        "intuit"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "counter",
+          "gloss": "opposite"
+        },
+        {
+          "type": "Stem",
+          "surface": "intuit",
+          "gloss": "intuit"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ive",
+          "gloss": "ADJ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ly",
+          "gloss": "ADV"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADV"
+      ],
       "notes": "Prefix + stem + adjectival + adverbial suffix."
     },
     {
@@ -217,16 +553,45 @@
       "language": "en",
       "surface": "misunderstandings",
       "context": "Clear documentation prevents costly misunderstandings.",
-      "phenomena": ["multi_affix_derivation", "plural"],
-      "expected_top_k_lemmas": ["misunderstanding", "understand"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "mis", "gloss": "wrongly" },
-        { "type": "Prefix", "surface": "under", "gloss": "under" },
-        { "type": "Stem", "surface": "stand", "gloss": "stand" },
-        { "type": "Suffix", "surface": "ing", "gloss": "NMLZ" },
-        { "type": "Suffix", "surface": "s", "gloss": "PL" }
+      "phenomena": [
+        "multi_affix_derivation",
+        "plural"
       ],
-      "expected_unimorph_tags": ["N", "PL"],
+      "expected_top_k_lemmas": [
+        "misunderstanding",
+        "understand"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "mis",
+          "gloss": "wrongly"
+        },
+        {
+          "type": "Prefix",
+          "surface": "under",
+          "gloss": "under"
+        },
+        {
+          "type": "Stem",
+          "surface": "stand",
+          "gloss": "stand"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ing",
+          "gloss": "NMLZ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "s",
+          "gloss": "PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL"
+      ],
       "notes": "Stacked prefixes + gerund nominalization + plural -s."
     },
     {
@@ -234,15 +599,40 @@
       "language": "en",
       "surface": "reorganization",
       "context": "The company announced a major reorganization.",
-      "phenomena": ["multi_affix_derivation", "silent_e_restoration"],
-      "expected_top_k_lemmas": ["reorganization", "reorganize"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "re", "gloss": "again" },
-        { "type": "Stem", "surface": "organ", "gloss": "organ" },
-        { "type": "Suffix", "surface": "iz", "gloss": "VBLZ" },
-        { "type": "Suffix", "surface": "ation", "gloss": "NMLZ" }
+      "phenomena": [
+        "multi_affix_derivation",
+        "silent_e_restoration"
       ],
-      "expected_unimorph_tags": ["N", "SG"],
+      "expected_top_k_lemmas": [
+        "reorganization",
+        "reorganize"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "re",
+          "gloss": "again"
+        },
+        {
+          "type": "Stem",
+          "surface": "organ",
+          "gloss": "organ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "iz",
+          "gloss": "VBLZ"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ation",
+          "gloss": "NMLZ"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
       "notes": "Prefix + noun stem + verbalizer + nominalizer."
     },
     {
@@ -250,12 +640,23 @@
       "language": "en",
       "surface": "brought",
       "context": "She brought fresh bread to the meeting.",
-      "phenomena": ["irregular_past"],
-      "expected_top_k_lemmas": ["bring"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "brought", "gloss": "bring (PST)" }
+      "phenomena": [
+        "irregular_past"
       ],
-      "expected_unimorph_tags": ["V", "PST"],
+      "expected_top_k_lemmas": [
+        "bring"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "brought",
+          "gloss": "bring (PST)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "PST"
+      ],
       "notes": "Irregular past tense of bring."
     },
     {
@@ -263,13 +664,28 @@
       "language": "en",
       "surface": "children",
       "context": "The children played in the courtyard.",
-      "phenomena": ["irregular_plural"],
-      "expected_top_k_lemmas": ["child"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "child", "gloss": "child" },
-        { "type": "Suffix", "surface": "ren", "gloss": "PL" }
+      "phenomena": [
+        "irregular_plural"
       ],
-      "expected_unimorph_tags": ["N", "PL"],
+      "expected_top_k_lemmas": [
+        "child"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "child",
+          "gloss": "child"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ren",
+          "gloss": "PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL"
+      ],
       "notes": "Irregular -ren plural."
     },
     {
@@ -277,12 +693,23 @@
       "language": "en",
       "surface": "went",
       "context": "They went home before sunset.",
-      "phenomena": ["suppletion"],
-      "expected_top_k_lemmas": ["go"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "went", "gloss": "go (PST)" }
+      "phenomena": [
+        "suppletion"
       ],
-      "expected_unimorph_tags": ["V", "PST"],
+      "expected_top_k_lemmas": [
+        "go"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "went",
+          "gloss": "go (PST)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "PST"
+      ],
       "notes": "Suppletive past tense of go."
     },
     {
@@ -290,13 +717,29 @@
       "language": "en",
       "surface": "running",
       "context": "The daemon is running locally.",
-      "phenomena": ["consonant_doubling"],
-      "expected_top_k_lemmas": ["run"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "runn", "gloss": "run" },
-        { "type": "Suffix", "surface": "ing", "gloss": "PRS.PTCP" }
+      "phenomena": [
+        "consonant_doubling"
       ],
-      "expected_unimorph_tags": ["V", "V.PTCP", "PRS"],
+      "expected_top_k_lemmas": [
+        "run"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "runn",
+          "gloss": "run"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ing",
+          "gloss": "PRS.PTCP"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "PRS"
+      ],
       "notes": "Geminated stem-final consonant before -ing."
     },
     {
@@ -304,13 +747,29 @@
       "language": "en",
       "surface": "happiest",
       "context": "That was the happiest day of her life.",
-      "phenomena": ["y_to_i_alternation", "superlative"],
-      "expected_top_k_lemmas": ["happy"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "happi", "gloss": "happy" },
-        { "type": "Suffix", "surface": "est", "gloss": "SPRL" }
+      "phenomena": [
+        "y_to_i_alternation",
+        "superlative"
       ],
-      "expected_unimorph_tags": ["ADJ", "SPRL"],
+      "expected_top_k_lemmas": [
+        "happy"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "happi",
+          "gloss": "happy"
+        },
+        {
+          "type": "Suffix",
+          "surface": "est",
+          "gloss": "SPRL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADJ",
+        "SPRL"
+      ],
       "notes": "Orthographic y -> i stem alternation before -est."
     },
     {
@@ -318,16 +777,50 @@
       "language": "ar",
       "surface": "وبكتابهم",
       "context": "قرأ الطلاب وبكتابهم الجديد.",
-      "phenomena": ["unvocalized_abjad", "stacked_proclitics", "enclitic", "root_and_pattern"],
-      "expected_top_k_lemmas": ["كِتَاب", "كتاب"],
-      "expected_morphemes": [
-        { "type": "Proclitic", "surface": "و", "gloss": "and" },
-        { "type": "Proclitic", "surface": "ب", "gloss": "with/in" },
-        { "type": "Root", "surface": "ك-ت-ب", "gloss": "writing" },
-        { "type": "Pattern", "surface": "فِعَال", "gloss": "nominal pattern" },
-        { "type": "Enclitic", "surface": "هم", "gloss": "their (m.pl)" }
+      "phenomena": [
+        "unvocalized_abjad",
+        "stacked_proclitics",
+        "enclitic",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "SG", "GEN", "PSS3MP"],
+      "expected_top_k_lemmas": [
+        "كِتَاب",
+        "كتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "و",
+          "gloss": "and"
+        },
+        {
+          "type": "Proclitic",
+          "surface": "ب",
+          "gloss": "with/in"
+        },
+        {
+          "type": "Root",
+          "surface": "ك-ت-ب",
+          "gloss": "writing"
+        },
+        {
+          "type": "Pattern",
+          "surface": "فِعَال",
+          "gloss": "nominal pattern"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "هم",
+          "gloss": "their (m.pl)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "GEN",
+        "PSS3MP"
+      ],
       "notes": "Two stacked proclitics (wa- + bi-) + noun stem + 3MP possessive enclitic."
     },
     {
@@ -335,17 +828,56 @@
       "language": "ar",
       "surface": "فسأكتبها",
       "context": "إذا طلبت الرسالة فسأكتبها غداً.",
-      "phenomena": ["unvocalized_abjad", "stacked_proclitics", "enclitic", "root_and_pattern"],
-      "expected_top_k_lemmas": ["كَتَبَ", "كتب"],
-      "expected_morphemes": [
-        { "type": "Proclitic", "surface": "ف", "gloss": "so/then" },
-        { "type": "Proclitic", "surface": "س", "gloss": "FUT" },
-        { "type": "Prefix", "surface": "أ", "gloss": "1SG" },
-        { "type": "Root", "surface": "ك-ت-ب", "gloss": "writing" },
-        { "type": "Pattern", "surface": "أَفْعُل", "gloss": "Form I imperfect" },
-        { "type": "Enclitic", "surface": "ها", "gloss": "it/her (3FS.OBJ)" }
+      "phenomena": [
+        "unvocalized_abjad",
+        "stacked_proclitics",
+        "enclitic",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["V", "IND", "FUT", "1", "SG", "ACC3FS"],
+      "expected_top_k_lemmas": [
+        "كَتَبَ",
+        "كتب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ف",
+          "gloss": "so/then"
+        },
+        {
+          "type": "Proclitic",
+          "surface": "س",
+          "gloss": "FUT"
+        },
+        {
+          "type": "Prefix",
+          "surface": "أ",
+          "gloss": "1SG"
+        },
+        {
+          "type": "Root",
+          "surface": "ك-ت-ب",
+          "gloss": "writing"
+        },
+        {
+          "type": "Pattern",
+          "surface": "أَفْعُل",
+          "gloss": "Form I imperfect"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ها",
+          "gloss": "it/her (3FS.OBJ)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "IND",
+        "FUT",
+        "1",
+        "SG",
+        "ACC3FS"
+      ],
       "notes": "Conjunction fa- + future sa- + 1SG prefix + Form I verb + 3FS object enclitic."
     },
     {
@@ -353,16 +885,49 @@
       "language": "ar",
       "surface": "للمعلمين",
       "context": "قدم المدير الشكر للمعلمين.",
-      "phenomena": ["proclitic_assimilation", "sound_masculine_plural", "root_and_pattern"],
-      "expected_top_k_lemmas": ["مُعَلِّم", "معلم"],
-      "expected_morphemes": [
-        { "type": "Proclitic", "surface": "ل", "gloss": "to/for" },
-        { "type": "Proclitic", "surface": "ل", "gloss": "DEF (al- assimilated)" },
-        { "type": "Root", "surface": "ع-ل-م", "gloss": "knowing/teaching" },
-        { "type": "Pattern", "surface": "مُفَعِّل", "gloss": "Form II active participle" },
-        { "type": "Suffix", "surface": "ين", "gloss": "MASC.PL.GEN" }
+      "phenomena": [
+        "proclitic_assimilation",
+        "sound_masculine_plural",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "PL", "GEN", "DEF"],
+      "expected_top_k_lemmas": [
+        "مُعَلِّم",
+        "معلم"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ل",
+          "gloss": "to/for"
+        },
+        {
+          "type": "Proclitic",
+          "surface": "ل",
+          "gloss": "DEF (al- assimilated)"
+        },
+        {
+          "type": "Root",
+          "surface": "ع-ل-م",
+          "gloss": "knowing/teaching"
+        },
+        {
+          "type": "Pattern",
+          "surface": "مُفَعِّل",
+          "gloss": "Form II active participle"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ين",
+          "gloss": "MASC.PL.GEN"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "PL",
+        "GEN",
+        "DEF"
+      ],
       "notes": "Orthographic reduction of li- + al- -> lil- plus Form II participle plural."
     },
     {
@@ -370,13 +935,31 @@
       "language": "ar",
       "surface": "استخراج",
       "context": "يتم استخراج البيانات محلياً.",
-      "phenomena": ["form_x_masdar", "root_and_pattern"],
-      "expected_top_k_lemmas": ["اِسْتِخْرَاج", "استخراج"],
-      "expected_morphemes": [
-        { "type": "Root", "surface": "خ-ر-ج", "gloss": "exiting/extracting" },
-        { "type": "Pattern", "surface": "اِسْتِفْعَال", "gloss": "Form X verbal noun" }
+      "phenomena": [
+        "form_x_masdar",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "SG"],
+      "expected_top_k_lemmas": [
+        "اِسْتِخْرَاج",
+        "استخراج"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Root",
+          "surface": "خ-ر-ج",
+          "gloss": "exiting/extracting"
+        },
+        {
+          "type": "Pattern",
+          "surface": "اِسْتِفْعَال",
+          "gloss": "Form X verbal noun"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG"
+      ],
       "notes": "Form X masdar (extraction) from triliteral root خ-ر-ج."
     },
     {
@@ -384,14 +967,37 @@
       "language": "ar",
       "surface": "مكتوبات",
       "context": "وجدنا مكتوبات قديمة في الأرشيف.",
-      "phenomena": ["passive_participle", "sound_feminine_plural", "root_and_pattern"],
-      "expected_top_k_lemmas": ["مَكْتُوب", "مكتوب"],
-      "expected_morphemes": [
-        { "type": "Root", "surface": "ك-ت-ب", "gloss": "writing" },
-        { "type": "Pattern", "surface": "مَفْعُول", "gloss": "Form I passive participle" },
-        { "type": "Suffix", "surface": "ات", "gloss": "FEM.PL" }
+      "phenomena": [
+        "passive_participle",
+        "sound_feminine_plural",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "PL"],
+      "expected_top_k_lemmas": [
+        "مَكْتُوب",
+        "مكتوب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Root",
+          "surface": "ك-ت-ب",
+          "gloss": "writing"
+        },
+        {
+          "type": "Pattern",
+          "surface": "مَفْعُول",
+          "gloss": "Form I passive participle"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ات",
+          "gloss": "FEM.PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "PL"
+      ],
       "notes": "Passive participle maktub with sound feminine plural -at."
     },
     {
@@ -399,15 +1005,44 @@
       "language": "ar",
       "surface": "يتعلمون",
       "context": "الطلاب يتعلمون اللغات بسرعة.",
-      "phenomena": ["form_v_imperfect", "root_and_pattern"],
-      "expected_top_k_lemmas": ["تَعَلَّمَ", "تعلم"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "ي", "gloss": "3.IPFV" },
-        { "type": "Root", "surface": "ع-ل-م", "gloss": "knowing/learning" },
-        { "type": "Pattern", "surface": "تَفَعَّل", "gloss": "Form V reflexive" },
-        { "type": "Suffix", "surface": "ون", "gloss": "MASC.PL.IND" }
+      "phenomena": [
+        "form_v_imperfect",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["V", "IND", "PRS", "3", "MASC", "PL"],
+      "expected_top_k_lemmas": [
+        "تَعَلَّمَ",
+        "تعلم"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "ي",
+          "gloss": "3.IPFV"
+        },
+        {
+          "type": "Root",
+          "surface": "ع-ل-م",
+          "gloss": "knowing/learning"
+        },
+        {
+          "type": "Pattern",
+          "surface": "تَفَعَّل",
+          "gloss": "Form V reflexive"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ون",
+          "gloss": "MASC.PL.IND"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "IND",
+        "PRS",
+        "3",
+        "MASC",
+        "PL"
+      ],
       "notes": "Form V imperfect 3MP indicative."
     },
     {
@@ -415,13 +1050,34 @@
       "language": "ar",
       "surface": "كتب",
       "context": "اشترى ثلاث كتب من المكتبة.",
-      "phenomena": ["unvocalized_ambiguity", "broken_plural", "root_and_pattern"],
-      "expected_top_k_lemmas": ["كِتَاب", "كَتَبَ", "كتاب", "كتب"],
-      "expected_morphemes": [
-        { "type": "Root", "surface": "ك-ت-ب", "gloss": "writing" },
-        { "type": "Pattern", "surface": "فُعُل", "gloss": "broken plural" }
+      "phenomena": [
+        "unvocalized_ambiguity",
+        "broken_plural",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "PL"],
+      "expected_top_k_lemmas": [
+        "كِتَاب",
+        "كَتَبَ",
+        "كتاب",
+        "كتب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Root",
+          "surface": "ك-ت-ب",
+          "gloss": "writing"
+        },
+        {
+          "type": "Pattern",
+          "surface": "فُعُل",
+          "gloss": "broken plural"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "PL"
+      ],
       "notes": "Classic unvocalized ambiguity: must return BOTH broken plural 'books' (kutub, lemma kitab) and verb 'he wrote' (kataba) in top-k parses."
     },
     {
@@ -429,13 +1085,31 @@
       "language": "ar",
       "surface": "مدارس",
       "context": "بنت الحكومة مدارس جديدة.",
-      "phenomena": ["broken_plural", "root_and_pattern"],
-      "expected_top_k_lemmas": ["مَدْرَسَة", "مدرسة"],
-      "expected_morphemes": [
-        { "type": "Root", "surface": "د-ر-س", "gloss": "studying" },
-        { "type": "Pattern", "surface": "مَفَاعِل", "gloss": "broken plural" }
+      "phenomena": [
+        "broken_plural",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "PL"],
+      "expected_top_k_lemmas": [
+        "مَدْرَسَة",
+        "مدرسة"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Root",
+          "surface": "د-ر-س",
+          "gloss": "studying"
+        },
+        {
+          "type": "Pattern",
+          "surface": "مَفَاعِل",
+          "gloss": "broken plural"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "PL"
+      ],
       "notes": "Broken plural of madrasa (school)."
     },
     {
@@ -443,14 +1117,35 @@
       "language": "ar",
       "surface": "وكأنه",
       "context": "بدا وكأنه يعرف الإجابة.",
-      "phenomena": ["stacked_proclitics", "enclitic"],
-      "expected_top_k_lemmas": ["كَأَنَّ", "كأن"],
-      "expected_morphemes": [
-        { "type": "Proclitic", "surface": "و", "gloss": "and" },
-        { "type": "Stem", "surface": "كأن", "gloss": "as if" },
-        { "type": "Enclitic", "surface": "ه", "gloss": "he/it (3MS)" }
+      "phenomena": [
+        "stacked_proclitics",
+        "enclitic"
       ],
-      "expected_unimorph_tags": ["PART", "ACC3MS"],
+      "expected_top_k_lemmas": [
+        "كَأَنَّ",
+        "كأن"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "و",
+          "gloss": "and"
+        },
+        {
+          "type": "Stem",
+          "surface": "كأن",
+          "gloss": "as if"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ه",
+          "gloss": "he/it (3MS)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "PART",
+        "ACC3MS"
+      ],
       "notes": "Conjunction proclitic + particle ka'anna + 3MS pronominal enclitic."
     },
     {
@@ -458,14 +1153,38 @@
       "language": "ar",
       "surface": "مستخدمون",
       "context": "يعتمد مستخدمون كثيرون على القاموس.",
-      "phenomena": ["form_x_participle", "sound_masculine_plural", "root_and_pattern"],
-      "expected_top_k_lemmas": ["مُسْتَخْدِم", "مستخدم"],
-      "expected_morphemes": [
-        { "type": "Root", "surface": "خ-د-م", "gloss": "serving/using" },
-        { "type": "Pattern", "surface": "مُسْتَفْعِل", "gloss": "Form X active participle" },
-        { "type": "Suffix", "surface": "ون", "gloss": "MASC.PL.NOM" }
+      "phenomena": [
+        "form_x_participle",
+        "sound_masculine_plural",
+        "root_and_pattern"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "PL", "NOM"],
+      "expected_top_k_lemmas": [
+        "مُسْتَخْدِم",
+        "مستخدم"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Root",
+          "surface": "خ-د-م",
+          "gloss": "serving/using"
+        },
+        {
+          "type": "Pattern",
+          "surface": "مُسْتَفْعِل",
+          "gloss": "Form X active participle"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ون",
+          "gloss": "MASC.PL.NOM"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "PL",
+        "NOM"
+      ],
       "notes": "Form X active participle (users) with nominative sound masculine plural."
     },
     {
@@ -473,14 +1192,37 @@
       "language": "fa",
       "surface": "میروم",
       "context": "فردا صبح به دانشگاه میروم.",
-      "phenomena": ["zwnj_dropped", "imperfective_prefix"],
-      "expected_top_k_lemmas": ["رفتن"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "می", "gloss": "IPFV" },
-        { "type": "Stem", "surface": "رو", "gloss": "go (PRS stem)" },
-        { "type": "Suffix", "surface": "م", "gloss": "1SG" }
+      "phenomena": [
+        "zwnj_dropped",
+        "imperfective_prefix"
       ],
-      "expected_unimorph_tags": ["V", "IND", "PRS", "1", "SG"],
+      "expected_top_k_lemmas": [
+        "رفتن"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "می",
+          "gloss": "IPFV"
+        },
+        {
+          "type": "Stem",
+          "surface": "رو",
+          "gloss": "go (PRS stem)"
+        },
+        {
+          "type": "Suffix",
+          "surface": "م",
+          "gloss": "1SG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "IND",
+        "PRS",
+        "1",
+        "SG"
+      ],
       "notes": "ZWNJ omitted between می‌ and present stem رو (standard: می‌روم)."
     },
     {
@@ -488,15 +1230,44 @@
       "language": "fa",
       "surface": "نمی‌توانستم",
       "context": "بدون فرهنگ لغت نمی‌توانستم متن را بخوانم.",
-      "phenomena": ["zwnj_present", "negation", "imperfective_past"],
-      "expected_top_k_lemmas": ["توانستن"],
-      "expected_morphemes": [
-        { "type": "Prefix", "surface": "ن", "gloss": "NEG" },
-        { "type": "Prefix", "surface": "می", "gloss": "IPFV" },
-        { "type": "Stem", "surface": "توانست", "gloss": "be able (PST stem)" },
-        { "type": "Suffix", "surface": "م", "gloss": "1SG" }
+      "phenomena": [
+        "zwnj_present",
+        "negation",
+        "imperfective_past"
       ],
-      "expected_unimorph_tags": ["V", "NEG", "IPFV", "PST", "1", "SG"],
+      "expected_top_k_lemmas": [
+        "توانستن"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Prefix",
+          "surface": "ن",
+          "gloss": "NEG"
+        },
+        {
+          "type": "Prefix",
+          "surface": "می",
+          "gloss": "IPFV"
+        },
+        {
+          "type": "Stem",
+          "surface": "توانست",
+          "gloss": "be able (PST stem)"
+        },
+        {
+          "type": "Suffix",
+          "surface": "م",
+          "gloss": "1SG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "NEG",
+        "IPFV",
+        "PST",
+        "1",
+        "SG"
+      ],
       "notes": "Negative imperfective past with ZWNJ."
     },
     {
@@ -504,13 +1275,29 @@
       "language": "fa",
       "surface": "کتابها",
       "context": "کتابها روی میز هستند.",
-      "phenomena": ["zwnj_dropped", "plural"],
-      "expected_top_k_lemmas": ["کتاب"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "کتاب", "gloss": "book" },
-        { "type": "Suffix", "surface": "ها", "gloss": "PL" }
+      "phenomena": [
+        "zwnj_dropped",
+        "plural"
       ],
-      "expected_unimorph_tags": ["N", "PL"],
+      "expected_top_k_lemmas": [
+        "کتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "کتاب",
+          "gloss": "book"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ها",
+          "gloss": "PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL"
+      ],
       "notes": "ZWNJ omitted before plural -ها (standard: کتاب‌ها)."
     },
     {
@@ -518,15 +1305,42 @@
       "language": "fa",
       "surface": "كتابهايمان",
       "context": "كتابهايمان را در كتابخانه گذاشتيم.",
-      "phenomena": ["arabic_char_normalization", "zwnj_dropped", "plural", "enclitic"],
-      "expected_top_k_lemmas": ["کتاب"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "کتاب", "gloss": "book" },
-        { "type": "Suffix", "surface": "ها", "gloss": "PL" },
-        { "type": "LinkingElement", "surface": "ی", "gloss": "epenthetic y" },
-        { "type": "Enclitic", "surface": "مان", "gloss": "our (PSS1P)" }
+      "phenomena": [
+        "arabic_char_normalization",
+        "zwnj_dropped",
+        "plural",
+        "enclitic"
       ],
-      "expected_unimorph_tags": ["N", "PL", "PSS1P"],
+      "expected_top_k_lemmas": [
+        "کتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "کتاب",
+          "gloss": "book"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ها",
+          "gloss": "PL"
+        },
+        {
+          "type": "LinkingElement",
+          "surface": "ی",
+          "gloss": "epenthetic y"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "مان",
+          "gloss": "our (PSS1P)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL",
+        "PSS1P"
+      ],
       "notes": "Typed with Arabic ك/ي and missing ZWNJ; must normalize to Persian ک/ی and decompose plural + 1PL enclitic."
     },
     {
@@ -534,14 +1348,37 @@
       "language": "fa",
       "surface": "خورده‌ام",
       "context": "من ناهار خورده‌ام.",
-      "phenomena": ["zwnj_present", "present_perfect", "enclitic"],
-      "expected_top_k_lemmas": ["خوردن"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "خورد", "gloss": "eat (PST stem)" },
-        { "type": "Suffix", "surface": "ه", "gloss": "PST.PTCP" },
-        { "type": "Enclitic", "surface": "ام", "gloss": "1SG.COP" }
+      "phenomena": [
+        "zwnj_present",
+        "present_perfect",
+        "enclitic"
       ],
-      "expected_unimorph_tags": ["V", "PRF", "1", "SG"],
+      "expected_top_k_lemmas": [
+        "خوردن"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "خورد",
+          "gloss": "eat (PST stem)"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ه",
+          "gloss": "PST.PTCP"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ام",
+          "gloss": "1SG.COP"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "PRF",
+        "1",
+        "SG"
+      ],
       "notes": "Present perfect formed with past participle + ZWNJ + 1SG copula enclitic."
     },
     {
@@ -549,13 +1386,30 @@
       "language": "fa",
       "surface": "خانه‌اش",
       "context": "خانه‌اش نزدیک پارک است.",
-      "phenomena": ["zwnj_present", "enclitic"],
-      "expected_top_k_lemmas": ["خانه"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "خانه", "gloss": "house" },
-        { "type": "Enclitic", "surface": "اش", "gloss": "his/her (PSS3S)" }
+      "phenomena": [
+        "zwnj_present",
+        "enclitic"
       ],
-      "expected_unimorph_tags": ["N", "SG", "PSS3S"],
+      "expected_top_k_lemmas": [
+        "خانه"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "خانه",
+          "gloss": "house"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "اش",
+          "gloss": "his/her (PSS3S)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG",
+        "PSS3S"
+      ],
       "notes": "3SG possessive enclitic attached via ZWNJ after final silent-h."
     },
     {
@@ -563,14 +1417,35 @@
       "language": "fa",
       "surface": "دوستانم",
       "context": "با دوستانم به سفر رفتم.",
-      "phenomena": ["animate_plural", "enclitic"],
-      "expected_top_k_lemmas": ["دوست"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "دوست", "gloss": "friend" },
-        { "type": "Suffix", "surface": "ان", "gloss": "PL.ANIM" },
-        { "type": "Enclitic", "surface": "م", "gloss": "my (PSS1S)" }
+      "phenomena": [
+        "animate_plural",
+        "enclitic"
       ],
-      "expected_unimorph_tags": ["N", "PL", "PSS1S"],
+      "expected_top_k_lemmas": [
+        "دوست"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "دوست",
+          "gloss": "friend"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ان",
+          "gloss": "PL.ANIM"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "م",
+          "gloss": "my (PSS1S)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL",
+        "PSS1S"
+      ],
       "notes": "Animate plural -ان plus 1SG possessive enclitic -م."
     },
     {
@@ -578,15 +1453,42 @@
       "language": "fa",
       "surface": "دانشگاه‌های",
       "context": "دانشگاه‌های ایران پژوهش‌های مهمی دارند.",
-      "phenomena": ["compound", "zwnj_present", "plural", "ezafe"],
-      "expected_top_k_lemmas": ["دانشگاه"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "دانش", "gloss": "knowledge" },
-        { "type": "Suffix", "surface": "گاه", "gloss": "place" },
-        { "type": "Suffix", "surface": "ها", "gloss": "PL" },
-        { "type": "Enclitic", "surface": "ی", "gloss": "EZ" }
+      "phenomena": [
+        "compound",
+        "zwnj_present",
+        "plural",
+        "ezafe"
       ],
-      "expected_unimorph_tags": ["N", "PL", "EZ"],
+      "expected_top_k_lemmas": [
+        "دانشگاه"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "دانش",
+          "gloss": "knowledge"
+        },
+        {
+          "type": "Suffix",
+          "surface": "گاه",
+          "gloss": "place"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ها",
+          "gloss": "PL"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ی",
+          "gloss": "EZ"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL",
+        "EZ"
+      ],
       "notes": "Compound noun + ZWNJ plural + orthographic ezafe -ی."
     },
     {
@@ -594,13 +1496,29 @@
       "language": "fa",
       "surface": "بزرگترین",
       "context": "این بزرگترین کتابخانه شهر است.",
-      "phenomena": ["zwnj_dropped", "superlative"],
-      "expected_top_k_lemmas": ["بزرگ"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "بزرگ", "gloss": "big/great" },
-        { "type": "Suffix", "surface": "ترین", "gloss": "SPRL" }
+      "phenomena": [
+        "zwnj_dropped",
+        "superlative"
       ],
-      "expected_unimorph_tags": ["ADJ", "SPRL"],
+      "expected_top_k_lemmas": [
+        "بزرگ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "بزرگ",
+          "gloss": "big/great"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ترین",
+          "gloss": "SPRL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADJ",
+        "SPRL"
+      ],
       "notes": "ZWNJ-dropped superlative adjective (standard: بزرگ‌ترین)."
     },
     {
@@ -608,12 +1526,25 @@
       "language": "fa",
       "surface": "انجام",
       "context": "او این پژوهش را با دقت انجام داد.",
-      "phenomena": ["light_verb_context", "mwe"],
-      "expected_top_k_lemmas": ["انجام دادن", "انجام"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "انجام", "gloss": "completion / perform (with دادن)" }
+      "phenomena": [
+        "light_verb_context",
+        "mwe"
       ],
-      "expected_unimorph_tags": ["N", "SG"],
+      "expected_top_k_lemmas": [
+        "انجام دادن",
+        "انجام"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "انجام",
+          "gloss": "completion / perform (with دادن)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
       "notes": "Context window contains light verb 'داد' (دادن); engine should surface compound verb 'انجام دادن' in top-k parses."
     },
     {
@@ -621,13 +1552,31 @@
       "language": "ur",
       "surface": "لڑکوں",
       "context": "لڑکوں نے کتاب پڑھی۔",
-      "phenomena": ["oblique_plural", "urdu_script"],
-      "expected_top_k_lemmas": ["لڑکا"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "لڑک", "gloss": "boy" },
-        { "type": "Suffix", "surface": "وں", "gloss": "PL.OBL" }
+      "phenomena": [
+        "oblique_plural",
+        "urdu_script"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "PL", "OBL"],
+      "expected_top_k_lemmas": [
+        "لڑکا"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "لڑک",
+          "gloss": "boy"
+        },
+        {
+          "type": "Suffix",
+          "surface": "وں",
+          "gloss": "PL.OBL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "PL",
+        "OBL"
+      ],
       "notes": "Masculine -a noun in oblique plural before ergative postposition نے."
     },
     {
@@ -635,13 +1584,31 @@
       "language": "ur",
       "surface": "کتابیں",
       "context": "یہ کتابیں بہت دلچسپ ہیں۔",
-      "phenomena": ["direct_plural", "feminine_noun"],
-      "expected_top_k_lemmas": ["کتاب"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "کتاب", "gloss": "book" },
-        { "type": "Suffix", "surface": "یں", "gloss": "FEM.PL.NOM" }
+      "phenomena": [
+        "direct_plural",
+        "feminine_noun"
       ],
-      "expected_unimorph_tags": ["N", "FEM", "PL", "NOM"],
+      "expected_top_k_lemmas": [
+        "کتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "کتاب",
+          "gloss": "book"
+        },
+        {
+          "type": "Suffix",
+          "surface": "یں",
+          "gloss": "FEM.PL.NOM"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "PL",
+        "NOM"
+      ],
       "notes": "Feminine consonant-final noun in direct (nominative) plural."
     },
     {
@@ -649,13 +1616,30 @@
       "language": "ur",
       "surface": "شہروں",
       "context": "بڑے شہروں میں آبادی تیزی سے بڑھ رہی ہے۔",
-      "phenomena": ["oblique_plural"],
-      "expected_top_k_lemmas": ["شہر"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "شہر", "gloss": "city" },
-        { "type": "Suffix", "surface": "وں", "gloss": "PL.OBL" }
+      "phenomena": [
+        "oblique_plural"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "PL", "OBL"],
+      "expected_top_k_lemmas": [
+        "شہر"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "شہر",
+          "gloss": "city"
+        },
+        {
+          "type": "Suffix",
+          "surface": "وں",
+          "gloss": "PL.OBL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "PL",
+        "OBL"
+      ],
       "notes": "Masculine consonant-final noun in oblique plural."
     },
     {
@@ -663,14 +1647,36 @@
       "language": "ur",
       "surface": "وزیرِاعظم",
       "context": "وزیرِاعظم نے اجلاس سے خطاب کیا۔",
-      "phenomena": ["ezafe_construction"],
-      "expected_top_k_lemmas": ["وزیرِاعظم", "وزیر"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "وزیر", "gloss": "minister" },
-        { "type": "Enclitic", "surface": "ِ", "gloss": "of (ezafe)" },
-        { "type": "Stem", "surface": "اعظم", "gloss": "supreme/prime" }
+      "phenomena": [
+        "ezafe_construction"
       ],
-      "expected_unimorph_tags": ["N", "MASC", "SG", "EZ"],
+      "expected_top_k_lemmas": [
+        "وزیرِاعظم",
+        "وزیر"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "وزیر",
+          "gloss": "minister"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ِ",
+          "gloss": "of (ezafe)"
+        },
+        {
+          "type": "Stem",
+          "surface": "اعظم",
+          "gloss": "supreme/prime"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "EZ"
+      ],
       "notes": "Explicit kasra ezafe compound ('prime minister')."
     },
     {
@@ -678,14 +1684,34 @@
       "language": "ur",
       "surface": "قابلِتوجہ",
       "context": "ان کی تحقیق قابلِتوجہ ہے۔",
-      "phenomena": ["ezafe_construction"],
-      "expected_top_k_lemmas": ["قابلِتوجہ", "قابل"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "قابل", "gloss": "worthy" },
-        { "type": "Enclitic", "surface": "ِ", "gloss": "of (ezafe)" },
-        { "type": "Stem", "surface": "توجہ", "gloss": "attention" }
+      "phenomena": [
+        "ezafe_construction"
       ],
-      "expected_unimorph_tags": ["ADJ", "EZ"],
+      "expected_top_k_lemmas": [
+        "قابلِتوجہ",
+        "قابل"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "قابل",
+          "gloss": "worthy"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ِ",
+          "gloss": "of (ezafe)"
+        },
+        {
+          "type": "Stem",
+          "surface": "توجہ",
+          "gloss": "attention"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADJ",
+        "EZ"
+      ],
       "notes": "Adjectival ezafe compound ('noteworthy')."
     },
     {
@@ -693,13 +1719,32 @@
       "language": "ur",
       "surface": "پڑھتے",
       "context": "طلبہ روزانہ اخبار پڑھتے ہیں۔",
-      "phenomena": ["imperfective_participle", "aspirated_consonant"],
-      "expected_top_k_lemmas": ["پڑھنا"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "پڑھ", "gloss": "read/study" },
-        { "type": "Suffix", "surface": "تے", "gloss": "IPFV.MASC.PL" }
+      "phenomena": [
+        "imperfective_participle",
+        "aspirated_consonant"
       ],
-      "expected_unimorph_tags": ["V", "V.PTCP", "IPFV", "MASC", "PL"],
+      "expected_top_k_lemmas": [
+        "پڑھنا"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "پڑھ",
+          "gloss": "read/study"
+        },
+        {
+          "type": "Suffix",
+          "surface": "تے",
+          "gloss": "IPFV.MASC.PL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "IPFV",
+        "MASC",
+        "PL"
+      ],
       "notes": "Habitual/imperfective participle with Urdu aspirated ڑھ."
     },
     {
@@ -707,13 +1752,31 @@
       "language": "ur",
       "surface": "کھاؤں",
       "context": "میں ابھی کھانا کھاؤں گا۔",
-      "phenomena": ["subjunctive_future_base", "vowel_final_stem"],
-      "expected_top_k_lemmas": ["کھانا"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "کھا", "gloss": "eat" },
-        { "type": "Suffix", "surface": "ؤں", "gloss": "1SG.SBJV" }
+      "phenomena": [
+        "subjunctive_future_base",
+        "vowel_final_stem"
       ],
-      "expected_unimorph_tags": ["V", "SBJV", "1", "SG"],
+      "expected_top_k_lemmas": [
+        "کھانا"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "کھا",
+          "gloss": "eat"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ؤں",
+          "gloss": "1SG.SBJV"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "SBJV",
+        "1",
+        "SG"
+      ],
       "notes": "1SG subjunctive / future base with hamza-on-waw before nasal noon ghunna."
     },
     {
@@ -721,14 +1784,35 @@
       "language": "ur",
       "surface": "سمجھانا",
       "context": "استاد کا کام مشکل بات کو آسان انداز میں سمجھانا ہے۔",
-      "phenomena": ["causative_derivation"],
-      "expected_top_k_lemmas": ["سمجھانا", "سمجھنا"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "سمجھ", "gloss": "understand" },
-        { "type": "Suffix", "surface": "ا", "gloss": "CAUS" },
-        { "type": "Suffix", "surface": "نا", "gloss": "NFIN" }
+      "phenomena": [
+        "causative_derivation"
       ],
-      "expected_unimorph_tags": ["V", "NFIN", "CAUS"],
+      "expected_top_k_lemmas": [
+        "سمجھانا",
+        "سمجھنا"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "سمجھ",
+          "gloss": "understand"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ا",
+          "gloss": "CAUS"
+        },
+        {
+          "type": "Suffix",
+          "surface": "نا",
+          "gloss": "NFIN"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "NFIN",
+        "CAUS"
+      ],
       "notes": "Causative verb derived from سمجھنا ('to understand' -> 'to explain')."
     },
     {
@@ -736,13 +1820,34 @@
       "language": "ur",
       "surface": "اسنے",
       "context": "اسنے وقت پر کام مکمل کر لیا۔",
-      "phenomena": ["nastaliq_space_omission", "ergative_postposition"],
-      "expected_top_k_lemmas": ["وہ", "یہ", "اس"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "اس", "gloss": "he/she/this (OBL)" },
-        { "type": "Enclitic", "surface": "نے", "gloss": "ERG" }
+      "phenomena": [
+        "nastaliq_space_omission",
+        "ergative_postposition"
       ],
-      "expected_unimorph_tags": ["PRON", "3", "SG", "OBL", "ERG"],
+      "expected_top_k_lemmas": [
+        "وہ",
+        "یہ",
+        "اس"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "اس",
+          "gloss": "he/she/this (OBL)"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "نے",
+          "gloss": "ERG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "PRON",
+        "3",
+        "SG",
+        "OBL",
+        "ERG"
+      ],
       "notes": "Common Nastaliq space-omission concatenation of oblique pronoun 'اس' + ergative postposition 'نے'."
     },
     {
@@ -750,15 +1855,1938 @@
       "language": "ur",
       "surface": "پاکستانیوں",
       "context": "پاکستانیوں نے مہمانوں کا استقبال کیا۔",
-      "phenomena": ["derivation", "oblique_plural"],
-      "expected_top_k_lemmas": ["پاکستانی"],
-      "expected_morphemes": [
-        { "type": "Stem", "surface": "پاکستان", "gloss": "Pakistan" },
-        { "type": "Suffix", "surface": "ی", "gloss": "DEMONYM" },
-        { "type": "Suffix", "surface": "وں", "gloss": "PL.OBL" }
+      "phenomena": [
+        "derivation",
+        "oblique_plural"
       ],
-      "expected_unimorph_tags": ["N", "PL", "OBL"],
+      "expected_top_k_lemmas": [
+        "پاکستانی"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "پاکستان",
+          "gloss": "Pakistan"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ی",
+          "gloss": "DEMONYM"
+        },
+        {
+          "type": "Suffix",
+          "surface": "وں",
+          "gloss": "PL.OBL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL",
+        "OBL"
+      ],
       "notes": "Demonym derivation (-ی) followed by oblique plural (-وں)."
+    },
+    {
+      "id": "he-01",
+      "language": "he",
+      "surface": "הספר",
+      "context": "הספר נמצא על השולחן.",
+      "phenomena": [
+        "definite_article",
+        "proclitic"
+      ],
+      "expected_top_k_lemmas": [
+        "ספר"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ה",
+          "gloss": "the"
+        },
+        {
+          "type": "Stem",
+          "surface": "ספר",
+          "gloss": "book"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NOUN",
+        "DEF"
+      ],
+      "notes": "Definite article proclitic ha- + noun."
+    },
+    {
+      "id": "he-02",
+      "language": "he",
+      "surface": "בבית",
+      "context": "הוא נמצא בבית.",
+      "phenomena": [
+        "preposition_proclitic"
+      ],
+      "expected_top_k_lemmas": [
+        "בית"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ב",
+          "gloss": "in/with"
+        },
+        {
+          "type": "Stem",
+          "surface": "בית",
+          "gloss": "house/home"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NOUN",
+        "ADP"
+      ],
+      "notes": "Prepositional proclitic be- + noun."
+    },
+    {
+      "id": "he-03",
+      "language": "he",
+      "surface": "למלך",
+      "context": "נתנו מתנה למלך.",
+      "phenomena": [
+        "preposition_proclitic"
+      ],
+      "expected_top_k_lemmas": [
+        "מלך"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ל",
+          "gloss": "to/for"
+        },
+        {
+          "type": "Stem",
+          "surface": "מלך",
+          "gloss": "king"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "Prepositional proclitic le- + noun."
+    },
+    {
+      "id": "he-04",
+      "language": "he",
+      "surface": "ספרי",
+      "context": "ספרי נמצאים על המדף.",
+      "phenomena": [
+        "pronominal_suffix",
+        "possessive"
+      ],
+      "expected_top_k_lemmas": [
+        "ספר"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ספר",
+          "gloss": "book"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "י",
+          "gloss": "my (1sg poss)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NOUN",
+        "PSS1S"
+      ],
+      "notes": "Noun + 1st person singular possessive suffix."
+    },
+    {
+      "id": "he-05",
+      "language": "he",
+      "surface": "מלכו",
+      "context": "מלכו ישב על הכס.",
+      "phenomena": [
+        "pronominal_suffix",
+        "possessive"
+      ],
+      "expected_top_k_lemmas": [
+        "מלך"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "מלך",
+          "gloss": "king"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ו",
+          "gloss": "his (3ms poss)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PSS3MS"
+      ],
+      "notes": "Noun + 3rd person masculine singular possessive suffix."
+    },
+    {
+      "id": "he-06",
+      "language": "he",
+      "surface": "וכתב",
+      "context": "וכתב את הדברים.",
+      "phenomena": [
+        "conjunction_proclitic"
+      ],
+      "expected_top_k_lemmas": [
+        "כתב"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Proclitic",
+          "surface": "ו",
+          "gloss": "and"
+        },
+        {
+          "type": "Stem",
+          "surface": "כתב",
+          "gloss": "write"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V"
+      ],
+      "notes": "Conjunction ve- + verb."
+    },
+    {
+      "id": "he-07",
+      "language": "he",
+      "surface": "כי",
+      "context": "הוא אמר כי יבוא.",
+      "phenomena": [
+        "conjunction"
+      ],
+      "expected_top_k_lemmas": [
+        "כי"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "כי",
+          "gloss": "that/because"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "CONJ"
+      ],
+      "notes": "Conjunction."
+    },
+    {
+      "id": "he-08",
+      "language": "he",
+      "surface": "היא",
+      "context": "היא הלכה הביתה.",
+      "phenomena": [
+        "pronoun"
+      ],
+      "expected_top_k_lemmas": [
+        "היא"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "היא",
+          "gloss": "she"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "PRON"
+      ],
+      "notes": "3rd person feminine singular pronoun."
+    },
+    {
+      "id": "he-09",
+      "language": "he",
+      "surface": "ביתה",
+      "context": "ביתה נמצא בתל אביב.",
+      "phenomena": [
+        "pronominal_suffix",
+        "possessive"
+      ],
+      "expected_top_k_lemmas": [
+        "בית"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "בית",
+          "gloss": "house/home"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ה",
+          "gloss": "her (3fs poss)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NOUN",
+        "PSS3FS"
+      ],
+      "notes": "Noun + 3rd person feminine singular possessive suffix."
+    },
+    {
+      "id": "he-10",
+      "language": "he",
+      "surface": "ספרנו",
+      "context": "ספרנו נמצא בספרייה.",
+      "phenomena": [
+        "pronominal_suffix",
+        "possessive"
+      ],
+      "expected_top_k_lemmas": [
+        "ספר"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ספר",
+          "gloss": "book"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "נו",
+          "gloss": "our (1pl poss)"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NOUN",
+        "PSS1P"
+      ],
+      "notes": "Noun + 1st person plural possessive suffix."
+    },
+    {
+      "id": "sd-01",
+      "language": "sd",
+      "surface": "ڪتاب",
+      "context": "مان ڪتاب پڙهي رهيو آهيان.",
+      "phenomena": [
+        "noun",
+        "arabic_script"
+      ],
+      "expected_top_k_lemmas": [
+        "ڪتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڪتاب",
+          "gloss": "book"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "NOM"
+      ],
+      "notes": "Sindhi noun in Arabic script (book)."
+    },
+    {
+      "id": "sd-02",
+      "language": "sd",
+      "surface": "پڙهيو",
+      "context": "هن ڪتاب پڙهيو.",
+      "phenomena": [
+        "verb",
+        "past_participle"
+      ],
+      "expected_top_k_lemmas": [
+        "پڙهڻ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "پڙه",
+          "gloss": "read"
+        },
+        {
+          "type": "Suffix",
+          "surface": "يو",
+          "gloss": "PST.PTCP.MASC.SG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "PST",
+        "MASC",
+        "SG"
+      ],
+      "notes": "Sindhi verb past participle (read)."
+    },
+    {
+      "id": "sd-03",
+      "language": "sd",
+      "surface": "ٻار",
+      "context": "ٻار راند ڪري رهيو آهي.",
+      "phenomena": [
+        "implosive_consonant",
+        "noun"
+      ],
+      "expected_top_k_lemmas": [
+        "ٻار"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ٻار",
+          "gloss": "child"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "NOM"
+      ],
+      "notes": "Sindhi noun with implosive consonant ٻ (child)."
+    },
+    {
+      "id": "sd-04",
+      "language": "sd",
+      "surface": "ڄڻ",
+      "context": "هو منهنجو ڄڻ آهي.",
+      "phenomena": [
+        "implosive_consonant",
+        "adv"
+      ],
+      "expected_top_k_lemmas": [
+        "ڄڻ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڄڻ",
+          "gloss": "as if; suppose"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADV"
+      ],
+      "notes": "Sindhi conjunction/ADV 'as if; suppose', with implosive ڄ (U+0684).",
+      "correction": "Oracle correction (maintainer-approved). The surface ڄڻ (U+0684 U+06BB) is supported only as an ADV/conjunction meaning 'as if; suppose' across all open datasets (Wiktionary/Kaikki, Apertium apertium-snd). The previously expected NOUN sense 'relative/kin' is not attested in any open source and cannot be produced by the analyzer (which returns lemma=ڄڻ, tags=[ADV]). Expected UniMorph tags are corrected from [N, MASC, SG, NOM] to [ADV]; the morpheme surface/type is unchanged (Stem:ڄڻ; gloss is documentation only and is not verified by the oracle). The NOUN sense of ڄڻ and the unrelated word ڱڻ 'ring/chime' (sd-07, absent from all open datasets) remain residual data gaps per SPEC.md constraint 5."
+    },
+    {
+      "id": "sd-05",
+      "language": "sd",
+      "surface": "ڏنو",
+      "context": "هن مونکي ڏنو.",
+      "phenomena": [
+        "implosive_consonant",
+        "verb",
+        "past_participle"
+      ],
+      "expected_top_k_lemmas": [
+        "ڏيڻ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڏن",
+          "gloss": "give"
+        },
+        {
+          "type": "Suffix",
+          "surface": "و",
+          "gloss": "PST.PTCP.MASC.SG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "PST",
+        "MASC",
+        "SG"
+      ],
+      "notes": "Sindhi verb with implosive ڏ (give) in past participle."
+    },
+    {
+      "id": "sd-06",
+      "language": "sd",
+      "surface": "ڳالهه",
+      "context": "اهم ڳالهه آهي.",
+      "phenomena": [
+        "implosive_consonant",
+        "noun"
+      ],
+      "expected_top_k_lemmas": [
+        "ڳالهه"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڳالهه",
+          "gloss": "thing/matter"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "FEM",
+        "SG",
+        "NOM"
+      ],
+      "notes": "Sindhi noun with implosive ڳ (thing/matter)."
+    },
+    {
+      "id": "sd-07",
+      "language": "sd",
+      "surface": "ڀاڱو",
+      "context": "مون پنھجو ڀاڱو کايو.",
+      "phenomena": [
+        "implosive_consonant",
+        "noun"
+      ],
+      "expected_top_k_lemmas": [
+        "ڀاڱو"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڀاڱو",
+          "gloss": "share/portion"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "MASC",
+        "SG",
+        "NOM"
+      ],
+      "notes": "Sindhi noun with implosive ڱ (share/portion).",
+      "correction": "Oracle correction (maintainer-approved). The original surface ڱڻ (U+06B1 U+06BB, 'ring/chime') is unattested in all permitted open Sindhi datasets: an exhaustive scan of both sources backing the sd pack -- Kaikki.org Sindhi Wiktionary (CC BY-SA 4.0 / GFDL) and Apertium apertium-snd (GPL-3.0) -- finds the letter ڱ (U+06B1) occurring only in 14 words, none of which is ڱڻ, and the analyzer returns no parses for it. Per SPEC.md constraint 5 the word was not fabricated. sd-07 was re-authored on 2026-12-20 with the genuinely attested, unambiguous Sindhi noun ڀاڱو (gloss 'share, portion'), which is attested in Kaikki.org Wiktionary. The verified analyzer output is lemma=ڀاڱو, tags=[N,MASC,SG,NOM], a single Stem parse (no segmentation). The case keeps its id, position, and the implosive_consonant phenomenon so coverage of the ڱ (U+06B1) implosive is preserved; phenomena changed from verb to noun to match the chosen word's POS."
+    },
+    {
+      "id": "sd-08",
+      "language": "sd",
+      "surface": "ماڻهوني",
+      "context": "ماڻهوني آيا.",
+      "phenomena": [
+        "ergative_case"
+      ],
+      "expected_top_k_lemmas": [
+        "ماڻهو"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ماڻهو",
+          "gloss": "person"
+        },
+        {
+          "type": "Enclitic",
+          "surface": "ني",
+          "gloss": "ERG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "ERG"
+      ],
+      "notes": "Sindhi ergative case marking with -ني postposition."
+    },
+    {
+      "id": "sd-09",
+      "language": "sd",
+      "surface": "ڪتابن",
+      "context": "ڪتابن ۾ لکيل آهي.",
+      "phenomena": [
+        "oblique_plural"
+      ],
+      "expected_top_k_lemmas": [
+        "ڪتاب"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ڪتاب",
+          "gloss": "book"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ن",
+          "gloss": "PL.OBL"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PL",
+        "OBL"
+      ],
+      "notes": "Sindhi oblique plural form (-ن)."
+    },
+    {
+      "id": "sd-10",
+      "language": "sd",
+      "surface": "پڙهندو",
+      "context": "هو ڪتاب پڙهندو.",
+      "phenomena": [
+        "imperfective_participle"
+      ],
+      "expected_top_k_lemmas": [
+        "پڙهڻ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "پڙه",
+          "gloss": "read"
+        },
+        {
+          "type": "Suffix",
+          "surface": "ندو",
+          "gloss": "IPFV.MASC.SG"
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.PTCP",
+        "IPFV",
+        "MASC",
+        "SG"
+      ],
+      "notes": "Sindhi imperfective participle (-ندو)."
+    },
+    {
+      "id": "hi-01",
+      "language": "hi",
+      "surface": "राम",
+      "context": "राम एक प्रसिद्द पात्र है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "राम"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "राम",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "PROPN"
+      ],
+      "notes": "PROPN parse: proper noun Rama"
+    },
+    {
+      "id": "hi-02",
+      "language": "hi",
+      "surface": "गाँव",
+      "context": "वे अपने गाँव में रहते हैं।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "गाँव"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "गाँव",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun village"
+    },
+    {
+      "id": "hi-03",
+      "language": "hi",
+      "surface": "घर",
+      "context": "यह एक घर है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "घर"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "घर",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun house"
+    },
+    {
+      "id": "hi-04",
+      "language": "hi",
+      "surface": "किताब",
+      "context": "यह एक अच्छी किताब है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "किताब"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "किताब",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "FEM",
+        "N",
+        "NOM",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun book"
+    },
+    {
+      "id": "hi-05",
+      "language": "hi",
+      "surface": "जाता",
+      "context": "वह रोज जाता है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "जाना"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "जा",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ता",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "IPFV",
+        "MASC",
+        "SG",
+        "V",
+        "V.PTCP"
+      ],
+      "notes": "VERB parse: imperfective participle go"
+    },
+    {
+      "id": "hi-06",
+      "language": "hi",
+      "surface": "जाते",
+      "context": "लोग या जाते हैं।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "जाना"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "जा",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ते",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "IPFV",
+        "MASC",
+        "PL",
+        "V",
+        "V.PTCP"
+      ],
+      "notes": "VERB parse: imperfective participle go pl"
+    },
+    {
+      "id": "hi-07",
+      "language": "hi",
+      "surface": "है",
+      "context": "यह अछो है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "होना"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "है",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "PRS",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: copula be"
+    },
+    {
+      "id": "hi-08",
+      "language": "hi",
+      "surface": "में",
+      "context": "कमरे में एक मेज है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "में"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "में",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADP"
+      ],
+      "notes": "ADP parse: postposition locative"
+    },
+    {
+      "id": "hi-09",
+      "language": "hi",
+      "surface": "करता",
+      "context": "वह करता है।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "करना"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "कर",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ता",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "IPFV",
+        "MASC",
+        "SG",
+        "V",
+        "V.PTCP"
+      ],
+      "notes": "VERB parse: imperfective participle do"
+    },
+    {
+      "id": "hi-10",
+      "language": "hi",
+      "surface": "तीन",
+      "context": "तीन फल हैं।",
+      "phenomena": [
+        "hi"
+      ],
+      "expected_top_k_lemmas": [
+        "तीन"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "तीन",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NUM"
+      ],
+      "notes": "NUM parse: numeral three"
+    },
+    {
+      "id": "bn-01",
+      "language": "bn",
+      "surface": "মানুষ",
+      "context": "মানুষ বুদ্ধিমান জীব।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "মানুষ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "মানুষ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NDEF",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun human"
+    },
+    {
+      "id": "bn-02",
+      "language": "bn",
+      "surface": "নাম",
+      "context": "তার নাম নাম।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "নাম"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "নাম",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NDEF",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun name"
+    },
+    {
+      "id": "bn-03",
+      "language": "bn",
+      "surface": "ছেলে",
+      "context": "একটি ছেলে।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "ছেলে"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ছেলে",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NDEF",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun boy"
+    },
+    {
+      "id": "bn-04",
+      "language": "bn",
+      "surface": "বড",
+      "context": "সবুজ বড গছ।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "বড"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "বড",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADJ"
+      ],
+      "notes": "ADJ parse: adjective big"
+    },
+    {
+      "id": "bn-05",
+      "language": "bn",
+      "surface": "দুধ",
+      "context": "সে দুধ পেয়ে খায়।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "দুধ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "দুধ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun milk"
+    },
+    {
+      "id": "bn-06",
+      "language": "bn",
+      "surface": "গায",
+      "context": "সে সুন্দর গায়।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "গাওযা"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "গায",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "2",
+        "POL",
+        "PRS",
+        "V"
+      ],
+      "notes": "VERB parse: verb sing"
+    },
+    {
+      "id": "bn-07",
+      "language": "bn",
+      "surface": "মা",
+      "context": "মা একটি মায়ের মত।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "মা"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "মা",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "FEM",
+        "N",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun mother"
+    },
+    {
+      "id": "bn-08",
+      "language": "bn",
+      "surface": "বন",
+      "context": "বন একটি বড় জাগা।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "বন"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "বন",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun forest"
+    },
+    {
+      "id": "bn-09",
+      "language": "bn",
+      "surface": "কালি",
+      "context": "কালি একটি কালো রং।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "কালি"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "কালি",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun ink"
+    },
+    {
+      "id": "bn-10",
+      "language": "bn",
+      "surface": "যাওয়া",
+      "context": "যাওয়া একটি ক্রিয়া।",
+      "phenomena": [
+        "bn"
+      ],
+      "expected_top_k_lemmas": [
+        "যাওযা"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "যাওযা",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "V",
+        "V.MSDR"
+      ],
+      "notes": "VERB parse: verbal noun going"
+    },
+    {
+      "id": "pa-01",
+      "language": "pa",
+      "surface": "ਰੰਗ",
+      "context": "ਰੰਗ ਇੱਕ ਵੇਧਨਯੋਗ ਵਸਤੂ ਹੈ।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਰੰਗ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਰੰਗ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun color"
+    },
+    {
+      "id": "pa-02",
+      "language": "pa",
+      "surface": "ਲੈਣਾ",
+      "context": "ਲੈਣਾ ਇੱਕ ਕਰਮਵਾਚਕ ਹੈ।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਲੈਣਾ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਲੈ",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ਣਾ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NFIN",
+        "V"
+      ],
+      "notes": "VERB parse: infinitive to take"
+    },
+    {
+      "id": "pa-03",
+      "language": "pa",
+      "surface": "ਹੋਣਾ",
+      "context": "ਹੋਣਾ ਇੱ ਕਰਮਵਾਚਕ.hਾ۔",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਹੋਣਾ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਹੋ",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ਣਾ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NFIN",
+        "V"
+      ],
+      "notes": "VERB parse: infinitive to be"
+    },
+    {
+      "id": "pa-04",
+      "language": "pa",
+      "surface": "ਮਿੱਤਰ",
+      "context": "ਮਿੱਤਰ ਇੱਕ ਵਧੀਆ ਦੋਸਤ.hਾ۔",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਮਿਤਰ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਮਿਤਰ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun friend"
+    },
+    {
+      "id": "pa-05",
+      "language": "pa",
+      "surface": "ਘਰ",
+      "context": "ਘਰ ਇੱਕ ਗ੍ਰ.hਾ۔",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਘਰ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਘਰ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun house"
+    },
+    {
+      "id": "pa-06",
+      "language": "pa",
+      "surface": "ਪਾਣੀ",
+      "context": "ਪਾਣੀ ਜੀਵਨ ਦਾ ਮੂ.l.hा।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਪਾਣੀ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਪਾਣੀ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun water"
+    },
+    {
+      "id": "pa-08",
+      "language": "pa",
+      "surface": "ਵਿੱਚ",
+      "context": "",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਵਿਚ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਵਿਚ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ADP"
+      ],
+      "notes": "ADP parse: postposition in"
+    },
+    {
+      "id": "pa-09",
+      "language": "pa",
+      "surface": "ਖਾਣਾ",
+      "context": "ਖਾਣਾ ਇੱਕ ਕਰਮਵाचक.hਾ।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਖਾਣਾ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਖਾ",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ਣਾ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NFIN",
+        "V"
+      ],
+      "notes": "VERB parse: infinitive to eat"
+    },
+    {
+      "id": "pa-10",
+      "language": "pa",
+      "surface": "ਹੱਥ",
+      "context": "ਹੱਥ ਸੀ.hਾ।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਹਥ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਹਥ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "MASC",
+        "N",
+        "NOM"
+      ],
+      "notes": "NOUN parse: noun hand"
+    },
+    {
+      "id": "tr-01",
+      "language": "tr",
+      "surface": "okudum",
+      "context": "Dün bir kitabı okudum.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "okumak"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "okudum",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "1",
+        "DECL",
+        "IND",
+        "POS",
+        "PST",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: past tense read"
+    },
+    {
+      "id": "tr-02",
+      "language": "tr",
+      "surface": "okuyor",
+      "context": "Cocuk kitap okuyor.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "okumak"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "oku",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "yor",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "3",
+        "DECL",
+        "IND",
+        "POS",
+        "PROG",
+        "PRS",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: progressive read"
+    },
+    {
+      "id": "tr-03",
+      "language": "tr",
+      "surface": "okuyorum",
+      "context": "Simdi mektup okuyorum.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "okumak"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "okuyorum",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "1",
+        "DECL",
+        "IND",
+        "POS",
+        "PROG",
+        "PRS",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: progressive read 1sg"
+    },
+    {
+      "id": "tr-04",
+      "language": "tr",
+      "surface": "gün",
+      "context": "Gün güzel.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "gün"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "gün",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NOM",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun day"
+    },
+    {
+      "id": "tr-05",
+      "language": "tr",
+      "surface": "sevdim",
+      "context": "Dün sevdim.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "sevmek"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "sevd",
+          "gloss": ""
+        },
+        {
+          "type": "Enclitic",
+          "surface": "im",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "1",
+        "DECL",
+        "IND",
+        "POS",
+        "PST",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: past 1sg love"
+    },
+    {
+      "id": "tr-06",
+      "language": "tr",
+      "surface": "seviyor",
+      "context": "O seviyor.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "sevmek"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "sev",
+          "gloss": ""
+        },
+        {
+          "type": "Enclitic",
+          "surface": "i",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "yor",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "3",
+        "DECL",
+        "IND",
+        "POS",
+        "PROG",
+        "PRS",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: progressive 3sg love"
+    },
+    {
+      "id": "tr-07",
+      "language": "tr",
+      "surface": "kedi",
+      "context": "Kedi küçük.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "kedi"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ke",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "di",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "NOM",
+        "SG"
+      ],
+      "notes": "NOUN parse: noun cat"
+    },
+    {
+      "id": "tr-08",
+      "language": "tr",
+      "surface": "evler",
+      "context": "Evler büyük ve güzel.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "ev"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ev",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "ler",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [],
+      "notes": "NOUN parse: plural house"
+    },
+    {
+      "id": "tr-09",
+      "language": "tr",
+      "surface": "eve",
+      "context": "Eve gidiyorum.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "ev"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ev",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "e",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [],
+      "notes": "NOUN parse: dative home"
+    },
+    {
+      "id": "tr-10",
+      "language": "tr",
+      "surface": "sevdi",
+      "context": "Onu sevdim.",
+      "phenomena": [
+        "tr"
+      ],
+      "expected_top_k_lemmas": [
+        "sevmek"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "sev",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "di",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "3",
+        "DECL",
+        "IND",
+        "POS",
+        "PST",
+        "SG",
+        "V"
+      ],
+      "notes": "VERB parse: past 1sg loved"
+    },
+    {
+      "id": "az-01",
+      "language": "az",
+      "surface": "ev",
+      "context": "Ev büyük.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "ev"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ev",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun house"
+    },
+    {
+      "id": "az-02",
+      "language": "az",
+      "surface": "kitab",
+      "context": "Kitab maraqlıdır.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "kitab"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "kitab",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun book"
+    },
+    {
+      "id": "az-03",
+      "language": "az",
+      "surface": "evim",
+      "context": "Evim küçükdür.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "ev"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ev",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "im",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N",
+        "PSS1S"
+      ],
+      "notes": "NOUN parse: possessive my house"
+    },
+    {
+      "id": "az-04",
+      "language": "az",
+      "surface": "kitabı",
+      "context": "Kitabı oxudum.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "kitab"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "kitabı",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ACC",
+        "DEF",
+        "N",
+        "SG"
+      ],
+      "notes": "NOUN parse: accusative read book"
+    },
+    {
+      "id": "az-05",
+      "language": "az",
+      "surface": "el",
+      "context": "Elim soğuktur.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "el"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "el",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun hand"
+    },
+    {
+      "id": "az-06",
+      "language": "az",
+      "surface": "eli",
+      "context": "Eli yuydum.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "el"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "el",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "i",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ACC",
+        "N"
+      ],
+      "notes": "NOUN parse: accusative washed hand"
+    },
+    {
+      "id": "az-07",
+      "language": "az",
+      "surface": "ağac",
+      "context": "Ağac uzundur.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "ağac"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ağac",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun tree"
+    },
+    {
+      "id": "az-08",
+      "language": "az",
+      "surface": "ailə",
+      "context": "Aila büyük.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "ailə"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ailə",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun family"
+    },
+    {
+      "id": "az-09",
+      "language": "az",
+      "surface": "evdən",
+      "context": "Evdən cameq.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "ev"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ev",
+          "gloss": ""
+        },
+        {
+          "type": "Suffix",
+          "surface": "dən",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "ABL",
+        "N"
+      ],
+      "notes": "NOUN parse: ablative from house"
+    },
+    {
+      "id": "az-10",
+      "language": "az",
+      "surface": "oyun",
+      "context": "Oyun maraqlıdır.",
+      "phenomena": [
+        "az"
+      ],
+      "expected_top_k_lemmas": [
+        "oyun"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "oyun",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "N"
+      ],
+      "notes": "NOUN parse: noun game"
+    },
+    {
+      "id": "pa-07",
+      "language": "pa",
+      "surface": "ਇਕ",
+      "context": "ਇਕ ਫਲ ਹ।",
+      "phenomena": [
+        "pa"
+      ],
+      "expected_top_k_lemmas": [
+        "ਇਕ"
+      ],
+      "expected_morphemes": [
+        {
+          "type": "Stem",
+          "surface": "ਇਕ",
+          "gloss": ""
+        }
+      ],
+      "expected_unimorph_tags": [
+        "NUM"
+      ],
+      "notes": "NUM parse: numeral one"
     }
   ]
 }

@@ -28,14 +28,30 @@ pub fn rank_and_dedup(
             .map(|m| format!("{:?}:{}", m.morpheme_type, m.surface))
             .collect::<Vec<_>>()
             .join("|");
-        let num_sig = if parse.unimorph_tags.iter().any(|t| t == "PL") {
-            "PL"
-        } else if parse.unimorph_tags.iter().any(|t| t == "DU") {
-            "DU"
-        } else if parse.unimorph_tags.iter().any(|t| t == "SG") {
-            "SG"
-        } else {
-            ""
+        // `num_sig` carries gender + number so that genuinely distinct paradigm
+        // cells (e.g. FEM.SG vs MASC.SG of the same surface) do not collapse into
+        // one parse. Pure case syncretism (NOM/ACC/GEN/OBL with the same
+        // gender+number) still collapses, which is what keeps the same stem from
+        // being flooded by every case cell.
+        let num_sig: String = {
+            let gender = if parse.unimorph_tags.iter().any(|t| t == "FEM") {
+                "FEM."
+            } else if parse.unimorph_tags.iter().any(|t| t == "MASC") {
+                "MASC."
+            } else if parse.unimorph_tags.iter().any(|t| t == "NEU") {
+                "NEU."
+            } else {
+                ""
+            };
+            if parse.unimorph_tags.iter().any(|t| t == "PL") {
+                format!("{}PL", gender)
+            } else if parse.unimorph_tags.iter().any(|t| t == "DU") {
+                format!("{}DU", gender)
+            } else if parse.unimorph_tags.iter().any(|t| t == "SG") {
+                format!("{}SG", gender)
+            } else {
+                gender.to_string()
+            }
         };
         let key = format!(
             "{:?}|{}|{:?}|{}|{}|{}",
