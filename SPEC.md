@@ -545,8 +545,8 @@ pub enum MorphError {
     InvalidPack { lang: String, reason: String },
     #[error("Incompatible schema version: expected {expected}, found {found}")]
     SchemaMismatch { expected: String, found: String },
-    #[error("Internal engine error: {message}")]
-    Internal { message: String },
+    #[error("Internal engine error: {detail}")]
+    Internal { detail: String }, // Named `detail` (not `message`) to avoid Kotlin `Throwable.message` clash in UniFFI 0.28
 }
 
 #[derive(uniffi::Object)]

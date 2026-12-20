@@ -18,7 +18,7 @@ class SmokeTest {
         if (!fromProp.isNullOrBlank() && File(fromProp).isDirectory) {
             return fromProp
         }
-        var cur = File(System.getProperty("user.dir"))
+        var cur = File(System.getProperty("user.dir") ?: ".")
         repeat(5) {
             val candidate = File(cur, "packs")
             if (candidate.isDirectory) {
