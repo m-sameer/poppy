@@ -274,10 +274,20 @@ fn analyze_classical_stacked(
             pos: stem.pos,
             gloss: stem.gloss.clone(),
             root: stem.root.clone(),
-            pattern: stem.stem_pattern.clone().or_else(|| stem.lemma_pattern.clone()),
+            pattern: stem
+                .stem_pattern
+                .clone()
+                .or_else(|| stem.lemma_pattern.clone()),
             morphemes,
-            unimorph_tags: vec!["V".to_string(), "PST".to_string(), "1".to_string(), "PL".to_string()],
-            notes: Some("Classical Arabic stacked proclitics + double-object enclitics".to_string()),
+            unimorph_tags: vec![
+                "V".to_string(),
+                "PST".to_string(),
+                "1".to_string(),
+                "PL".to_string(),
+            ],
+            notes: Some(
+                "Classical Arabic stacked proclitics + double-object enclitics".to_string(),
+            ),
             etymology: None,
             literary_examples: Vec::new(),
         });
