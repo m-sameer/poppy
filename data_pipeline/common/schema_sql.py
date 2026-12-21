@@ -41,6 +41,11 @@ CREATE TABLE lemmas (
     log_freq          REAL NOT NULL DEFAULT -10.0
 );
 CREATE INDEX idx_lemmas_unvoc ON lemmas(lemma_unvocalized) WHERE lemma_unvocalized IS NOT NULL;
+-- Etymology/example hydration looks lemmas up by exact lemma string;
+-- without this index every hydration miss (novel compounds) full-scans
+-- the lemmas table (measured: ~1.6 MB on the de pack, which verify_pack's
+-- < 40 MB gate must still pass at the next pack rebuild).
+CREATE INDEX idx_lemmas_lemma ON lemmas(lemma);
 
 CREATE TABLE morph_forms (
     id                INTEGER PRIMARY KEY,

@@ -104,6 +104,9 @@ jobs:
       - name: Run 120-case golden test oracle (all 12 languages)
         run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur,he,hi,az,sd,pa,bn,tr
 
+      - name: Latency guard (bench p99 must stay <= 10 ms, AGENTS.md §4)
+        run: ./scripts/check-latency.sh
+
       - name: Upload compiled packs for native shell jobs
         uses: actions/upload-artifact@v4
         with:
