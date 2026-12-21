@@ -145,6 +145,50 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedParseIndex, 0)
     }
 
+    func testPopupSentenceRibbonSelection() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        let sentence = try bridge.analyzeSentence(
+            text: "Das Arbeitsvertragsrecht regelt die Beziehungen.",
+            languageHint: .de,
+            maxParsesPerToken: 5
+        )
+        XCTAssertGreaterThan(sentence.tokens.count, 1, "Expected multiple sentence tokens")
+        XCTAssertTrue(
+            sentence.tokens.contains { $0.surface == "Arbeitsvertragsrecht" },
+            "Expected the compound token in the ribbon"
+        )
+
+        let viewModel = PopupViewModel()
+        let response = try bridge.analyze(surface: "Arbeitsvertragsrecht", languageHint: .de, maxParses: 5)
+        viewModel.present(response)
+        XCTAssertTrue(viewModel.sentenceTokens.isEmpty, "No ribbon before attach")
+
+        viewModel.attachSentence(sentence, selectedSurface: "Arbeitsvertragsrecht")
+        XCTAssertEqual(viewModel.sentenceTokens.count, sentence.tokens.count)
+        XCTAssertEqual(
+            viewModel.sentenceTokens[viewModel.selectedTokenIndex].surface,
+            "Arbeitsvertragsrecht",
+            "Originally looked-up token must be preselected"
+        )
+
+        // Tapping another token swaps the displayed response to it.
+        viewModel.selectToken(at: 0)
+        guard case .loaded(let first) = viewModel.status else {
+            return XCTFail("Expected loaded status after token selection")
+        }
+        XCTAssertEqual(first.querySurface, viewModel.sentenceTokens[0].surface)
+        XCTAssertEqual(viewModel.selectedTokenIndex, 0)
+
+        // Out-of-range selection is a no-op.
+        viewModel.selectToken(at: 999)
+        XCTAssertEqual(viewModel.selectedTokenIndex, 0)
+
+        // A fresh present() clears the ribbon state.
+        viewModel.present(response)
+        XCTAssertTrue(viewModel.sentenceTokens.isEmpty)
+        XCTAssertEqual(viewModel.selectedTokenIndex, 0)
+    }
+
     func testInvalidPacksDirectoryThrowsTypedMorphError() {
         XCTAssertThrowsError(try MorphEngineBridge(packsDir: "/nonexistent/poppy/packs")) { error in
             guard case MorphError.PackNotFound = error else {

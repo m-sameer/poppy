@@ -13,6 +13,7 @@ public final class PoppySettings: ObservableObject {
     private static let defaultLangKey = "org.poppy.defaultLanguage"
     private static let showTagsKey = "org.poppy.showUniMorphTags"
     private static let showLatencyKey = "org.poppy.showLatency"
+    private static let showRibbonKey = "org.poppy.showSentenceRibbon"
 
     private let defaults: UserDefaults
 
@@ -60,6 +61,12 @@ public final class PoppySettings: ObservableObject {
         }
     }
 
+    @Published public var showSentenceRibbon: Bool {
+        didSet {
+            defaults.set(showSentenceRibbon, forKey: Self.showRibbonKey)
+        }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -72,6 +79,7 @@ public final class PoppySettings: ObservableObject {
         self.defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
         self.showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
         self.showLatency = defaults.object(forKey: Self.showLatencyKey) as? Bool ?? true
+        self.showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
     }
 
     public func resetToDefaults() {
@@ -80,6 +88,7 @@ public final class PoppySettings: ObservableObject {
         defaultLanguage = nil
         showUniMorphTags = true
         showLatency = true
+        showSentenceRibbon = true
     }
 
     public static func encodeLanguage(_ lang: Language) -> String {
@@ -211,6 +220,13 @@ public struct SettingsView: View {
                     Divider()
 
                     Toggle("Show Lookup Speed", isOn: $settings.showLatency)
+
+                    Divider()
+
+                    Toggle("Show Sentence Token Ribbon", isOn: $settings.showSentenceRibbon)
+                    Text("When you look up a word inside a sentence, a ribbon of the sentence's words appears — click any word to see its breakdown. Turn off for a simpler single-word popup.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
                 .padding(6)
             }

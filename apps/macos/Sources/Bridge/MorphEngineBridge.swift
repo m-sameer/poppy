@@ -25,6 +25,20 @@ public final class MorphEngineBridge: @unchecked Sendable {
         )
     }
 
+    /// Sentence-level analysis for the token ribbon (per-token parses with
+    /// spans). Thin delegation only — analysis stays in morph-core.
+    public func analyzeSentence(
+        text: String,
+        languageHint: Language? = nil,
+        maxParsesPerToken: UInt8 = 5
+    ) throws -> SentenceAnalysisResponse {
+        try engine.analyzeSentence(
+            text: text,
+            languageHint: languageHint,
+            maxParsesPerToken: maxParsesPerToken
+        )
+    }
+
     public func analyzeWithContext(
         surface: String,
         contextSentence: String,

@@ -14,6 +14,15 @@ public final class PopupViewModel: ObservableObject {
     @Published public var selectedParseIndex: Int = 0
     @Published public var isPinned: Bool = false
 
+    /// Sentence ribbon state (populated asynchronously after a contextual
+    /// lookup; empty for context-free lookups).
+    @Published public var sentenceTokens: [TokenAnalysis] = []
+    @Published public var selectedTokenIndex: Int = 0
+    @Published public var sentenceText: String = ""
+
+    private var baseLanguageCandidates: [LanguageScore] = []
+    private var baseElapsedUs: UInt64 = 0
+
     public var onTogglePin: ((Bool) -> Void)?
     public var onDismiss: (() -> Void)?
     public var onOpenAccessibilitySettings: (() -> Void)?
@@ -26,10 +35,48 @@ public final class PopupViewModel: ObservableObject {
 
     public func present(_ response: AnalysisResponse) {
         self.selectedParseIndex = 0
+        self.sentenceTokens = []
+        self.selectedTokenIndex = 0
+        self.sentenceText = ""
+        self.baseLanguageCandidates = response.languageCandidates
+        self.baseElapsedUs = response.elapsedUs
         self.status = .loaded(response)
     }
 
+    /// Attaches asynchronously fetched sentence tokens (ribbon) to the
+    /// already-presented single-word response, preselecting the token that
+    /// was originally looked up.
+    public func attachSentence(_ sentence: SentenceAnalysisResponse, selectedSurface: String) {
+        sentenceTokens = sentence.tokens
+        sentenceText = sentence.text
+        selectedTokenIndex =
+            sentence.tokens.firstIndex(where: {
+                $0.surface == selectedSurface || $0.normalizedSurface == selectedSurface
+            }) ?? 0
+    }
+
+    /// Swaps the displayed response to the tapped ribbon token's parses.
+    public func selectToken(at index: Int) {
+        guard sentenceTokens.indices.contains(index) else { return }
+        selectedTokenIndex = index
+        let token = sentenceTokens[index]
+        selectedParseIndex = 0
+        status = .loaded(
+            AnalysisResponse(
+                querySurface: token.surface,
+                normalizedSurface: token.normalizedSurface,
+                detectedScript: token.detectedScript,
+                languageCandidates: baseLanguageCandidates,
+                parses: token.parses,
+                elapsedUs: baseElapsedUs
+            )
+        )
+    }
+
     public func presentError(title: String, detail: String, showAccessibilityAction: Bool = false) {
+        sentenceTokens = []
+        selectedTokenIndex = 0
+        sentenceText = ""
         self.status = .error(
             title: title,
             detail: detail,
@@ -227,6 +274,18 @@ public struct PopupContentView: View {
         let parses = response.parses
         let safeIndex = min(max(0, viewModel.selectedParseIndex), parses.count - 1)
         let active = parses[safeIndex]
+
+        // Sentence token ribbon (contextual lookups only): click any word
+        // of the surrounding sentence to swap in its breakdown.
+        if settings.showSentenceRibbon && viewModel.sentenceTokens.count > 1 {
+            SentenceTokenRibbon(
+                tokens: viewModel.sentenceTokens,
+                selectedIndex: viewModel.selectedTokenIndex,
+                language: active.language,
+                sentenceText: viewModel.sentenceText,
+                onSelectToken: { viewModel.selectToken(at: $0) }
+            )
+        }
 
         // Ranked parse switcher when multiple candidates exist.
         if parses.count > 1 {

@@ -439,6 +439,32 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         }
     }
 
+    /// Fetches sentence-level tokens in the background (after the popup is
+    /// already showing the single-word result) and attaches the ribbon.
+    /// Bounded to <= 600 chars of context to cap per-token analysis cost;
+    /// the engine additionally caps at 128 tokens.
+    private func loadSentenceRibbon(
+        contextText: String?,
+        surface: String,
+        languageHint: Language?,
+        maxParses: UInt8
+    ) {
+        guard settings.showSentenceRibbon,
+              let contextText, !contextText.isEmpty, contextText.count <= 600,
+              let bridge = engineBridge
+        else { return }
+        Task.detached(priority: .utility) { [weak self] in
+            guard let sentence = try? bridge.analyzeSentence(
+                text: contextText,
+                languageHint: languageHint,
+                maxParsesPerToken: maxParses
+            ) else { return }
+            await MainActor.run { [weak self] in
+                self?.popupViewModel.attachSentence(sentence, selectedSurface: surface)
+            }
+        }
+    }
+
     private func analyzeAndShow(
         surface: String,
         contextSentence: String?,
@@ -500,6 +526,12 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             switch analysisResult {
             case .success(let response):
                 self.popupViewModel.present(response)
+                self.loadSentenceRibbon(
+                    contextText: contextSentence,
+                    surface: surface,
+                    languageHint: effectiveLanguageHint,
+                    maxParses: maxParses
+                )
                 self.floatingPanel?.show(near: anchorRect)
             case .failure(let error):
                 self.popupViewModel.presentError(
