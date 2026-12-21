@@ -286,7 +286,7 @@ public struct PopupContentView: View {
 
                 Spacer()
 
-                if settings.showLatency {
+                if settings.debugMode {
                     Text(formatLatency(response.elapsedUs))
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.secondary)
@@ -366,8 +366,10 @@ public struct PopupContentView: View {
                     let isSelected = index == safeIndex
                     Button(action: { viewModel.selectParse(at: index) }) {
                         HStack(spacing: 4) {
-                            Text("#\(parse.rank)")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            if settings.debugMode {
+                                Text("#\(parse.rank)")
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            }
                             Text(BiDiFormatting.isolate(parse.lemma))
                                 .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
                             Text(posShortName(parse.pos))
@@ -412,9 +414,11 @@ public struct PopupContentView: View {
 
                 Spacer()
 
-                Text(String(format: "%.0f%%", active.score * 100))
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(.secondary)
+                if settings.debugMode {
+                    Text(String(format: "%.0f%%", active.score * 100))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundColor(.secondary)
+                }
             }
 
             if !active.gloss.isEmpty {

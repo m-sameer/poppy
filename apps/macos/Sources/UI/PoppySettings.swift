@@ -9,6 +9,9 @@ public final class PoppySettings: ObservableObject {
     private static let maxParsesKey = "org.poppy.maxParses"
     private static let defaultLangKey = "org.poppy.defaultLanguage"
     private static let showTagsKey = "org.poppy.showUniMorphTags"
+    private static let debugModeKey = "org.poppy.debugMode"
+    /// Legacy key for the former standalone "Show Lookup Speed" toggle;
+    /// read once as a migration fallback for `debugMode`.
     private static let showLatencyKey = "org.poppy.showLatency"
     private static let showRibbonKey = "org.poppy.showSentenceRibbon"
 
@@ -41,9 +44,11 @@ public final class PoppySettings: ObservableObject {
         }
     }
 
-    @Published public var showLatency: Bool {
+    /// Gates diagnostic numbers in the popup (parse rank, confidence
+    /// percentage, lookup latency). Off by default.
+    @Published public var debugMode: Bool {
         didSet {
-            defaults.set(showLatency, forKey: Self.showLatencyKey)
+            defaults.set(debugMode, forKey: Self.debugModeKey)
         }
     }
 
@@ -61,7 +66,14 @@ public final class PoppySettings: ObservableObject {
 
         self.defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
         self.showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
-        self.showLatency = defaults.object(forKey: Self.showLatencyKey) as? Bool ?? true
+        if let storedDebug = defaults.object(forKey: Self.debugModeKey) as? Bool {
+            self.debugMode = storedDebug
+        } else if let legacyLatency = defaults.object(forKey: Self.showLatencyKey) as? Bool {
+            // Migrate an explicitly-set legacy "Show Lookup Speed" choice.
+            self.debugMode = legacyLatency
+        } else {
+            self.debugMode = false
+        }
         self.showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
     }
 
@@ -69,7 +81,7 @@ public final class PoppySettings: ObservableObject {
         maxParses = 5
         defaultLanguage = nil
         showUniMorphTags = true
-        showLatency = true
+        debugMode = false
         showSentenceRibbon = true
     }
 
@@ -173,7 +185,10 @@ public struct SettingsView: View {
 
                     Divider()
 
-                    Toggle("Show Lookup Speed", isOn: $settings.showLatency)
+                    Toggle("Debug Mode", isOn: $settings.debugMode)
+                    Text("Shows diagnostic numbers in the popup: parse rank (#1, #2, …), confidence %, and lookup latency.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
 
                     Divider()
 

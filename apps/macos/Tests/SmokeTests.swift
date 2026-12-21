@@ -201,6 +201,25 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 400), in: visible).width, 480)
     }
 
+    func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() {
+        let suite = "org.poppy.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Fresh installs: diagnostic numbers hidden by default.
+        XCTAssertFalse(PoppySettings(defaults: defaults).debugMode)
+
+        // An explicitly stored legacy "Show Lookup Speed" choice migrates.
+        defaults.set(true, forKey: "org.poppy.showLatency")
+        XCTAssertTrue(PoppySettings(defaults: defaults).debugMode)
+
+        // Explicitly turning Debug Mode off persists over the legacy value.
+        let settings = PoppySettings(defaults: defaults)
+        settings.debugMode = false
+        XCTAssertFalse(PoppySettings(defaults: defaults).debugMode)
+    }
+
     func testInvalidPacksDirectoryThrowsTypedMorphError() {
         XCTAssertThrowsError(try MorphEngineBridge(packsDir: "/nonexistent/poppy/packs")) { error in
             guard case MorphError.PackNotFound = error else {
