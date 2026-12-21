@@ -20,10 +20,14 @@ packs/*.pack/*.hfstol
 .DS_Store
 
 # Generated native bridge binaries & build dirs
+.build/
 apps/macos/.build/
 apps/macos/build/
 apps/macos/Frameworks/MorphCore.xcframework/
 apps/macos/Sources/Bridge/Generated/
+apps/ios/.build/
+apps/ios/Frameworks/MorphCore.xcframework/
+apps/ios/Sources/Bridge/Generated/
 apps/android/.gradle/
 apps/android/build/
 apps/android/app/build/
