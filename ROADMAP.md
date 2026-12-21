@@ -121,6 +121,37 @@ swift test --package-path apps/macos
 
 ---
 
+## Phase 5.1: Native-Grade Android Popup UX — Fluid, Edge-to-Edge Bottom Sheet
+
+**Goal:** Tighten the integration of the swipe-up popup/menu with the app so it feels native, fluid, and edge-to-edge: the sheet lives naturally in the app hierarchy with proper drag states, tracks the finger 1:1 with clean fling snapping, extends seamlessly behind system bars, and honors Android 14+ predictive back.
+
+**Dependencies / Ordering:**
+- Builds on Phase 5 (`MorphBottomSheet.kt`, translucent `ProcessTextActivity`); do not start before Phase 5 exit criteria pass.
+- Bump Material 3 to ≥ 1.3 **first** (predictive back + improved `ModalBottomSheet`) — before gesture/inset work.
+- Enable edge-to-edge **before** tuning `WindowInsets` (inset padding is meaningless until the layout actually draws behind the system bars).
+- Wire predictive back **last**, once sheet state (peek/expanded/half) is stable.
+
+### Deliverables
+- **Popup container & architecture** — `MorphBottomSheet.kt` on a native bottom-sheet pattern (Material 3 `ModalBottomSheet`, or custom `AnchoredDraggable` in Compose / `BottomSheetBehavior` + `BottomSheetDialogFragment` in XML Views) with a proper drag handle and peek/expanded states, so the popup lives naturally in the app hierarchy.
+- **Smooth gesture tracking & nested scrolling** — 1:1 finger tracking for the vertical swipe-up gesture; nested-scroll coordination so an upward swipe expands the sheet before scrolling inner content, and a downward swipe from the top of the list collapses the sheet in one continuous gesture; fling velocity passed to spring/tween animations so quick flicks snap cleanly open or closed.
+- **Edge-to-edge & system insets** — `enableEdgeToEdge()` with correct `WindowInsets` handling: the sheet background extends seamlessly behind the bottom navigation/gesture bar while interactive content remains padded above it; scrim styling and system-bar icon appearance (`isAppearanceLightNavigationBars`) synced with the active theme.
+- **Predictive back integration (Android 14+)** — edge-swipe back shrinks/previews and dismisses the popup cleanly (automatic on Material 3 `ModalBottomSheet` 1.3+, or `OnBackPressedCallback` with `handleOnBackProgressed` for custom sheets / Views).
+
+### Checkpoint Verification
+```bash
+(cd apps/android && ./gradlew assembleDebug testDebugUnitTest)
+```
+- Compose UI / gesture instrumentation tests for sheet state transitions (peek ↔ expanded), to the extent feasible.
+- On-device acceptance checks (below) on a real device with a gesture navigation bar.
+
+**Exit Criteria:**
+- **Velocity & continuity:** a fast upward flick snaps the sheet open smoothly — no stalling, no flickering.
+- **Nested-scroll handoff:** a continuous pull-down from a scrolled inner list reaches the list top and collapses the sheet in a single gesture.
+- **System bars:** the sheet background extends cleanly behind the gesture pill — no blank strip, no overlapping controls.
+- Phase 5 smoke checks (text-selection toolbar → popup in `< 50 ms`) remain unregressed.
+
+---
+
 ## Phase 6: English (`en`), Persian (`fa`), & Urdu (`ur`) Expansion + Full 5-Language Golden Pass
 
 **Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 50 cases in `tests/golden_tests.json`.
