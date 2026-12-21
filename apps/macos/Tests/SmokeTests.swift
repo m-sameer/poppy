@@ -308,6 +308,70 @@ final class SmokeTests: XCTestCase {
         )
     }
 
+    func testRibbonSurvivesOutOfVocabularyToken() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        let sentence = try bridge.analyzeSentence(
+            text: "Das Arbeitsvertragsrecht regelt Xyzzy.",
+            languageHint: .de,
+            maxParsesPerToken: 5
+        )
+        let oovIndex = try XCTUnwrap(
+            sentence.tokens.firstIndex(where: { $0.parses.isEmpty }),
+            "Expected an out-of-vocabulary token with no parses"
+        )
+
+        let viewModel = PopupViewModel()
+        let response = try bridge.analyze(surface: "Arbeitsvertragsrecht", languageHint: .de, maxParses: 5)
+        viewModel.present(response)
+        viewModel.attachSentence(sentence, selectedSurface: "Arbeitsvertragsrecht")
+        XCTAssertFalse(viewModel.sentenceTokens.isEmpty)
+
+        // Selecting the OOV token swaps in an empty-parses response but the
+        // word list must stay visible so the other words remain reachable.
+        viewModel.selectToken(at: oovIndex)
+        guard case .loaded(let swapped) = viewModel.status else {
+            return XCTFail("Expected loaded status after selecting the OOV token")
+        }
+        XCTAssertTrue(swapped.parses.isEmpty, "OOV token must have no parses")
+        XCTAssertEqual(viewModel.sentenceTokens.count, sentence.tokens.count)
+        XCTAssertEqual(viewModel.selectedTokenIndex, oovIndex)
+
+        // Cycling back to a known word restores its parses with the ribbon intact.
+        viewModel.selectToken(at: 0)
+        guard case .loaded(let restored) = viewModel.status else {
+            return XCTFail("Expected loaded status after re-selecting a known word")
+        }
+        XCTAssertFalse(restored.parses.isEmpty)
+        XCTAssertEqual(viewModel.sentenceTokens.count, sentence.tokens.count)
+    }
+
+    func testForcedRibbonFlagLifecycle() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        let sentence = try bridge.analyzeSentence(
+            text: "Das Arbeitsvertragsrecht regelt die Beziehungen.",
+            languageHint: .de,
+            maxParsesPerToken: 5
+        )
+        let response = try bridge.analyze(surface: "Arbeitsvertragsrecht", languageHint: .de, maxParses: 5)
+
+        let viewModel = PopupViewModel()
+        viewModel.present(response)
+        XCTAssertFalse(viewModel.ribbonForced)
+
+        // A multi-word selection forces the ribbon on.
+        viewModel.attachSentence(sentence, selectedSurface: "Arbeitsvertragsrecht", forced: true)
+        XCTAssertTrue(viewModel.ribbonForced)
+
+        // An ordinary contextual lookup does not.
+        viewModel.attachSentence(sentence, selectedSurface: "Arbeitsvertragsrecht")
+        XCTAssertFalse(viewModel.ribbonForced)
+
+        // A fresh lookup clears the flag (a later forced attach re-sets it).
+        viewModel.present(response)
+        XCTAssertFalse(viewModel.ribbonForced)
+        XCTAssertTrue(viewModel.sentenceTokens.isEmpty)
+    }
+
     func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

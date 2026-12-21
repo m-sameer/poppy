@@ -469,7 +469,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                 maxParsesPerToken: maxParses
             ) else { return }
             await MainActor.run { [weak self] in
-                self?.popupViewModel.attachSentence(sentence, selectedSurface: surface)
+                self?.popupViewModel.attachSentence(sentence, selectedSurface: surface, forced: force)
             }
         }
     }

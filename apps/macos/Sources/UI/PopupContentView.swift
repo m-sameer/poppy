@@ -19,6 +19,10 @@ public final class PopupViewModel: ObservableObject {
     @Published public var sentenceTokens: [TokenAnalysis] = []
     @Published public var selectedTokenIndex: Int = 0
     @Published public var sentenceText: String = ""
+    /// Set when the ribbon was attached for a multi-word selection: the
+    /// word list must stay visible regardless of the "Show Sentence Ribbon"
+    /// setting and even when the selected token has no parses.
+    @Published public var ribbonForced: Bool = false
 
     private var baseLanguageCandidates: [LanguageScore] = []
     private var baseElapsedUs: UInt64 = 0
@@ -41,6 +45,7 @@ public final class PopupViewModel: ObservableObject {
         self.sentenceTokens = []
         self.selectedTokenIndex = 0
         self.sentenceText = ""
+        self.ribbonForced = false
         self.baseLanguageCandidates = response.languageCandidates
         self.baseElapsedUs = response.elapsedUs
         self.status = .loaded(response)
@@ -48,14 +53,20 @@ public final class PopupViewModel: ObservableObject {
 
     /// Attaches asynchronously fetched sentence tokens (ribbon) to the
     /// already-presented single-word response, preselecting the token that
-    /// was originally looked up.
-    public func attachSentence(_ sentence: SentenceAnalysisResponse, selectedSurface: String) {
+    /// was originally looked up. A `forced` ribbon (multi-word selection)
+    /// stays visible regardless of the "Show Sentence Ribbon" setting.
+    public func attachSentence(
+        _ sentence: SentenceAnalysisResponse,
+        selectedSurface: String,
+        forced: Bool = false
+    ) {
         sentenceTokens = sentence.tokens
         sentenceText = sentence.text
         selectedTokenIndex =
             sentence.tokens.firstIndex(where: {
                 $0.surface == selectedSurface || $0.normalizedSurface == selectedSurface
             }) ?? 0
+        ribbonForced = forced
         onResize?()
     }
 
@@ -82,6 +93,7 @@ public final class PopupViewModel: ObservableObject {
         sentenceTokens = []
         selectedTokenIndex = 0
         sentenceText = ""
+        ribbonForced = false
         self.status = .error(
             title: title,
             detail: detail,
@@ -239,6 +251,11 @@ public struct PopupContentView: View {
                 .padding(.vertical, 4)
 
             case .loaded(let response):
+                // The ribbon must survive OOV tokens: a selected word with
+                // no parses is exactly when the other words need to stay
+                // reachable, so it renders in both loaded branches.
+                sentenceRibbon(response: response)
+
                 if response.parses.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("No morphological parses found")
@@ -339,23 +356,34 @@ public struct PopupContentView: View {
         }
     }
 
+    /// Sentence token ribbon (contextual lookups only): click any word of
+    /// the surrounding sentence to swap in its breakdown. Shown when the
+    /// setting allows it or the ribbon was forced (multi-word selection).
+    @ViewBuilder
+    private func sentenceRibbon(response: AnalysisResponse) -> some View {
+        if viewModel.sentenceTokens.count > 1,
+           viewModel.ribbonForced || settings.showSentenceRibbon
+        {
+            let language: Language? =
+                currentParse(in: response)?.language
+                    ?? response.languageCandidates.first?.language
+            if let language {
+                SentenceTokenRibbon(
+                    tokens: viewModel.sentenceTokens,
+                    selectedIndex: viewModel.selectedTokenIndex,
+                    language: language,
+                    sentenceText: viewModel.sentenceText,
+                    onSelectToken: { viewModel.selectToken(at: $0) }
+                )
+            }
+        }
+    }
+
     @ViewBuilder
     private func loadedBody(response: AnalysisResponse) -> some View {
         let parses = response.parses
         let safeIndex = min(max(0, viewModel.selectedParseIndex), parses.count - 1)
         let active = parses[safeIndex]
-
-        // Sentence token ribbon (contextual lookups only): click any word
-        // of the surrounding sentence to swap in its breakdown.
-        if settings.showSentenceRibbon && viewModel.sentenceTokens.count > 1 {
-            SentenceTokenRibbon(
-                tokens: viewModel.sentenceTokens,
-                selectedIndex: viewModel.selectedTokenIndex,
-                language: active.language,
-                sentenceText: viewModel.sentenceText,
-                onSelectToken: { viewModel.selectToken(at: $0) }
-            )
-        }
 
         // Ranked parse switcher when multiple candidates exist. Wraps to
         // multiple rows (no horizontal scrolling needed); ←/→ and ⌘1–⌘9
