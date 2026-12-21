@@ -1,11 +1,13 @@
 import AppKit
 import Carbon
+import QuartzCore
 import SwiftUI
 
 /// Non-activating floating `NSPanel` for displaying Poppy morphological analyses
 /// without stealing focus from the user's active application (`SPEC.md §8.1`).
 public final class FloatingPanel: NSPanel {
     public var isPinned: Bool = false
+    private var pendingDismissToken: UUID?
     private var globalMouseMonitor: Any?
     private var globalKeyMonitor: Any?
     private var localKeyMonitor: Any?
@@ -55,8 +57,13 @@ public final class FloatingPanel: NSPanel {
     }
 
     /// Positions the panel near `anchorRect`, clamped to the active screen's `visibleFrame`,
-    /// and shows it without activating the Poppy app.
+    /// and shows it without activating the Poppy app. First appearance fades/rises
+    /// in over 0.18s (skipped under Reduce Motion); re-showing an already-visible
+    /// panel (new lookup) just repositions it instantly.
     public func show(near anchorRect: CGRect) {
+        pendingDismissToken = nil
+        let wasVisible = isVisible
+
         let fittingSize = contentView?.fittingSize ?? NSSize(width: 440, height: 220)
         let panelSize = NSSize(
             width: max(360, min(520, fittingSize.width)),
@@ -71,14 +78,62 @@ public final class FloatingPanel: NSPanel {
             visibleFrame: visibleFrame
         )
 
-        setFrame(NSRect(origin: origin, size: panelSize), display: true)
-        orderFrontRegardless()
+        if wasVisible {
+            alphaValue = 1
+            setFrame(NSRect(origin: origin, size: panelSize), display: true)
+            orderFrontRegardless()
+        } else if Self.prefersReducedMotion {
+            alphaValue = 1
+            setFrame(NSRect(origin: origin, size: panelSize), display: true)
+            orderFrontRegardless()
+        } else {
+            // Fade in while rising 6pt into place.
+            let startOrigin = CGPoint(x: origin.x, y: origin.y - 6)
+            setFrame(NSRect(origin: startOrigin, size: panelSize), display: false)
+            alphaValue = 0
+            orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().alphaValue = 1
+                animator().setFrameOrigin(origin)
+            }
+        }
         installDismissMonitors()
     }
 
     public func dismiss() {
         removeDismissMonitors()
-        orderOut(nil)
+        guard isVisible else {
+            orderOut(nil)
+            return
+        }
+        if Self.prefersReducedMotion {
+            alphaValue = 1
+            orderOut(nil)
+            return
+        }
+        // Fade out (0.12s), then hide. A show() before completion cancels
+        // the hide via the token check.
+        let token = UUID()
+        pendingDismissToken = token
+        NSAnimationContext.runAnimationGroup(
+            { context in
+                context.duration = 0.12
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                animator().alphaValue = 0
+            },
+            completionHandler: { [weak self] in
+                guard let self, self.pendingDismissToken == token else { return }
+                self.orderOut(nil)
+                self.alphaValue = 1
+                self.pendingDismissToken = nil
+            }
+        )
+    }
+
+    private static var prefersReducedMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     // MARK: - Dismiss Event Monitors

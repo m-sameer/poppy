@@ -41,6 +41,28 @@ public final class PopupViewModel: ObservableObject {
         isPinned.toggle()
         onTogglePin?(isPinned)
     }
+
+    /// Selects a ranked parse by index, clamped to the loaded parses.
+    /// No-op (stays at 0) when nothing is loaded.
+    public func selectParse(at index: Int) {
+        guard case .loaded(let response) = status, !response.parses.isEmpty else {
+            selectedParseIndex = 0
+            return
+        }
+        selectedParseIndex = min(max(0, index), response.parses.count - 1)
+    }
+
+    /// Advances to the next ranked parse, wrapping from last to first.
+    public func selectNextParse() {
+        guard case .loaded(let response) = status, !response.parses.isEmpty else { return }
+        selectParse(at: (selectedParseIndex + 1) % response.parses.count)
+    }
+
+    /// Goes back to the previous ranked parse, wrapping from first to last.
+    public func selectPreviousParse() {
+        guard case .loaded(let response) = status, !response.parses.isEmpty else { return }
+        selectParse(at: (selectedParseIndex - 1 + response.parses.count) % response.parses.count)
+    }
 }
 
 /// Main SwiftUI view hosted inside `FloatingPanel` (`SPEC.md §8.1`, `§8.3`).
@@ -59,6 +81,9 @@ public struct PopupContentView: View {
 
             Divider()
 
+            // Scrollable body: long parses (etymology / literary examples)
+            // scroll instead of being clipped at the panel's 520pt cap.
+            ScrollView(.vertical, showsIndicators: true) {
             switch viewModel.status {
             case .idle:
                 Text("Select a word and press ⌘⇧D to analyze.")
@@ -110,6 +135,8 @@ public struct PopupContentView: View {
                     loadedBody(response: response)
                 }
             }
+            }
+            .frame(maxHeight: 440)
         }
         .padding(14)
         .frame(width: 440, alignment: .topLeading)
@@ -161,6 +188,7 @@ public struct PopupContentView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Quick Guide")
+                .accessibilityLabel("Quick Guide")
             }
 
             if let onOpenSettings = viewModel.onOpenSettings {
@@ -171,6 +199,7 @@ public struct PopupContentView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Settings")
+                .accessibilityLabel("Settings")
             }
 
             Button(action: { viewModel.togglePin() }) {
@@ -180,6 +209,7 @@ public struct PopupContentView: View {
             }
             .buttonStyle(.plain)
             .help(viewModel.isPinned ? "Unpin popup" : "Pin popup")
+            .accessibilityLabel(viewModel.isPinned ? "Unpin popup" : "Pin popup")
 
             Button(action: { viewModel.onDismiss?() }) {
                 Image(systemName: "xmark.circle.fill")
@@ -188,6 +218,7 @@ public struct PopupContentView: View {
             }
             .buttonStyle(.plain)
             .help("Dismiss (Esc)")
+            .accessibilityLabel("Dismiss popup")
         }
     }
 
@@ -203,7 +234,7 @@ public struct PopupContentView: View {
                 HStack(spacing: 6) {
                     ForEach(Array(parses.enumerated()), id: \.offset) { index, parse in
                         let isSelected = index == safeIndex
-                        Button(action: { viewModel.selectedParseIndex = index }) {
+                        Button(action: { viewModel.selectParse(at: index) }) {
                             HStack(spacing: 4) {
                                 Text("#\(parse.rank)")
                                     .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -224,6 +255,9 @@ public struct PopupContentView: View {
                         .buttonStyle(.plain)
                     }
                 }
+            }
+            .background {
+                parseKeyboardShortcuts(count: parses.count)
             }
         }
 
@@ -300,6 +334,28 @@ public struct PopupContentView: View {
         if let ex = active.literaryExamples.first {
             LiteraryExampleCard(example: ex, language: active.language)
         }
+    }
+
+    /// Invisible keyboard shortcuts (active while the panel is the key
+    /// window, e.g. after clicking into it): ←/→ cycle ranked parses and
+    /// ⌘1…⌘9 jump directly. Logical order (rank order) is used for every
+    /// language, including RTL.
+    @ViewBuilder
+    private func parseKeyboardShortcuts(count: Int) -> some View {
+        let digitKeys: [KeyEquivalent] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        ZStack {
+            Button("") { viewModel.selectPreviousParse() }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { viewModel.selectNextParse() }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+            ForEach(1...min(9, count), id: \.self) { number in
+                Button("") { viewModel.selectParse(at: number - 1) }
+                    .keyboardShortcut(digitKeys[number - 1], modifiers: [.command])
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private func currentParse(in response: AnalysisResponse) -> CandidateParse? {

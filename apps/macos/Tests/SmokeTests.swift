@@ -119,6 +119,32 @@ final class SmokeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(origin.y, 60)
     }
 
+    func testPopupParseCyclingWrapsAndClamps() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        let response = try bridge.analyze(surface: "وبكتابهم", languageHint: .ar, maxParses: 5)
+        XCTAssertGreaterThan(response.parses.count, 1, "Expected multiple Arabic parses to cycle through")
+
+        let viewModel = PopupViewModel()
+        // Cycling with nothing loaded is a no-op staying at index 0.
+        viewModel.selectNextParse()
+        XCTAssertEqual(viewModel.selectedParseIndex, 0)
+
+        viewModel.present(response)
+        XCTAssertEqual(viewModel.selectedParseIndex, 0)
+        viewModel.selectNextParse()
+        XCTAssertEqual(viewModel.selectedParseIndex, 1)
+        viewModel.selectPreviousParse()
+        XCTAssertEqual(viewModel.selectedParseIndex, 0)
+        // Wraps from first back to last.
+        viewModel.selectPreviousParse()
+        XCTAssertEqual(viewModel.selectedParseIndex, response.parses.count - 1)
+        // Direct selection clamps into range.
+        viewModel.selectParse(at: 999)
+        XCTAssertEqual(viewModel.selectedParseIndex, response.parses.count - 1)
+        viewModel.selectParse(at: -5)
+        XCTAssertEqual(viewModel.selectedParseIndex, 0)
+    }
+
     func testInvalidPacksDirectoryThrowsTypedMorphError() {
         XCTAssertThrowsError(try MorphEngineBridge(packsDir: "/nonexistent/poppy/packs")) { error in
             guard case MorphError.PackNotFound = error else {

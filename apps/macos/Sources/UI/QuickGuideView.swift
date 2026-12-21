@@ -26,6 +26,7 @@ public struct QuickGuideView: View {
                         stepRow("1", "Highlight any word in Safari, Preview, Notes, or any other app.")
                         stepRow("2", "Press \(hotkeyDisplay) to open Poppy's floating breakdown.")
                         stepRow("3", "Click the pin icon to keep the popup open, or press Esc to dismiss it.")
+                        stepRow("4", "With the popup focused, use ← / → to cycle ranked parses, or ⌘1–⌘9 to jump straight to one.")
                     }
                     .padding(6)
                 }
