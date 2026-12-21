@@ -29,8 +29,15 @@ done
 
 # Ad-hoc sign the bundle with its CFBundleIdentifier so Info.plist is bound
 # and macOS TCC (Accessibility permission) can reliably match the running app.
-echo "==> Code-signing $APP_BUNDLE (ad-hoc, identifier org.poppy.macos)"
-codesign --force --deep --sign - --identifier org.poppy.macos "$APP_BUNDLE"
+# The designated requirement is identifier-based (not the default cdhash):
+# ad-hoc builds otherwise get a new cdhash every rebuild, silently
+# invalidating the user's Accessibility grant after each reinstall
+# (Settings still shows Poppy enabled, but AXIsProcessTrusted fails).
+echo "==> Code-signing $APP_BUNDLE (ad-hoc, identifier org.poppy.macos, stable DR)"
+REQ_FILE="$(mktemp /tmp/poppy-designated-req.XXXXXX)"
+trap 'rm -f "$REQ_FILE"' EXIT
+printf 'designated => identifier "org.poppy.macos"\n' > "$REQ_FILE"
+codesign --force --deep --sign - --identifier org.poppy.macos -r "$REQ_FILE" "$APP_BUNDLE"
 
 echo "==> Bundled: $APP_BUNDLE"
 echo "    Launch with: open \"$APP_BUNDLE\""
