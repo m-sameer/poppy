@@ -25,6 +25,9 @@ public final class PopupViewModel: ObservableObject {
 
     public var onTogglePin: ((Bool) -> Void)?
     public var onDismiss: (() -> Void)?
+    /// Called when displayed content height changes after first show
+    /// (ribbon attach, token switch) so the panel can refit its frame.
+    public var onResize: (() -> Void)?
     public var onOpenAccessibilitySettings: (() -> Void)?
     public var onOpenGuide: (() -> Void)?
     public var onOpenSettings: (() -> Void)?
@@ -53,6 +56,7 @@ public final class PopupViewModel: ObservableObject {
             sentence.tokens.firstIndex(where: {
                 $0.surface == selectedSurface || $0.normalizedSurface == selectedSurface
             }) ?? 0
+        onResize?()
     }
 
     /// Swaps the displayed response to the tapped ribbon token's parses.
@@ -71,6 +75,7 @@ public final class PopupViewModel: ObservableObject {
                 elapsedUs: baseElapsedUs
             )
         )
+        onResize?()
     }
 
     public func presentError(title: String, detail: String, showAccessibilityAction: Bool = false) {
@@ -112,6 +117,50 @@ public final class PopupViewModel: ObservableObject {
     }
 }
 
+/// Minimal left-to-right wrapping layout (rows wrap when they exceed the
+/// proposed width). Used for the ranked-parse switcher so every candidate
+/// stays visible and clickable without horizontal scrolling (a horizontal
+/// strip inside the vertical body scroller does not reliably scroll).
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var totalHeight: CGFloat = 0
+        var rowWidth: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if rowWidth > 0 && rowWidth + spacing + size.width > maxWidth {
+                totalHeight += rowHeight + spacing
+                rowWidth = 0
+                rowHeight = 0
+            }
+            rowWidth += (rowWidth > 0 ? spacing : 0) + size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+        totalHeight += rowHeight
+        return CGSize(width: proposal.width ?? rowWidth, height: totalHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + spacing + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
 /// Main SwiftUI view hosted inside `FloatingPanel` (`SPEC.md §8.1`, `§8.3`).
 public struct PopupContentView: View {
     @ObservedObject public var viewModel: PopupViewModel
@@ -129,7 +178,7 @@ public struct PopupContentView: View {
             Divider()
 
             // Scrollable body: long parses (etymology / literary examples)
-            // scroll instead of being clipped at the panel's 520pt cap.
+            // scroll instead of being clipped at the panel's height cap.
             ScrollView(.vertical, showsIndicators: true) {
             switch viewModel.status {
             case .idle:
@@ -183,10 +232,10 @@ public struct PopupContentView: View {
                 }
             }
             }
-            .frame(maxHeight: 440)
+            .frame(maxHeight: 520)
         }
         .padding(14)
-        .frame(width: 440, alignment: .topLeading)
+        .frame(width: 480, alignment: .topLeading)
         .background(.regularMaterial)
     }
 
@@ -287,34 +336,35 @@ public struct PopupContentView: View {
             )
         }
 
-        // Ranked parse switcher when multiple candidates exist.
+        // Ranked parse switcher when multiple candidates exist. Wraps to
+        // multiple rows (no horizontal scrolling needed); ←/→ and ⌘1–⌘9
+        // keyboard shortcuts are attached below.
         if parses.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Array(parses.enumerated()), id: \.offset) { index, parse in
-                        let isSelected = index == safeIndex
-                        Button(action: { viewModel.selectParse(at: index) }) {
-                            HStack(spacing: 4) {
-                                Text("#\(parse.rank)")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                Text(BiDiFormatting.isolate(parse.lemma))
-                                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                                Text(posShortName(parse.pos))
-                                    .font(.system(size: 9, weight: .medium))
-                                    .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
-                            )
-                            .foregroundColor(isSelected ? .white : .primary)
+            FlowLayout(spacing: 6) {
+                ForEach(Array(parses.enumerated()), id: \.offset) { index, parse in
+                    let isSelected = index == safeIndex
+                    Button(action: { viewModel.selectParse(at: index) }) {
+                        HStack(spacing: 4) {
+                            Text("#\(parse.rank)")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            Text(BiDiFormatting.isolate(parse.lemma))
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                            Text(posShortName(parse.pos))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                        )
+                        .foregroundColor(isSelected ? .white : .primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 parseKeyboardShortcuts(count: parses.count)
             }

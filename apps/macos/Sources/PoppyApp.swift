@@ -53,6 +53,9 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         popupViewModel.onDismiss = { [weak self] in
             self?.floatingPanel?.dismiss()
         }
+        popupViewModel.onResize = { [weak self] in
+            self?.floatingPanel?.refitPreservingPosition()
+        }
         popupViewModel.onOpenAccessibilitySettings = {
             _ = AccessibilityCapture.isAccessibilityTrusted(prompt: true)
             AccessibilityCapture.openAccessibilitySettings()
@@ -483,12 +486,9 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
 
         let effectiveLanguageHint = languageHint ?? settings.defaultLanguage
         let maxParses = UInt8(clamping: settings.maxParses)
-        let delayMs = settings.popupDelayMs
 
         popupViewModel.status = .loading(surface: surface)
-        if delayMs == 0 {
-            floatingPanel?.show(near: anchorRect)
-        }
+        floatingPanel?.show(near: anchorRect)
 
         Task { @MainActor [weak self] in
             async let analysisTask: Result<AnalysisResponse, Error> = Task.detached(
@@ -516,10 +516,6 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                     return .failure(error)
                 }
             }.value
-
-            if delayMs > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
-            }
 
             let analysisResult = await analysisTask
             guard let self else { return }

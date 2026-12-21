@@ -13,7 +13,7 @@ func assertCheck(_ condition: @autoclosure () -> Bool, _ message: String) {
 
 /// Renders a SwiftUI view into an offscreen `NSBitmapImageRep` to verify layout & snapshot integrity.
 @MainActor
-func renderSnapshot<V: View>(of view: V, width: CGFloat = 440) -> NSBitmapImageRep? {
+func renderSnapshot<V: View>(of view: V, width: CGFloat = 480) -> NSBitmapImageRep? {
     let hosting = NSHostingView(rootView: view)
     let fitting = hosting.fittingSize
     let size = NSSize(width: width, height: max(120, fitting.height))

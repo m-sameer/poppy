@@ -14,7 +14,7 @@ public final class FloatingPanel: NSPanel {
 
     public init(contentView: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 220),
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 220),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -64,14 +64,11 @@ public final class FloatingPanel: NSPanel {
         pendingDismissToken = nil
         let wasVisible = isVisible
 
-        let fittingSize = contentView?.fittingSize ?? NSSize(width: 440, height: 220)
-        let panelSize = NSSize(
-            width: max(360, min(520, fittingSize.width)),
-            height: max(140, min(520, fittingSize.height))
-        )
+        let fittingSize = contentView?.fittingSize ?? NSSize(width: 480, height: 220)
 
         let targetScreen = Self.screenContaining(rect: anchorRect) ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let panelSize = Self.clampedSize(for: fittingSize, in: visibleFrame)
         let origin = Self.clampedOrigin(
             anchorRect: anchorRect,
             panelSize: panelSize,
@@ -100,6 +97,51 @@ public final class FloatingPanel: NSPanel {
             }
         }
         installDismissMonitors()
+    }
+
+    /// Clamps a fitting size to comfortable panel bounds that also fit
+    /// the target screen's visible frame.
+    private static func clampedSize(for fitting: NSSize, in visibleFrame: CGRect) -> NSSize {
+        let maxWidth = min(560, max(360, visibleFrame.width - 40))
+        let maxHeight = min(640, max(320, visibleFrame.height - 40))
+        return NSSize(
+            width: max(360, min(maxWidth, fitting.width)),
+            height: max(140, min(maxHeight, fitting.height))
+        )
+    }
+
+    /// Recomputes the panel frame from the content's current fitting size
+    /// (e.g. after the sentence ribbon attaches or the selected token
+    /// changes), keeping the top edge anchored and the panel on-screen.
+    /// Animated unless Reduce Motion is preferred.
+    public func refitPreservingPosition() {
+        guard isVisible else { return }
+        let fittingSize = contentView?.fittingSize ?? frame.size
+        let targetScreen = Self.screenContaining(rect: frame) ?? NSScreen.main ?? NSScreen.screens.first
+        let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let newSize = Self.clampedSize(for: fittingSize, in: visibleFrame)
+        if abs(newSize.width - frame.width) < 1 && abs(newSize.height - frame.height) < 1 {
+            return
+        }
+        let margin: CGFloat = 10
+        let originX = min(
+            max(frame.midX - newSize.width / 2, visibleFrame.minX + margin),
+            max(visibleFrame.minX + margin, visibleFrame.maxX - newSize.width - margin)
+        )
+        let originY = min(
+            max(frame.maxY - newSize.height, visibleFrame.minY + margin),
+            max(visibleFrame.minY + margin, visibleFrame.maxY - newSize.height - margin)
+        )
+        let newFrame = NSRect(x: originX, y: originY, width: newSize.width, height: newSize.height)
+        if Self.prefersReducedMotion {
+            setFrame(newFrame, display: true)
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.15
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animator().setFrame(newFrame, display: true)
+            }
+        }
     }
 
     public func dismiss() {

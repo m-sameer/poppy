@@ -3,12 +3,9 @@ import SwiftUI
 
 /// User-configurable preferences for the macOS Poppy app, persisted in `UserDefaults`.
 public final class PoppySettings: ObservableObject {
-    public static let minPopupDelayMs = 0
-    public static let maxPopupDelayMs = 1000
     public static let minMaxParses = 1
     public static let maxMaxParses = 10
 
-    private static let delayKey = "org.poppy.popupDelayMs"
     private static let maxParsesKey = "org.poppy.maxParses"
     private static let defaultLangKey = "org.poppy.defaultLanguage"
     private static let showTagsKey = "org.poppy.showUniMorphTags"
@@ -16,17 +13,6 @@ public final class PoppySettings: ObservableObject {
     private static let showRibbonKey = "org.poppy.showSentenceRibbon"
 
     private let defaults: UserDefaults
-
-    @Published public var popupDelayMs: Int {
-        didSet {
-            let clamped = min(max(popupDelayMs, Self.minPopupDelayMs), Self.maxPopupDelayMs)
-            if clamped != popupDelayMs {
-                popupDelayMs = clamped
-                return
-            }
-            defaults.set(clamped, forKey: Self.delayKey)
-        }
-    }
 
     @Published public var maxParses: Int {
         didSet {
@@ -70,9 +56,6 @@ public final class PoppySettings: ObservableObject {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
-        let storedDelay = defaults.object(forKey: Self.delayKey) as? Int ?? 0
-        self.popupDelayMs = min(max(storedDelay, Self.minPopupDelayMs), Self.maxPopupDelayMs)
-
         let storedMax = defaults.object(forKey: Self.maxParsesKey) as? Int ?? 5
         self.maxParses = min(max(storedMax, Self.minMaxParses), Self.maxMaxParses)
 
@@ -83,7 +66,6 @@ public final class PoppySettings: ObservableObject {
     }
 
     public func resetToDefaults() {
-        popupDelayMs = 0
         maxParses = 5
         defaultLanguage = nil
         showUniMorphTags = true
@@ -139,34 +121,6 @@ public struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Poppy Settings")
                 .font(.title2.bold())
-
-            GroupBox("Popup Timing") {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Popup Appearance Delay")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(settings.popupDelayMs == 0 ? "Instant" : "\(settings.popupDelayMs) ms")
-                            .font(.system(.subheadline, design: .monospaced))
-                            .foregroundColor(.accentColor)
-                    }
-
-                    Slider(
-                        value: Binding(
-                            get: { Double(settings.popupDelayMs) },
-                            set: { settings.popupDelayMs = Int(($0 / 50.0).rounded()) * 50 }
-                        ),
-                        in: Double(PoppySettings.minPopupDelayMs)...Double(PoppySettings.maxPopupDelayMs),
-                        step: 50
-                    )
-
-                    Text("Controls how soon the floating popup appears after pressing the lookup hotkey. Analysis runs in the background while waiting.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(6)
-            }
 
             GroupBox("Analysis") {
                 VStack(alignment: .leading, spacing: 10) {
