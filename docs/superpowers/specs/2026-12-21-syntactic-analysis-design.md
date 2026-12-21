@@ -152,8 +152,8 @@ morph-core (pure Rust):
 
 ## 6. Verification & Gates (AGENTS.md §5, exact)
 
-Per phase, the applicable suite from AGENTS.md "Build & Verification Commands" is run
-and its output reported (canonical list — do not drift from it):
+Per phase, the applicable project verification suite is run and its exact output
+reported (also recorded in the per-directory `AGENTS.md` files):
 
 - **Rust check & test:** `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - **Golden oracle:** `./scripts/run-golden-tests.sh` (new `syntax-*` cases are
