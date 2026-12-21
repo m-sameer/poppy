@@ -28,6 +28,9 @@ let package = Package(
         .library(name: "PoppyCore", targets: ["PoppyCore"]),
         .library(name: "PoppyBridge", targets: ["PoppyBridge"]),
         .executable(name: "Poppy", targets: ["Poppy"]),
+        .executable(name: "PoppyShareExtension", targets: ["PoppyShareExtension"]),
+        .executable(name: "PoppyActionExtension", targets: ["PoppyActionExtension"]),
+        .executable(name: "PoppyWidgetExtension", targets: ["PoppyWidgetExtension"]),
         .executable(name: "PoppyIOSSmokeRunner", targets: ["PoppyIOSSmokeRunner"]),
     ],
     targets: [
@@ -58,6 +61,35 @@ let package = Package(
             name: "Poppy",
             dependencies: ["PoppyCore", "PoppyBridge"],
             path: "Sources/Poppy"
+        ),
+
+        // --- Shared Share/Action extension UI (thin; analysis stays in morph-core) ---
+        .target(
+            name: "PoppyExtensionCore",
+            dependencies: ["PoppyCore", "PoppyBridge"],
+            path: "Sources/PoppyExtensionCore"
+        ),
+
+        // --- Share extension appex binary (NSExtensionMain entry; assembled
+        //     into PlugIns/ by scripts/build-ios.sh) ---
+        .executableTarget(
+            name: "PoppyShareExtension",
+            dependencies: ["PoppyExtensionCore"],
+            path: "Sources/PoppyShareExtension"
+        ),
+
+        // --- Action extension appex binary (same shared UI, ui-services point) ---
+        .executableTarget(
+            name: "PoppyActionExtension",
+            dependencies: ["PoppyExtensionCore"],
+            path: "Sources/PoppyActionExtension"
+        ),
+
+        // --- Today widget appex binary (@main WidgetBundle) ---
+        .executableTarget(
+            name: "PoppyWidgetExtension",
+            dependencies: ["PoppyCore"],
+            path: "Sources/PoppyWidgetExtension"
         ),
 
         // --- Host smoke runner: opens the repo's packs/ and runs 12-language checks. ---

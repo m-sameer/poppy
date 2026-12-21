@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WidgetKit
 import PoppyCore
 import PoppyBridge
 
@@ -20,6 +21,9 @@ public final class AnalysisViewModel: ObservableObject {
     /// coordinator currently has open — the engine may be re-opened from the Packs tab.
     private let coordinator: AppCoordinator
     private let queue = DispatchQueue(label: "org.poppy.ios.analysis", qos: .userInitiated)
+    /// Shared recent-lookups history (app-group suite; also read by the
+    /// future Share extension and Today widget).
+    private let recentLookups = RecentLookupStore()
 
     init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
@@ -28,6 +32,15 @@ public final class AnalysisViewModel: ObservableObject {
     public func present(_ response: AnalysisResponse) {
         self.selectedParseIndex = 0
         self.status = .loaded(response)
+        if let top = response.parses.first {
+            recentLookups.record(
+                surface: response.querySurface,
+                language: top.language,
+                lemma: top.lemma
+            )
+            // Keep the Today widget's recent-lookups timeline fresh.
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// Analyzes `surface` on a background queue and publishes the result on the main actor.

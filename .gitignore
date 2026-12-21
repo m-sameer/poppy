@@ -26,6 +26,7 @@ apps/macos/build/
 apps/macos/Frameworks/MorphCore.xcframework/
 apps/macos/Sources/Bridge/Generated/
 apps/ios/.build/
+apps/ios/build/
 apps/ios/Frameworks/MorphCore.xcframework/
 apps/ios/Sources/Bridge/Generated/
 apps/android/.gradle/

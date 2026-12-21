@@ -175,6 +175,56 @@ swift build --package-path apps/ios \
   --swift-sdk arm64-apple-ios17.0-simulator \
   --product Poppy
 
+echo "==> Building Share/Action/Widget extension appexes on the simulator"
+for ext in PoppyShareExtension PoppyActionExtension PoppyWidgetExtension; do
+  swift build --package-path apps/ios \
+    --swift-sdk arm64-apple-ios17.0-simulator \
+    --product "$ext"
+done
+
+echo "==> Assembling Poppy.app bundle for the simulator"
+# SPM produces a bare executable; an installable .app needs Info.plist,
+# PkgInfo, and (critically) a compiled launch screen: without
+# UILaunchStoryboardName, iOS 27 runs the app in a letterboxed
+# compatibility window instead of edge-to-edge fullscreen (verified on
+# the iPhone 17e simulator, 2026-12-21).
+APP_DIR="$REPO_ROOT/apps/ios/build/Poppy.app"
+SIM_BIN="$(find "$REPO_ROOT/apps/ios/.build" -type f -name Poppy -path '*iphonesimulator*' | head -n 1)"
+if [[ -z "$SIM_BIN" ]]; then
+  echo "ERROR: simulator Poppy executable not found under apps/ios/.build" >&2
+  exit 1
+fi
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR"
+cp "$SIM_BIN" "$APP_DIR/Poppy"
+cp "$REPO_ROOT/apps/ios/Resources/Info.plist" "$APP_DIR/Info.plist"
+printf 'APPL????' > "$APP_DIR/PkgInfo"
+ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" \
+  "$REPO_ROOT/apps/ios/Resources/LaunchScreen.storyboard"
+
+# Embed the Share/Action appexes (signed first; the app signature below
+# then seals PlugIns without re-signing the nested bundles).
+mkdir -p "$APP_DIR/PlugIns"
+for ext in PoppyShareExtension PoppyActionExtension PoppyWidgetExtension; do
+  EXT_DIR="$APP_DIR/PlugIns/$ext.appex"
+  EXT_BIN="$(find "$REPO_ROOT/apps/ios/.build" -type f -name "$ext" -path '*iphonesimulator*' | head -n 1)"
+  if [[ -z "$EXT_BIN" ]]; then
+    echo "ERROR: $ext executable not found under apps/ios/.build" >&2
+    exit 1
+  fi
+  mkdir -p "$EXT_DIR"
+  cp "$EXT_BIN" "$EXT_DIR/$ext"
+  cp "$REPO_ROOT/apps/ios/Resources/$ext-Info.plist" "$EXT_DIR/Info.plist"
+  printf 'APPL????' > "$EXT_DIR/PkgInfo"
+  codesign --force --sign - \
+    --entitlements "$REPO_ROOT/apps/ios/Resources/Poppy.entitlements" \
+    "$EXT_DIR"
+done
+
+codesign --force --sign - \
+  --entitlements "$REPO_ROOT/apps/ios/Resources/Poppy.entitlements" \
+  "$APP_DIR"
+
 echo "==> Done: $XCFRAMEWORK_DIR"
-echo "    Simulator app at:"
-find "$REPO_ROOT/apps/ios/.build" -type f -name Poppy -path '*iphonesimulator*' -exec ls -la {} \;
+echo "    Simulator app bundle: $APP_DIR"
+ls -la "$APP_DIR"

@@ -197,4 +197,59 @@ final class PoppyCoreTests: XCTestCase {
         XCTAssertEqual(PackValidator.packDirectoryName(for: "de"), "de.pack")
         XCTAssertEqual(PackValidator.packDirectoryName(for: "!!"), "unknown.pack")
     }
+
+    // MARK: - Recent lookups store (app-group shared history)
+
+    private func isolatedRecentStore() -> RecentLookupStore {
+        let suite = "org.poppy.tests.\(UUID().uuidString)"
+        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        return RecentLookupStore(suiteName: suite)
+    }
+
+    func testRecentLookupsMostRecentFirstAndDedupes() {
+        let store = isolatedRecentStore()
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        store.record(surface: "Arbeit", language: .de, lemma: "Arbeit", timestamp: t0)
+        store.record(surface: "وبكتابهم", language: .ar, lemma: "كاتب", timestamp: t0.addingTimeInterval(10))
+        // Same surface+language (different case/whitespace) moves to front, no duplicate.
+        store.record(surface: "  arbeit ", language: .de, lemma: "Arbeit-neu", timestamp: t0.addingTimeInterval(20))
+
+        let recent = store.recent()
+        XCTAssertEqual(recent.count, 2)
+        XCTAssertEqual(recent.first?.surface, "arbeit", "latest trimmed surface form wins on dedupe")
+        XCTAssertEqual(recent.first?.lemma, "Arbeit-neu")
+        XCTAssertEqual(recent.first?.languageCode, "de")
+        XCTAssertEqual(recent.last?.languageCode, "ar")
+    }
+
+    func testRecentLookupsCapAndPersistenceAndClear() {
+        let suite = "org.poppy.tests.\(UUID().uuidString)"
+        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        let store = RecentLookupStore(suiteName: suite)
+        for i in 0..<25 {
+            store.record(surface: "word\(i)", language: .en, lemma: "lemma\(i)")
+        }
+        XCTAssertEqual(store.recent().count, RecentLookupStore.maxEntries)
+        XCTAssertEqual(store.recent().first?.surface, "word24")
+
+        // A fresh store over the same suite sees the persisted history.
+        let reopened = RecentLookupStore(suiteName: suite)
+        XCTAssertEqual(reopened.recent().count, RecentLookupStore.maxEntries)
+
+        reopened.clear()
+        XCTAssertTrue(reopened.recent().isEmpty)
+    }
+
+    func testRecentLookupsIgnoreBlankAndTolerateCorruptData() {
+        let suite = "org.poppy.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let store = RecentLookupStore(suiteName: suite)
+
+        store.record(surface: "   ", language: .de, lemma: "x")
+        XCTAssertTrue(store.recent().isEmpty)
+
+        defaults.set(Data([0x00, 0xFF, 0x42]), forKey: RecentLookupStore.storageKey)
+        XCTAssertTrue(store.recent().isEmpty, "corrupt data must decode as empty history, not crash")
+    }
 }
