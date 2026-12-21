@@ -26,33 +26,32 @@ public struct SentenceTokenRibbon: View {
     public var body: some View {
         let direction = BiDiFormatting.layoutDirection(for: language, surface: sentenceText)
 
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(tokens.enumerated()), id: \.offset) { idx, tok in
-                    let isSelected = idx == selectedIndex
-                    Button(action: { onSelectToken(idx) }) {
-                        Text(BiDiFormatting.isolate(tok.surface))
-                            .font(
-                                BiDiFormatting.surfaceFont(
-                                    for: language,
-                                    size: 13,
-                                    weight: isSelected ? .bold : .medium,
-                                    surface: tok.surface
-                                )
+        // Wrapping token flow (no horizontal scrolling — unreliable
+        // inside the vertical body scroller on macOS).
+        FlowLayout(spacing: 6, isRightToLeft: direction == .rightToLeft) {
+            ForEach(Array(tokens.enumerated()), id: \.offset) { idx, tok in
+                let isSelected = idx == selectedIndex
+                Button(action: { onSelectToken(idx) }) {
+                    Text(BiDiFormatting.isolate(tok.surface))
+                        .font(
+                            BiDiFormatting.surfaceFont(
+                                for: language,
+                                size: 13,
+                                weight: isSelected ? .bold : .medium,
+                                surface: tok.surface
                             )
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
-                            )
-                            .foregroundColor(isSelected ? .white : .primary)
-                    }
-                    .buttonStyle(.plain)
+                        )
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                        )
+                        .foregroundColor(isSelected ? .white : .primary)
                 }
+                .buttonStyle(.plain)
             }
-            .padding(.vertical, 2)
         }
-        .environment(\.layoutDirection, direction)
+        .padding(.vertical, 2)
     }
 }

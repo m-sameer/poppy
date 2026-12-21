@@ -266,21 +266,20 @@ public struct MorphemeChipBar: View {
         let sampleSurface = morphemes.first(where: { !$0.surface.isEmpty })?.surface
         let direction = BiDiFormatting.layoutDirection(for: language, surface: sampleSurface)
 
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .center, spacing: 6) {
-                ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
-                    switch slot {
-                    case .single(let morpheme):
-                        SingleMorphemeChip(morpheme: morpheme, language: language)
-                    case .stackedRootPattern(let root, let pattern):
-                        StackedRootPatternChip(root: root, pattern: pattern, language: language)
-                    }
+        // Wrapping chip flow (no horizontal scrolling — unreliable inside
+        // the vertical body scroller on macOS). RTL languages flow
+        // right-to-left from the first slot, matching reading order.
+        FlowLayout(spacing: 6, isRightToLeft: direction == .rightToLeft) {
+            ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
+                switch slot {
+                case .single(let morpheme):
+                    SingleMorphemeChip(morpheme: morpheme, language: language)
+                case .stackedRootPattern(let root, let pattern):
+                    StackedRootPatternChip(root: root, pattern: pattern, language: language)
                 }
             }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 2)
         }
-        .environment(\.layoutDirection, direction)
+        .padding(.vertical, 4)
     }
 }
 

@@ -29,26 +29,23 @@ public struct EtymologyCard: View {
             }
 
             if !etymology.steps.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(Array(etymology.steps.enumerated()), id: \.offset) { idx, step in
-                            if idx > 0 {
-                                Text("→")
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
-                            let label = step.term.map { "\(step.lang) \(BiDiFormatting.isolate($0))" } ?? step.lang
-                            Text(label)
-                                .font(.system(size: 11))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(Color.primary.opacity(0.06))
-                                )
-                        }
+                // Wrapping step flow (no horizontal scrolling inside the
+                // vertical body scroller); the arrow travels with its step.
+                FlowLayout(spacing: 4) {
+                    ForEach(Array(etymology.steps.enumerated()), id: \.offset) { idx, step in
+                        let baseLabel = step.term.map { "\(step.lang) \(BiDiFormatting.isolate($0))" } ?? step.lang
+                        let label = idx > 0 ? "→ \(baseLabel)" : baseLabel
+                        Text(label)
+                            .font(.system(size: 11))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Text(BiDiFormatting.isolate(etymology.summary))

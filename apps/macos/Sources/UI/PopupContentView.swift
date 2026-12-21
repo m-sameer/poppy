@@ -117,46 +117,67 @@ public final class PopupViewModel: ObservableObject {
     }
 }
 
-/// Minimal left-to-right wrapping layout (rows wrap when they exceed the
-/// proposed width). Used for the ranked-parse switcher so every candidate
-/// stays visible and clickable without horizontal scrolling (a horizontal
-/// strip inside the vertical body scroller does not reliably scroll).
-private struct FlowLayout: Layout {
+/// Minimal wrapping layout (rows wrap when they exceed the proposed
+/// width, optionally right-to-left). Shared by the ranked-parse switcher,
+/// morpheme chip bar, UniMorph tag row, and sentence ribbon: horizontal
+/// scrollers nested inside the vertical body scroller do not reliably
+/// scroll on macOS, so the popup contains no horizontal scrolling at all.
+struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    var isRightToLeft: Bool = false
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var totalHeight: CGFloat = 0
-        var rowWidth: CGFloat = 0
-        var rowHeight: CGFloat = 0
+    private func wrappedRows(maxWidth: CGFloat, subviews: Subviews) -> [[CGSize]] {
+        var rows: [[CGSize]] = []
+        var current: [CGSize] = []
+        var currentWidth: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if rowWidth > 0 && rowWidth + spacing + size.width > maxWidth {
-                totalHeight += rowHeight + spacing
-                rowWidth = 0
-                rowHeight = 0
+            let needed = current.isEmpty ? size.width : currentWidth + spacing + size.width
+            if !current.isEmpty && needed > maxWidth {
+                rows.append(current)
+                current = [size]
+                currentWidth = size.width
+            } else {
+                current.append(size)
+                currentWidth = needed
             }
-            rowWidth += (rowWidth > 0 ? spacing : 0) + size.width
-            rowHeight = max(rowHeight, size.height)
         }
-        totalHeight += rowHeight
-        return CGSize(width: proposal.width ?? rowWidth, height: totalHeight)
+        if !current.isEmpty {
+            rows.append(current)
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let rows = wrappedRows(maxWidth: proposal.width ?? .infinity, subviews: subviews)
+        let rowHeights = rows.map { $0.map(\.height).max() ?? 0 }
+        let height = rowHeights.reduce(0, +) + (rows.isEmpty ? 0 : spacing * CGFloat(rows.count - 1))
+        let widestRow = rows.map { row in
+            row.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))
+        }.max() ?? 0
+        return CGSize(width: proposal.width ?? widestRow, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        var x = bounds.minX
+        let rows = wrappedRows(maxWidth: bounds.width, subviews: subviews)
         var y = bounds.minY
-        var rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + spacing + size.width > bounds.maxX {
-                x = bounds.minX
-                y += rowHeight + spacing
-                rowHeight = 0
+        var index = 0
+        for row in rows {
+            let rowHeight = row.map(\.height).max() ?? 0
+            var x = isRightToLeft ? bounds.maxX : bounds.minX
+            for size in row {
+                let centeredY = y + (rowHeight - size.height) / 2
+                if isRightToLeft {
+                    x -= size.width
+                    subviews[index].place(at: CGPoint(x: x, y: centeredY), proposal: ProposedViewSize(size))
+                    x -= spacing
+                } else {
+                    subviews[index].place(at: CGPoint(x: x, y: centeredY), proposal: ProposedViewSize(size))
+                    x += size.width + spacing
+                }
+                index += 1
             }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
+            y += rowHeight + spacing
         }
     }
 }
@@ -407,23 +428,22 @@ public struct PopupContentView: View {
         // BiDi-isolated morpheme chip bar.
         MorphemeChipBar(morphemes: active.morphemes, language: active.language)
 
-        // UniMorph 4.0 feature tags.
+        // UniMorph 4.0 feature tags (wrapping flow, no horizontal scroll).
         if settings.showUniMorphTags && !active.unimorphTags.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(active.unimorphTags, id: \.self) { tag in
-                        Text(tag)
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(Color.primary.opacity(0.07))
-                            )
-                            .foregroundColor(.secondary)
-                    }
+            FlowLayout(spacing: 4) {
+                ForEach(active.unimorphTags, id: \.self) { tag in
+                    Text(tag)
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Color.primary.opacity(0.07))
+                        )
+                        .foregroundColor(.secondary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         // Optional linguistic notes (e.g. broken plural, separable verb, compound breakdown).
