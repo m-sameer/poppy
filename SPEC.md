@@ -627,8 +627,8 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 4. **Non-Concatenative Root + Pattern Layout (Arabic)**:
    - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
 5. **Typography**:
-   - Urdu (`ur`) chips and lemmas prefer Nastaliq fonts (`Noto Nastaliq Urdu` bundled or system `Geeza Pro` fallback on macOS; `Noto Nastaliq Urdu` on Android) with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
-   - Arabic (`ar`) and Persian (`fa`) use `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn` with `1.35x` line height.
+   - Urdu (`ur`) chips and lemmas prefer Mehr Nastaliq (`Mehr Nastaliq Web` / `Mehr Nastaliq`), falling back to `Noto Nastaliq Urdu`, then `Geeza Pro`, with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
+   - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Sindhi (`sd`) keeps `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`. Arabic/Persian line height `1.35x`.
 
 ---
 

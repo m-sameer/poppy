@@ -112,12 +112,16 @@ public enum BiDiFormatting {
         let candidates: [String]
         switch language {
         case .ur:
-            candidates = ["Noto Nastaliq Urdu", "Geeza Pro"]
+            candidates = ["Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu", "Geeza Pro"]
         case .pa:
             candidates = containsPersoArabic(surface)
                 ? ["Noto Nastaliq Urdu", "Geeza Pro"]
                 : ["Mukta Mahee", "Kohinoor Gurmukhi"]
-        case .ar, .fa, .sd:
+        case .ar:
+            candidates = ["Amiri", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
+        case .fa:
+            candidates = ["IranNastaliq", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
+        case .sd:
             candidates = ["Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
         case .he:
             candidates = ["Arial Hebrew"]

@@ -145,23 +145,49 @@ object MorphemeChipPalette {
 
 /**
  * Resolves script-appropriate font families per `SPEC.md §8.3.5`:
- * - Urdu prefers `Noto Nastaliq Urdu` (installed on modern Android / fallback to system Urdu).
- * - Arabic/Persian prefer `Noto Naskh Arabic` / `SansSerif` fallback.
+ * - Arabic prefers `Amiri`, Persian prefers `IranNastaliq`, Urdu prefers
+ *   `Mehr Nastaliq` (Web) — each with present-on-device fallbacks
+ *   (`Noto Naskh Arabic` / `Noto Nastaliq Urdu`), then the default font.
  */
 object ScriptTypography {
+    /**
+     * First family in [names] actually installed on this device.
+     * `Typeface.create` silently returns `Typeface.DEFAULT` for unknown
+     * families (and the public API exposes no family-name getter), so
+     * reject that singleton — a preferred-but-absent font must never
+     * shadow an available fallback.
+     */
+    private fun typefaceFamily(vararg names: String): FontFamily {
+        for (name in names) {
+            val created = runCatching { Typeface.create(name, Typeface.NORMAL) }.getOrNull() ?: continue
+            if (created !== Typeface.DEFAULT) {
+                return FontFamily(created)
+            }
+        }
+        return FontFamily.Default
+    }
+
     private val urduFontFamily: FontFamily by lazy {
-        runCatching { FontFamily(Typeface.create("Noto Nastaliq Urdu", Typeface.NORMAL)) }
-            .getOrDefault(FontFamily.Default)
+        typefaceFamily("Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu")
     }
 
     private val arabicFontFamily: FontFamily by lazy {
-        runCatching { FontFamily(Typeface.create("Noto Naskh Arabic", Typeface.NORMAL)) }
-            .getOrDefault(FontFamily.Default)
+        typefaceFamily("Amiri", "Noto Naskh Arabic")
+    }
+
+    private val persianFontFamily: FontFamily by lazy {
+        typefaceFamily("IranNastaliq", "Noto Naskh Arabic")
+    }
+
+    private val sindhiFontFamily: FontFamily by lazy {
+        typefaceFamily("Noto Naskh Arabic")
     }
 
     fun fontFamilyFor(language: Language): FontFamily = when (language) {
         Language.UR -> urduFontFamily
-        Language.AR, Language.FA, Language.SD -> arabicFontFamily
+        Language.AR -> arabicFontFamily
+        Language.FA -> persianFontFamily
+        Language.SD -> sindhiFontFamily
         Language.DE, Language.EN, Language.HE, Language.HI, Language.BN, Language.PA, Language.TR, Language.AZ -> FontFamily.Default
     }
 }
