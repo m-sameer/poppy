@@ -3,6 +3,7 @@ package com.poppy
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,11 @@ import kotlinx.coroutines.withContext
 class ProcessTextActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Phase 5.1: edge-to-edge so the sheet background extends behind the
+        // navigation/gesture bar; content keeps navigationBarsPadding() so
+        // controls stay above the gesture pill. The translucent theme keeps
+        // the underlying app visible behind the sheet scrim.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         val captureProvider: TextCaptureProvider = ProcessTextCaptureProvider(intent)

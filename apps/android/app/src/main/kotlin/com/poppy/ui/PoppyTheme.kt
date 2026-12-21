@@ -1,13 +1,18 @@
 package com.poppy.ui
 
+import android.app.Activity
 import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
+import androidx.core.view.WindowCompat
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.MorphemeType
 
@@ -23,6 +28,7 @@ private val PoppyLightColorScheme = lightColorScheme(
     surfaceVariant = Color(0xFFF3F4F6),
     onSurfaceVariant = Color(0xFF4B5563),
     outline = Color(0xFFD1D5DB),
+    scrim = Color(0xFF111827),
 )
 
 private val PoppyDarkColorScheme = darkColorScheme(
@@ -37,6 +43,7 @@ private val PoppyDarkColorScheme = darkColorScheme(
     surfaceVariant = Color(0xFF232730),
     onSurfaceVariant = Color(0xFF9CA3AF),
     outline = Color(0xFF374151),
+    scrim = Color(0xFF000000),
 )
 
 @Composable
@@ -44,6 +51,23 @@ fun PoppyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
+    // Phase 5.1: keep system-bar icon appearance in sync with the active
+    // Compose color scheme (edge-to-edge bars are transparent, so light
+    // icons are needed on dark surfaces and vice versa). No-op in previews
+    // and non-Activity contexts.
+    val view = LocalView.current
+    val context = LocalContext.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+            // Bar backgrounds stay transparent (set by enableEdgeToEdge());
+            // only the icon appearance flips with the active scheme.
+        }
+    }
+
     MaterialTheme(
         colorScheme = if (darkTheme) PoppyDarkColorScheme else PoppyLightColorScheme,
         content = content,

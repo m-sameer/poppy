@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -63,13 +64,21 @@ fun MorphBottomSheet(
     showUniMorphTags: Boolean = true,
     showLatency: Boolean = true,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Phase 5.1: keep the partially-expanded (peek/half) anchor so the sheet
+    // has native peek <-> expanded states instead of only expanded <-> hidden.
+    // Drag/fling velocity handling (1:1 finger tracking, velocity-aware snap)
+    // is provided by Material3's anchored-draggable sheet; predictive back
+    // (Android 14+) is automatic with Material3 >= 1.3 once
+    // android:enableOnBackInvokedCallback is set in the manifest.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = MaterialTheme.colorScheme.scrim,
+        dragHandle = { BottomSheetDefaults.DragHandle(modifier = Modifier.padding(top = 4.dp)) },
     ) {
         MorphAnalysisContent(
             state = state,
@@ -101,6 +110,13 @@ fun MorphAnalysisContent(
     showUniMorphTags: Boolean = true,
     showLatency: Boolean = true,
 ) {
+    // Phase 5.1 nested scrolling: ModalBottomSheet's internal nested-scroll
+    // connection sits on the sheet container above this content, so the
+    // inner verticalScroll dispatches unconsumed deltas to it automatically:
+    // an upward swipe expands the sheet before scrolling content, and a
+    // downward swipe from the top of the list collapses the sheet — in one
+    // continuous gesture. (SheetState.nestedScrollConnection is internal in
+    // Material3 1.3.1, verified against the AAR; no manual wiring needed.)
     val columnModifier = if (scrollable) {
         modifier.verticalScroll(rememberScrollState())
     } else {

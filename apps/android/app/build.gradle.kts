@@ -83,7 +83,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+    // Phase 5.1: pin Material3 >= 1.3 for predictive-back-capable ModalBottomSheet
+    // (BOM 2024.10.01 maps material3 to 1.3.0; 1.3.1 carries the sheet fixes).
+    implementation("androidx.compose.material3:material3:1.3.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     implementation("net.java.dev.jna:jna:5.17.0@aar")
