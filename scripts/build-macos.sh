@@ -6,6 +6,19 @@ cd "$REPO_ROOT"
 
 export MACOSX_DEPLOYMENT_TARGET="13.0"
 
+# Pin the rustup toolchain's cargo/rustc on PATH ahead of any host-managed
+# (e.g. Homebrew) standalone Rust. The x86_64-apple-darwin std ships only
+# inside the rustup toolchain; a host-installed cargo otherwise falls back
+# to a rustc without it and fails with "can't find crate for std".
+# Mirrors scripts/build-ios.sh.
+RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.local/share/rustup}"
+DEFAULT_TC="$(rustup toolchain list 2>/dev/null | awk '/\(active/{print $1; exit}')"
+[[ -z "$DEFAULT_TC" ]] && DEFAULT_TC="stable-aarch64-apple-darwin"
+RUSTUP_TC_BIN="$RUSTUP_HOME/toolchains/$DEFAULT_TC/bin"
+if [[ -x "$RUSTUP_TC_BIN/cargo" ]]; then
+  export PATH="$RUSTUP_TC_BIN:$PATH"
+fi
+
 TARGETS=("aarch64-apple-darwin" "x86_64-apple-darwin")
 OUT_SWIFT_DIR="$REPO_ROOT/apps/macos/Sources/Bridge/Generated"
 XCFRAMEWORK_DIR="$REPO_ROOT/apps/macos/Frameworks/MorphCore.xcframework"

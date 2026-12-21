@@ -4,6 +4,20 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+# Pin the rustup toolchain's cargo/rustc on PATH ahead of any host-managed
+# (e.g. Homebrew) standalone Rust. The *-linux-android std libs ship only
+# inside the rustup toolchain; a host-installed cargo otherwise falls back
+# to a rustc without them and fails with "can't find crate for core"
+# (cargo-ndk inherits whichever cargo is first on PATH).
+# Mirrors scripts/build-macos.sh and scripts/build-ios.sh.
+RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.local/share/rustup}"
+DEFAULT_TC="$(rustup toolchain list 2>/dev/null | awk '/\(active/{print $1; exit}')"
+[[ -z "$DEFAULT_TC" ]] && DEFAULT_TC="stable-aarch64-apple-darwin"
+RUSTUP_TC_BIN="$RUSTUP_HOME/toolchains/$DEFAULT_TC/bin"
+if [[ -x "$RUSTUP_TC_BIN/cargo" ]]; then
+  export PATH="$RUSTUP_TC_BIN:$PATH"
+fi
+
 JNI_LIBS_DIR="$REPO_ROOT/apps/android/app/src/main/jniLibs"
 OUT_KOTLIN_DIR="$REPO_ROOT/apps/android/app/src/main/kotlin"
 HOST_NATIVE_TEST_DIR="$REPO_ROOT/apps/android/app/src/test/resources/native"
