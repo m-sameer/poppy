@@ -31,6 +31,18 @@ public enum CaptureSource: String, Equatable, Sendable {
     case pasteboardFallback
 }
 
+/// Interpretation of a captured selection for the lookup pipeline.
+/// A multi-word selection is a set of individual lookups, not one word:
+/// the popup analyzes the first word, uses the selection as context, and
+/// lists every selected word (via the sentence ribbon) so each can be
+/// opened individually.
+public struct LookupTarget: Equatable, Sendable {
+    public let surface: String
+    public let contextSentence: String?
+    public let cursorUtf16Offset: UInt32?
+    public let multiWordSelection: Bool
+}
+
 public enum CaptureError: Error, Equatable, LocalizedError {
     case accessibilityNotTrusted
     case secureFieldBlocked
@@ -237,6 +249,41 @@ public final class AccessibilityCapture {
         let trimmed = raw.trimmingCharacters(in: trimSet)
         guard !trimmed.isEmpty else { return nil }
         return trimmed
+    }
+
+    /// Interprets a captured selection for the lookup pipeline.
+    /// - Single word: returned unchanged.
+    /// - Multi-word: the lookup surface becomes the **first word**; the
+    ///   extracted surrounding sentence (which always contains the full
+    ///   selection) stays the context, with its offset pointing at the
+    ///   selection's start. When no surrounding sentence was available
+    ///   (e.g. pasteboard fallback), the selection itself becomes the
+    ///   context anchored at offset 0.
+    public static func lookupTarget(from selection: CapturedSelection) -> LookupTarget {
+        let words = selection.surface.split(whereSeparator: \.isWhitespace)
+        guard words.count >= 2 else {
+            return LookupTarget(
+                surface: selection.surface,
+                contextSentence: selection.contextSentence,
+                cursorUtf16Offset: selection.cursorUtf16Offset,
+                multiWordSelection: false
+            )
+        }
+        let firstWord = String(words[0])
+        if let context = selection.contextSentence, !context.isEmpty {
+            return LookupTarget(
+                surface: firstWord,
+                contextSentence: context,
+                cursorUtf16Offset: selection.cursorUtf16Offset,
+                multiWordSelection: true
+            )
+        }
+        return LookupTarget(
+            surface: firstWord,
+            contextSentence: selection.surface,
+            cursorUtf16Offset: 0,
+            multiWordSelection: true
+        )
     }
 
     /// Converts an Accessibility `CGRect` (origin top-left of primary display) into AppKit

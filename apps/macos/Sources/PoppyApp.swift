@@ -414,12 +414,14 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                 let mouseRect = CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1))
                 switch result {
                 case .success(let selection):
+                    let target = AccessibilityCapture.lookupTarget(from: selection)
                     self.analyzeAndShow(
-                        surface: selection.surface,
-                        contextSentence: selection.contextSentence,
-                        cursorUtf16Offset: selection.cursorUtf16Offset,
+                        surface: target.surface,
+                        contextSentence: target.contextSentence,
+                        cursorUtf16Offset: target.cursorUtf16Offset,
                         languageHint: nil,
-                        anchorRect: selection.anchorRect
+                        anchorRect: selection.anchorRect,
+                        forceRibbon: target.multiWordSelection
                     )
                 case .failure(.secureFieldBlocked):
                     // Never surface or copy inside password fields.
@@ -444,16 +446,20 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
 
     /// Fetches sentence-level tokens in the background (after the popup is
     /// already showing the single-word result) and attaches the ribbon.
-    /// Bounded to <= 600 chars of context to cap per-token analysis cost;
-    /// the engine additionally caps at 128 tokens.
+    /// Bounded to <= 600 chars of incidental context to cap per-token
+    /// analysis cost; the engine additionally caps at 128 tokens. A forced
+    /// ribbon (multi-word selection, where the ribbon IS the requested
+    /// word list) bypasses the display toggle and the 600-char bound.
     private func loadSentenceRibbon(
         contextText: String?,
         surface: String,
         languageHint: Language?,
-        maxParses: UInt8
+        maxParses: UInt8,
+        force: Bool = false
     ) {
-        guard settings.showSentenceRibbon,
-              let contextText, !contextText.isEmpty, contextText.count <= 600,
+        guard force || settings.showSentenceRibbon,
+              let contextText, !contextText.isEmpty,
+              force || contextText.count <= 600,
               let bridge = engineBridge
         else { return }
         Task.detached(priority: .utility) { [weak self] in
@@ -473,7 +479,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         contextSentence: String?,
         cursorUtf16Offset: UInt32?,
         languageHint: Language?,
-        anchorRect: CGRect
+        anchorRect: CGRect,
+        forceRibbon: Bool = false
     ) {
         guard let bridge = engineBridge else {
             popupViewModel.presentError(
@@ -526,7 +533,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                     contextText: contextSentence,
                     surface: surface,
                     languageHint: effectiveLanguageHint,
-                    maxParses: maxParses
+                    maxParses: maxParses,
+                    force: forceRibbon
                 )
                 self.floatingPanel?.show(near: anchorRect)
             case .failure(let error):

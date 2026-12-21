@@ -201,6 +201,113 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 400), in: visible).width, 480)
     }
 
+    func testMultiWordSelectionBecomesFirstWordLookupWithContext() {
+        let rect = CGRect(x: 0, y: 0, width: 10, height: 10)
+
+        // Single word passes through unchanged.
+        let single = CapturedSelection(
+            surface: "Arbeitsvertragsrecht",
+            contextSentence: "Das Arbeitsvertragsrecht regelt die Beziehungen.",
+            cursorUtf16Offset: 4,
+            anchorRect: rect,
+            source: .accessibility
+        )
+        let singleTarget = AccessibilityCapture.lookupTarget(from: single)
+        XCTAssertFalse(singleTarget.multiWordSelection)
+        XCTAssertEqual(singleTarget.surface, "Arbeitsvertragsrecht")
+        XCTAssertEqual(singleTarget.contextSentence, single.contextSentence)
+        XCTAssertEqual(singleTarget.cursorUtf16Offset, 4)
+
+        // Multi-word with extracted context: first word is looked up, the
+        // surrounding sentence stays the context, offset preserved.
+        let phrase = CapturedSelection(
+            surface: "Arbeitsvertragsrecht regelt",
+            contextSentence: "Das Arbeitsvertragsrecht regelt die Beziehungen.",
+            cursorUtf16Offset: 4,
+            anchorRect: rect,
+            source: .accessibility
+        )
+        let phraseTarget = AccessibilityCapture.lookupTarget(from: phrase)
+        XCTAssertTrue(phraseTarget.multiWordSelection)
+        XCTAssertEqual(phraseTarget.surface, "Arbeitsvertragsrecht")
+        XCTAssertEqual(phraseTarget.contextSentence, "Das Arbeitsvertragsrecht regelt die Beziehungen.")
+        XCTAssertEqual(phraseTarget.cursorUtf16Offset, 4)
+
+        // Multi-word without context (pasteboard fallback): the selection
+        // itself becomes the context, anchored at offset 0.
+        let bare = CapturedSelection(
+            surface: "quick brown fox",
+            contextSentence: nil,
+            cursorUtf16Offset: nil,
+            anchorRect: rect,
+            source: .pasteboardFallback
+        )
+        let bareTarget = AccessibilityCapture.lookupTarget(from: bare)
+        XCTAssertTrue(bareTarget.multiWordSelection)
+        XCTAssertEqual(bareTarget.surface, "quick")
+        XCTAssertEqual(bareTarget.contextSentence, "quick brown fox")
+        XCTAssertEqual(bareTarget.cursorUtf16Offset, 0)
+
+        // RTL multi-word: same rule, first (rightmost) word is the lookup.
+        let rtl = CapturedSelection(
+            surface: "وبكتابهم الجديد",
+            contextSentence: nil,
+            cursorUtf16Offset: nil,
+            anchorRect: rect,
+            source: .accessibility
+        )
+        let rtlTarget = AccessibilityCapture.lookupTarget(from: rtl)
+        XCTAssertTrue(rtlTarget.multiWordSelection)
+        XCTAssertEqual(rtlTarget.surface, "وبكتابهم")
+        XCTAssertEqual(rtlTarget.contextSentence, "وبكتابهم الجديد")
+    }
+
+    func testMultiWordSelectionEndToEndRibbonListsAllWords() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        let selection = CapturedSelection(
+            surface: "Arbeitsvertragsrecht regelt",
+            contextSentence: "Das Arbeitsvertragsrecht regelt die Beziehungen.",
+            cursorUtf16Offset: 4,
+            anchorRect: CGRect.zero,
+            source: .accessibility
+        )
+        let target = AccessibilityCapture.lookupTarget(from: selection)
+        XCTAssertTrue(target.multiWordSelection)
+        XCTAssertEqual(target.surface, "Arbeitsvertragsrecht")
+
+        // The first word resolves against the shared context.
+        let first = try bridge.analyzeWithContext(
+            surface: target.surface,
+            contextSentence: target.contextSentence!,
+            cursorUtf16Offset: target.cursorUtf16Offset,
+            languageHint: .de,
+            maxParses: 5
+        )
+        XCTAssertFalse(first.parses.isEmpty, "First word must parse against the selection context")
+
+        // The ribbon response lists every selected word individually.
+        let sentence = try bridge.analyzeSentence(
+            text: target.contextSentence!,
+            languageHint: .de,
+            maxParsesPerToken: 5
+        )
+        for word in ["Arbeitsvertragsrecht", "regelt"] {
+            XCTAssertTrue(
+                sentence.tokens.contains { $0.surface == word },
+                "Expected \(word) listed individually in the ribbon"
+            )
+        }
+
+        let viewModel = PopupViewModel()
+        viewModel.present(first)
+        viewModel.attachSentence(sentence, selectedSurface: target.surface)
+        XCTAssertEqual(
+            viewModel.sentenceTokens[viewModel.selectedTokenIndex].surface,
+            "Arbeitsvertragsrecht",
+            "First selected word must be preselected in the ribbon"
+        )
+    }
+
     func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
