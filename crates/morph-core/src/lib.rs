@@ -260,23 +260,24 @@ impl Engine {
     }
 
     fn hydrate_parses_by_language(&self, parses: &mut [CandidateParse], max_examples: usize) {
-        let mut by_lang: HashMap<Language, Vec<usize>> = HashMap::new();
-        for (idx, parse) in parses.iter().enumerate() {
-            by_lang.entry(parse.language).or_default().push(idx);
+        // Hydrate in place via filtered iterators — no per-parse clones.
+        let mut langs: Vec<Language> = Vec::new();
+        for parse in parses.iter() {
+            if !langs.contains(&parse.language) {
+                langs.push(parse.language);
+            }
         }
-        for (lang, indices) in by_lang {
+        for lang in langs {
             let Some(pack) = self.packs.get(&lang) else {
                 continue;
             };
             if !pack.has_etymologies && !pack.has_literary_examples {
                 continue;
             }
-            let mut subset: Vec<CandidateParse> =
-                indices.iter().map(|&i| parses[i].clone()).collect();
-            pack.hydrate_parses(&mut subset, max_examples);
-            for (i, enriched) in indices.into_iter().zip(subset) {
-                parses[i] = enriched;
-            }
+            pack.hydrate_parses(
+                parses.iter_mut().filter(|p| p.language == lang),
+                max_examples,
+            );
         }
     }
 }

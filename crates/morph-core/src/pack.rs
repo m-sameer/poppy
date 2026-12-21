@@ -126,10 +126,27 @@ pub struct ArabicTables {
     pub compat_ac: CompatBitset,
 }
 
+/// Hydration memoization caps (clear-all-on-overflow; packs are immutable
+/// at runtime, so cached resolutions never go stale).
+const LEMMA_ID_CACHE_CAP: usize = 8192;
+const ETYMOLOGY_CACHE_CAP: usize = 4096;
+const EXAMPLES_CACHE_CAP: usize = 4096;
+
+type LemmaIdCache = HashMap<(String, Option<String>), Option<i64>>;
+type EtymologyCache = HashMap<i64, Option<EtymologyEntry>>;
+type ExamplesCache = HashMap<(i64, u64), Vec<LiteraryExample>>;
+
 /// A loaded offline language pack (`packs/<lang>.pack/`).
 pub struct LoadedPack {
     pub info: PackInfo,
     conn: Mutex<Connection>,
+    /// Persistent (across queries) hydration memo caches. Without these,
+    /// every parse paid a `lemmas` table scan (only `lemma_unvocalized`
+    /// is indexed in shipped packs) plus an unindexed `etymologies`
+    /// scan — the v0.2.0 latency regression on ambiguous queries.
+    lemma_id_cache: Mutex<LemmaIdCache>,
+    etymology_cache: Mutex<EtymologyCache>,
+    examples_cache: Mutex<ExamplesCache>,
     surface_fst: Map<Mmap>,
     stems_fst: Map<Mmap>,
     charsplit_fst: Option<Map<Mmap>>,
@@ -245,6 +262,9 @@ impl LoadedPack {
         Ok(Self {
             info,
             conn: Mutex::new(conn),
+            lemma_id_cache: Mutex::new(HashMap::new()),
+            etymology_cache: Mutex::new(HashMap::new()),
+            examples_cache: Mutex::new(HashMap::new()),
             surface_fst,
             stems_fst,
             charsplit_fst,
@@ -269,39 +289,100 @@ impl LoadedPack {
         self.charsplit_fst.as_ref().and_then(|m| m.get(key))
     }
 
-    /// Hydrate `etymology` and `literary_examples` only for surviving top-`k` parses.
+    /// Hydrate `etymology` and `literary_examples` for the given parses
+    /// (callers pass only surviving top-`k` parses).
     ///
-    /// Acquires the SQLite mutex once for the entire batch to keep latency well under `< 20 ms` p99.
-    pub fn hydrate_parses(&self, parses: &mut [CandidateParse], max_examples: usize) {
-        if (!self.has_etymologies && !self.has_literary_examples) || parses.is_empty() {
+    /// Acquires the SQLite mutex once for the entire batch to keep latency
+    /// well under `< 20 ms` p99. Lemma-id / etymology / example resolutions
+    /// are memoized on the pack (packs are immutable), so repeated lemmas
+    /// across parses — and across queries — never re-scan or re-inflate.
+    pub fn hydrate_parses<'a>(
+        &self,
+        parses: impl Iterator<Item = &'a mut CandidateParse>,
+        max_examples: usize,
+    ) {
+        if !self.has_etymologies && !self.has_literary_examples {
             return;
         }
         let Ok(conn) = self.conn.lock() else {
             return;
         };
 
-        let mut lemma_id_cache: HashMap<String, Option<i64>> = HashMap::new();
-        for parse in parses.iter_mut() {
-            let key = parse
-                .lemma_unvocalized
-                .as_deref()
-                .unwrap_or(&parse.lemma)
-                .to_string();
-            let lemma_id = *lemma_id_cache.entry(key).or_insert_with(|| {
-                find_lemma_id(&conn, &parse.lemma, parse.lemma_unvocalized.as_deref())
-            });
-            let Some(lid) = lemma_id else {
+        for parse in parses {
+            let Some(lid) =
+                self.lemma_id_cached(&conn, &parse.lemma, parse.lemma_unvocalized.as_deref())
+            else {
                 continue;
             };
 
             if self.has_etymologies && parse.etymology.is_none() {
-                parse.etymology = query_etymology(&conn, lid);
+                parse.etymology = self.etymology_cached(&conn, lid);
             }
             if self.has_literary_examples && parse.literary_examples.is_empty() && max_examples > 0
             {
-                parse.literary_examples = query_literary_examples(&conn, lid, max_examples);
+                parse.literary_examples = self.examples_cached(&conn, lid, max_examples);
             }
         }
+    }
+
+    fn lemma_id_cached(
+        &self,
+        conn: &Connection,
+        lemma: &str,
+        lemma_unvocalized: Option<&str>,
+    ) -> Option<i64> {
+        let key = (lemma.to_string(), lemma_unvocalized.map(str::to_string));
+        if let Ok(cache) = self.lemma_id_cache.lock() {
+            if let Some(resolved) = cache.get(&key) {
+                return *resolved;
+            }
+        }
+        let resolved = find_lemma_id(conn, lemma, lemma_unvocalized);
+        if let Ok(mut cache) = self.lemma_id_cache.lock() {
+            if cache.len() >= LEMMA_ID_CACHE_CAP {
+                cache.clear();
+            }
+            cache.insert(key, resolved);
+        }
+        resolved
+    }
+
+    fn etymology_cached(&self, conn: &Connection, lemma_id: i64) -> Option<EtymologyEntry> {
+        if let Ok(cache) = self.etymology_cache.lock() {
+            if let Some(resolved) = cache.get(&lemma_id) {
+                return resolved.clone();
+            }
+        }
+        let resolved = query_etymology(conn, lemma_id);
+        if let Ok(mut cache) = self.etymology_cache.lock() {
+            if cache.len() >= ETYMOLOGY_CACHE_CAP {
+                cache.clear();
+            }
+            cache.insert(lemma_id, resolved.clone());
+        }
+        resolved
+    }
+
+    fn examples_cached(
+        &self,
+        conn: &Connection,
+        lemma_id: i64,
+        max_examples: usize,
+    ) -> Vec<LiteraryExample> {
+        let key = (lemma_id, max_examples as u64);
+        if let Ok(cache) = self.examples_cache.lock() {
+            if let Some(resolved) = cache.get(&key) {
+                return resolved.clone();
+            }
+        }
+        let resolved = query_literary_examples(conn, lemma_id, max_examples);
+        if let Ok(mut cache) = self.examples_cache.lock() {
+            if cache.len() >= EXAMPLES_CACHE_CAP {
+                cache.clear();
+            }
+            cache.insert(key, resolved.clone());
+        }
+        resolved
     }
 
     pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
@@ -675,6 +756,22 @@ fn inflate_zlib(blob: &[u8]) -> Option<String> {
 }
 
 fn find_lemma_id(conn: &Connection, lemma: &str, lemma_unvocalized: Option<&str>) -> Option<i64> {
+    // Fast path (Semitic packs): the combined predicate uses the
+    // idx_lemmas_unvoc index and then filters on lemma within the few
+    // rows sharing the unvocalized form — same winner as the exact-lemma
+    // scan below, without scanning the whole lemmas table. Falls through
+    // to the original queries when there is no unvocalized form or no
+    // exact row, preserving the original resolution semantics.
+    if let Some(unvoc) = lemma_unvocalized {
+        if let Ok(mut stmt) = conn.prepare_cached(
+            "SELECT id FROM lemmas WHERE lemma_unvocalized = ?1 AND lemma = ?2 LIMIT 1",
+        ) {
+            if let Ok(id) = stmt.query_row(rusqlite::params![unvoc, lemma], |r| r.get::<_, i64>(0))
+            {
+                return Some(id);
+            }
+        }
+    }
     if let Ok(mut stmt) = conn.prepare_cached("SELECT id FROM lemmas WHERE lemma = ?1 LIMIT 1") {
         if let Ok(id) = stmt.query_row([lemma], |r| r.get::<_, i64>(0)) {
             return Some(id);
