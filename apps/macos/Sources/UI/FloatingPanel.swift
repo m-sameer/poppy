@@ -64,7 +64,11 @@ public final class FloatingPanel: NSPanel {
         pendingDismissToken = nil
         let wasVisible = isVisible
 
-        let fittingSize = contentView?.fittingSize ?? NSSize(width: 480, height: 220)
+        // Force a layout pass first: fittingSize measured against stale
+        // (e.g. loading-state) layout undersizes the panel for the
+        // freshly presented content.
+        contentView?.layoutSubtreeIfNeeded()
+        let fittingSize = contentView?.fittingSize ?? NSSize(width: 480, height: 300)
 
         let targetScreen = Self.screenContaining(rect: anchorRect) ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -97,16 +101,25 @@ public final class FloatingPanel: NSPanel {
             }
         }
         installDismissMonitors()
+
+        // SwiftUI layout settles asynchronously after @Published changes;
+        // refit on the next runloop turn so the measured height reflects
+        // the presented content, not the previous state.
+        DispatchQueue.main.async { [weak self] in
+            self?.refitPreservingPosition()
+        }
     }
 
     /// Clamps a fitting size to comfortable panel bounds that also fit
     /// the target screen's visible frame.
-    private static func clampedSize(for fitting: NSSize, in visibleFrame: CGRect) -> NSSize {
+    static func clampedSize(for fitting: NSSize, in visibleFrame: CGRect) -> NSSize {
         let maxWidth = min(560, max(360, visibleFrame.width - 40))
         let maxHeight = min(640, max(320, visibleFrame.height - 40))
         return NSSize(
             width: max(360, min(maxWidth, fitting.width)),
-            height: max(140, min(maxHeight, fitting.height))
+            // 300pt floor: below this the chip row + lemma block are
+            // squeezed into a scrolling strip (user-reported 2026-12-21).
+            height: max(300, min(maxHeight, fitting.height))
         )
     }
 
@@ -116,6 +129,7 @@ public final class FloatingPanel: NSPanel {
     /// Animated unless Reduce Motion is preferred.
     public func refitPreservingPosition() {
         guard isVisible else { return }
+        contentView?.layoutSubtreeIfNeeded()
         let fittingSize = contentView?.fittingSize ?? frame.size
         let targetScreen = Self.screenContaining(rect: frame) ?? NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)

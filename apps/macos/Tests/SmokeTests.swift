@@ -189,6 +189,18 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedTokenIndex, 0)
     }
 
+    func testPanelClampedSizeFloorAndCaps() {
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        // Short fitting content gets the 300pt floor (never a squeeze strip).
+        XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 120), in: visible).height, 300)
+        // Tall content caps at 640 (or visible height - 40 on small screens).
+        XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 2000), in: visible).height, 640)
+        let smallVisible = CGRect(x: 0, y: 0, width: 800, height: 600)
+        XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 2000), in: smallVisible).height, 560)
+        // Width stays clamped to the 480pt content width on wide screens.
+        XCTAssertEqual(FloatingPanel.clampedSize(for: NSSize(width: 480, height: 400), in: visible).width, 480)
+    }
+
     func testInvalidPacksDirectoryThrowsTypedMorphError() {
         XCTAssertThrowsError(try MorphEngineBridge(packsDir: "/nonexistent/poppy/packs")) { error in
             guard case MorphError.PackNotFound = error else {
