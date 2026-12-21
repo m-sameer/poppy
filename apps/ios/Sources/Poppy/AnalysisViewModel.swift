@@ -120,7 +120,7 @@ public enum QuickSamples {
     public static let all: [Sample] = [
         Self.sample(.de, "Arbeitsvertragsrecht", "Das Arbeitsvertragsrecht regelt die Beziehungen zwischen Arbeitgeber und Arbeitnehmer."),
         Self.sample(.en, "unbelievably", "The view from the summit was unbelievably clear."),
-        Self.sample(.ar, "وبكتابهم", "قرأ الطلاب وبكتابهم الجديد."),
+        Self.sample(.ar, "أفإستسقيناكموها", "أفإستسقيناكموها من قبل؟"),
         Self.sample(.fa, "میروم", "فردا صبح به دانشگاه میروم."),
         Self.sample(.ur, "لڑکوں", "لڑکوں نے کتاب پڑھی۔"),
         Self.sample(.he, "הספר", "הספר נמצא על השולחן."),

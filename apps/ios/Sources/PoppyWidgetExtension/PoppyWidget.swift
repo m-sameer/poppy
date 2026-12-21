@@ -31,7 +31,7 @@ struct RecentLookupProvider: TimelineProvider {
 
     static let samples: [RecentLookup] = [
         RecentLookup(surface: "Arbeitsvertragsrecht", languageCode: "de", lemma: "Arbeitsvertragsrecht", timestamp: Date()),
-        RecentLookup(surface: "وبكتابهم", languageCode: "ar", lemma: "كاتب", timestamp: Date()),
+        RecentLookup(surface: "أفإستسقيناكموها", languageCode: "ar", lemma: "اِسْتَسْقَى", timestamp: Date()),
     ]
 }
 

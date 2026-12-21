@@ -265,7 +265,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         statusMenu.addItem(demoDe)
 
         let demoAr = NSMenuItem(
-            title: "Demo: وبكتابهم (AR)",
+            title: "Demo: أفإستسقيناكموها (AR)",
             action: #selector(runDemoArabic),
             keyEquivalent: ""
         )
@@ -343,8 +343,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
 
     @objc private func runDemoArabic() {
         analyzeAndShow(
-            surface: "وبكتابهم",
-            contextSentence: "قرأ الطلاب وبكتابهم الجديد.",
+            surface: "أفإستسقيناكموها",
+            contextSentence: "أفإستسقيناكموها من قبل؟",
             cursorUtf16Offset: nil,
             languageHint: .ar,
             anchorRect: CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1))

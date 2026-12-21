@@ -470,7 +470,7 @@ private fun PoppyHomeScreen(
                             OutlinedTextField(
                                 value = queryText,
                                 onValueChange = { queryText = it },
-                                placeholder = { Text("e.g. Arbeitsvertragsrecht or وبكتابهم") },
+                                placeholder = { Text("e.g. Arbeitsvertragsrecht or أفإستسقيناكموها") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
