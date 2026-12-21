@@ -107,7 +107,7 @@ fun QuickGuideContent(
                 )
                 LegendRow(
                     type = MorphemeType.ROOT,
-                    sampleSurface = "√ ك-ت-ب",
+                    sampleSurface = "ك-ت-ب",
                     title = "Root (Semitic: Arabic & Hebrew)",
                     description = "A 3-letter core idea woven through Arabic and Hebrew words (e.g., ${BiDiFormatting.isolate("ك-ت-ب")} / ${BiDiFormatting.isolate("כ-ת-ב")} relates to writing).",
                     darkTheme = darkTheme,

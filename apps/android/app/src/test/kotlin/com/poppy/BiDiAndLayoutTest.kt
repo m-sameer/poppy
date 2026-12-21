@@ -83,7 +83,7 @@ class BiDiAndLayoutTest {
             features = listOf("SG"),
         )
 
-        assertEquals("√ \u2068ك-ت-ب\u2069", MorphemeChipLayout.formattedSurface(root))
+        assertEquals("\u2068ك-ت-ب\u2069", MorphemeChipLayout.formattedSurface(root))
         assertEquals("\u2068-s-\u2069", MorphemeChipLayout.formattedSurface(link))
         assertEquals("\u2068∅\u2069", MorphemeChipLayout.formattedSurface(zero))
     }
@@ -113,8 +113,8 @@ class BiDiAndLayoutTest {
             assertEquals("Expected one stacked Root+Pattern slot", 1, stacked.size)
             assertEquals("ك-ت-ب", stacked.first().root.surface)
             assertTrue(
-                "Root surface must be wrapped with √ and BiDi isolates",
-                MorphemeChipLayout.formattedSurface(stacked.first().root).startsWith("√ \u2068"),
+                "Root surface must be wrapped with BiDi isolates",
+                MorphemeChipLayout.formattedSurface(stacked.first().root).startsWith("\u2068"),
             )
             assertTrue(
                 "First RTL slot should be a proclitic",

@@ -38,8 +38,8 @@ Supports **German (`de`)**, **English (`en`)**, **Arabic (`ar`)**, **Persian (`f
 | **German (`de`)** | `Arbeitsvertragsrecht` | `Arbeit` + `-s-` + `vertrag` + `-s-` + `recht` | `Arbeitsvertragsrecht` — *employment contract law* | `N;NEUT;SG;NOM` |
 | **German (`de`)** | `aufgemacht` | `auf-` + `ge-` + `mach` + `-t` | `aufmachen` — *to open* | `V;V.PTCP;PST` |
 | **English (`en`)** | `antidisestablishmentarianism` | `anti-` + `dis-` + `establish` + `-ment` + `-arian` + `-ism` | `establish` — *to establish* | `N;SG` |
-| **Arabic (`ar`)** | `وبكتابهم` | `و` + `ب` + `√ ك-ت-ب` / `فِعَال` + `هم` | `كِتَاب` — *book* | `N;MASC;SG;GEN;PSS3MP` |
-| **Arabic (`ar`)** | `كتب` | `√ ك-ت-ب` / `فُعُل` *(broken plural)* & `فَعَل` *(Form I past)* | `كِتَاب` (*books*) & `كَتَبَ` (*wrote*) | `N;MASC;PL` / `V;PST;3;MASC;SG` |
+| **Arabic (`ar`)** | `وبكتابهم` | `و` + `ب` + `ك-ت-ب` / `فِعَال` + `هم` | `كِتَاب` — *book* | `N;MASC;SG;GEN;PSS3MP` |
+| **Arabic (`ar`)** | `كتب` | `ك-ت-ب` / `فُعُل` *(broken plural)* & `فَعَل` *(Form I past)* | `كِتَاب` (*books*) & `كَتَبَ` (*wrote*) | `N;MASC;PL` / `V;PST;3;MASC;SG` |
 | **Persian (`fa`)** | `كتابهايمان` | `کتاب` + `ها` + `ی` + `مان` *(Arabic `ك/ي` normalized, `ZWNJ` restored)* | `کتاب` — *book* | `N;PL;PSS1P` |
 | **Persian (`fa`)** | `انجام` *(with context `داد`)* | `انجام` *(light-verb MWE detection)* | `انجام دادن` — *to perform / carry out* | `N;SG` |
 | **Urdu (`ur`)** | `وزیرِاعظم` | `وزیر` + `ِ` *(ezafe)* + `اعظم` | `وزیرِاعظم` — *prime minister* | `N;MASC;SG;EZ` |

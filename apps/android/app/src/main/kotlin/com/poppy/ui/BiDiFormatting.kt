@@ -160,7 +160,7 @@ object MorphemeChipLayout {
      * (`SPEC.md §8.3.2`, `AGENTS.md §6.2`).
      */
     fun formattedSurface(morpheme: Morpheme): String = when (morpheme.morphemeType) {
-        MorphemeType.ROOT -> "√ ${BiDiFormatting.isolate(morpheme.surface)}"
+        MorphemeType.ROOT -> BiDiFormatting.isolate(morpheme.surface)
         MorphemeType.LINKING_ELEMENT -> BiDiFormatting.isolate("-${morpheme.surface}-")
         MorphemeType.ZERO_MORPHEME -> BiDiFormatting.isolate("∅")
         else -> BiDiFormatting.isolate(morpheme.surface)

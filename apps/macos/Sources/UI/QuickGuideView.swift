@@ -57,7 +57,7 @@ public struct QuickGuideView: View {
                             detail: "A small connector letter joining compound words (like German \(BiDiFormatting.isolate("-s-")) in Arbeitsvertrag)."
                         )
                         legendRow(
-                            sample: "√ ك-ت-ب",
+                            sample: "ك-ت-ب",
                             tint: Color.orange,
                             title: "Root (Semitic: Arabic & Hebrew)",
                             detail: "A 3-letter core idea woven through Arabic and Hebrew words (e.g., \(BiDiFormatting.isolate("ك-ت-ب")) / \(BiDiFormatting.isolate("כ-ת-ב")) relates to writing)."

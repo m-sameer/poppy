@@ -620,12 +620,12 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 3. **Color-Coded Morpheme Roles** (consistent across macOS & Android, accessible WCAG AA contrast):
    - `Proclitic` / `Prefix`: Blue tint
    - `Stem`: Neutral/Primary surface highlight
-   - `Root` (non-concatenative): Amber/Gold badge with `√` prefix (e.g., `√ ك-ت-ب`)
+   - `Root` (non-concatenative): Amber/Gold badge (e.g., `ك-ت-ب`) — no `√` prefix: maintainer feedback (2026-12-21) that the square-root glyph reads as a math symbol and confuses users; the amber ROOT role badge already identifies the morpheme type
    - `Pattern` (non-concatenative): Purple/Indigo badge (e.g., `فِعَال`)
    - `LinkingElement`: Muted Slate/Gray (`-s-`)
    - `Suffix` / `Enclitic`: Teal/Green tint
 4. **Non-Concatenative Root + Pattern Layout (Arabic)**:
-   - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `√ ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
+   - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
 5. **Typography**:
    - Urdu (`ur`) chips and lemmas prefer Nastaliq fonts (`Noto Nastaliq Urdu` bundled or system `Geeza Pro` fallback on macOS; `Noto Nastaliq Urdu` on Android) with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
    - Arabic (`ar`) and Persian (`fa`) use `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn` with `1.35x` line height.

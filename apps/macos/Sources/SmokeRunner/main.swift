@@ -135,14 +135,14 @@ func runAllTests() {
                 let formattedRoot = MorphemeChipLayout.formattedSurface(for: r)
                 let formattedPattern = MorphemeChipLayout.formattedSurface(for: p)
                 return r.surface == "ك-ت-ب"
-                    && formattedRoot.hasPrefix("√ \u{2068}")
+                    && formattedRoot.hasPrefix("\u{2068}")
                     && formattedRoot.hasSuffix("\u{2069}")
                     && formattedPattern.hasPrefix("\u{2068}")
                     && formattedPattern.hasSuffix("\u{2069}")
             }
             return false
         }
-        assertCheck(hasStackedRootPattern, "Expected stacked Root (√) + Pattern slot with FSI/PDI isolation")
+        assertCheck(hasStackedRootPattern, "Expected stacked Root + Pattern slot with FSI/PDI isolation")
 
         // 3. Sentence Context Extraction & Coordinate Conversion Tests (SPEC.md §8.1)
         let sampleText = "Erster Satz. Das Arbeitsvertragsrecht regelt die Beziehungen. Dritter Satz."

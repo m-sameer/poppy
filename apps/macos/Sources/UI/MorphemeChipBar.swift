@@ -163,7 +163,7 @@ public enum MorphemeChipLayout {
     public static func formattedSurface(for morpheme: Morpheme) -> String {
         switch morpheme.morphemeType {
         case .root:
-            return "√ \(BiDiFormatting.isolate(morpheme.surface))"
+            return BiDiFormatting.isolate(morpheme.surface)
         case .linkingElement:
             return BiDiFormatting.isolate("-\(morpheme.surface)-")
         case .zeroMorpheme:
