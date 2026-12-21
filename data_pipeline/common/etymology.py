@@ -47,6 +47,10 @@ _TEMPLATE_REL_MAP: dict[str, str] = {
 }
 
 _TREE_HEADER_RE = re.compile(r"^Etymology tree\s*\n", re.IGNORECASE)
+# Wiktionary cross-reference stubs on non-lemma-form entries carry no
+# etymology information (22% of ar.pack rows); strip the stub sentence and
+# let the caller fall back to steps (or store nothing).
+_STUB_SENTENCE_RE = re.compile(r"^See (?:the )?etymology of\b[^.]*\.\s*", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _MULTISPACE_RE = re.compile(r"\s+")
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+")
@@ -114,6 +118,10 @@ def clean_etymology_text(raw_text: str | None) -> str:
             lines = [ln.strip() for ln in text.splitlines() if ln.strip() and ln.strip() != "▲"]
             if lines:
                 text = lines[-1]
+
+    text = _STUB_SENTENCE_RE.sub("", text, count=1).strip()
+    if not text:
+        return ""
 
     # Guard against leaked raw JSON/HTML fragments.
     if '{"' in text or "data-id=" in text:
@@ -191,6 +199,37 @@ def extract_etymology_steps(entry: dict[str, Any]) -> tuple[list[dict[str, str]]
     return steps, origin_lang
 
 
+_REL_PHRASES: dict[str, str] = {
+    "inh": "Inherited from",
+    "bor": "Borrowed from",
+    "der": "Derived from",
+    "cog": "Cognate with",
+    "calque": "A calque of",
+    "semantic_loan": "Semantically borrowed from",
+    "compound": "Formed from",
+}
+
+
+def fallback_summary(steps: list[dict[str, str]]) -> str:
+    """One-sentence summary synthesized from the first step, used when the
+    entry's prose etymology is missing or was only a cross-reference stub.
+    Mirrored in morph-core (`pack.rs`) for already-shipped packs."""
+    if not steps:
+        return ""
+    first = steps[0]
+    term_part = ""
+    if "term" in first:
+        term_part = f" {first['term']}"
+        if first.get("gloss"):
+            term_part += f" (“{first['gloss']}”)"
+        elif first.get("tr"):
+            term_part += f" ({first['tr']})"
+    if first["rel"] == "root":
+        return f"From the {first['lang']} root{term_part}."
+    phrase = _REL_PHRASES.get(first["rel"], "From")
+    return f"{phrase} {first['lang']}{term_part}."
+
+
 def extract_etymology(entry: dict[str, Any]) -> tuple[str | None, bytes, bytes | None] | None:
     """Return `(origin_lang, summary_z, steps_json_z)` or `None` if entry lacks usable etymology."""
     summary = clean_etymology_text(entry.get("etymology_text"))
@@ -198,9 +237,7 @@ def extract_etymology(entry: dict[str, Any]) -> tuple[str | None, bytes, bytes |
     if not summary and not steps:
         return None
     if not summary and steps:
-        first = steps[0]
-        term_part = f" {first['term']}" if "term" in first else ""
-        summary = f"From {first['lang']}{term_part}."
+        summary = fallback_summary(steps)
     summary_z = zlib.compress(summary.encode("utf-8"), level=9)
     steps_json_z = (
         zlib.compress(json.dumps(steps, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), level=9)

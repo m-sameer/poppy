@@ -803,18 +803,80 @@ fn query_etymology(conn: &Connection, lemma_id: i64) -> Option<EtymologyEntry> {
     })
     .ok()
     .and_then(|(origin_lang, summary_z, steps_z)| {
-        let summary = inflate_zlib(&summary_z)?;
+        let raw_summary = inflate_zlib(&summary_z)?;
         let steps: Vec<EtymologyStep> = steps_z
             .as_deref()
             .and_then(inflate_zlib)
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        // Shipped packs contain Wiktionary cross-reference stubs
+        // ("See the etymology of the corresponding lemma form.") with no
+        // information (22% of ar.pack rows). Never surface filler text:
+        // strip the stub sentence, synthesize from steps when possible,
+        // otherwise report no etymology so the UI shows no card.
+        let summary = usable_etymology_summary(&raw_summary, &steps)?;
         Some(EtymologyEntry {
             origin_lang,
             summary,
             steps,
         })
     })
+}
+
+/// Strips a leading Wiktionary cross-reference stub sentence, returning
+/// whatever meaningful prose follows it (possibly empty).
+fn strip_etymology_stub(summary: &str) -> &str {
+    let text = summary.trim_start();
+    const STUB: &str = "See the etymology of the corresponding lemma form.";
+    if let Some(rest) = text.strip_prefix(STUB) {
+        return rest.trim_start();
+    }
+    let lower = text.to_ascii_lowercase();
+    if lower.starts_with("see the etymology of") || lower.starts_with("see etymology of") {
+        if let Some(pos) = text.find('.') {
+            return text[pos + 1..].trim_start();
+        }
+    }
+    text
+}
+
+/// One-sentence etymology summary synthesized from the first step, used
+/// when the stored prose is only a cross-reference stub. Mirrors the
+/// ETL fallback in `data_pipeline/common/etymology.py`.
+fn fallback_etymology_summary(steps: &[EtymologyStep]) -> Option<String> {
+    let first = steps.first()?;
+    let mut term_part = String::new();
+    if let Some(term) = &first.term {
+        term_part.push(' ');
+        term_part.push_str(term);
+        if let Some(gloss) = &first.gloss {
+            term_part.push_str(&format!(" (“{gloss}”)"));
+        } else if let Some(tr) = &first.tr {
+            term_part.push_str(&format!(" ({tr})"));
+        }
+    }
+    if first.rel == "root" {
+        return Some(format!("From the {} root{term_part}.", first.lang));
+    }
+    let phrase = match first.rel.as_str() {
+        "inh" => "Inherited from",
+        "bor" => "Borrowed from",
+        "der" => "Derived from",
+        "cog" => "Cognate with",
+        "calque" => "A calque of",
+        "semantic_loan" => "Semantically borrowed from",
+        "compound" => "Formed from",
+        _ => "From",
+    };
+    Some(format!("{phrase} {}{term_part}.", first.lang))
+}
+
+fn usable_etymology_summary(raw_summary: &str, steps: &[EtymologyStep]) -> Option<String> {
+    let cleaned = strip_etymology_stub(raw_summary);
+    if !cleaned.is_empty() {
+        return Some(cleaned.to_string());
+    }
+    fallback_etymology_summary(steps)
 }
 
 fn query_literary_examples(
@@ -853,4 +915,60 @@ fn query_literary_examples(
         });
     }
     out
+}
+
+#[cfg(test)]
+mod etymology_summary_tests {
+    use super::*;
+
+    fn step(rel: &str, lang: &str, term: Option<&str>, gloss: Option<&str>) -> EtymologyStep {
+        EtymologyStep {
+            rel: rel.to_string(),
+            lang: lang.to_string(),
+            term: term.map(str::to_string),
+            tr: None,
+            gloss: gloss.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn stub_only_without_steps_yields_no_summary() {
+        // The ar.pack variant-form rows: filler stub, no steps -> no card.
+        assert_eq!(
+            usable_etymology_summary("See the etymology of the corresponding lemma form.", &[]),
+            None
+        );
+    }
+
+    #[test]
+    fn stub_prefix_keeps_following_prose() {
+        let steps = vec![step("inh", "Dutch", Some("bezopen"), None)];
+        assert_eq!(
+            usable_etymology_summary(
+                "See the etymology of the corresponding lemma form. Compare also Dutch bezopen.",
+                &steps
+            ),
+            Some("Compare also Dutch bezopen.".to_string())
+        );
+    }
+
+    #[test]
+    fn stub_only_with_steps_synthesizes_relation_aware_sentence() {
+        let steps = vec![step("bor", "French", Some("botte"), None)];
+        assert_eq!(
+            usable_etymology_summary("See the etymology of the corresponding lemma form.", &steps),
+            Some("Borrowed from French botte.".to_string())
+        );
+        let root_steps = vec![step("root", "Proto-Semitic", Some("*yad-"), Some("hand"))];
+        assert_eq!(
+            fallback_etymology_summary(&root_steps),
+            Some("From the Proto-Semitic root *yad- (“hand”).".to_string())
+        );
+    }
+
+    #[test]
+    fn real_prose_passes_through_unchanged() {
+        let raw = "From Middle High German arbeit, from Old High German arbeit.";
+        assert_eq!(usable_etymology_summary(raw, &[]), Some(raw.to_string()));
+    }
 }
