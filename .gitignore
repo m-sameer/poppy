@@ -15,6 +15,7 @@ packs/*.pack/*.db
 packs/*.pack/*.fst
 packs/*.pack/*.rfst
 packs/*.pack/*.hfstol
+packs/*.pack/syntax.bin
 
 # OS / editor noise
 .DS_Store

@@ -5,6 +5,8 @@ Ingests:
 - UniMorph deu (CC BY-SA 3.0)
 - DEMorphy / german-morph-dictionaries (MIT / CC BY-SA 4.0)
 - CharSplit n-gram compound model (MIT)
+- UD v2.14 German-GSD (CC BY-SA 4.0) — data record for the committed
+  int8 dependency parser (syntax.bin, trained by data_pipeline/syntax/)
 
 Outputs packs/de.pack/ (< 40 MB).
 """
@@ -16,6 +18,7 @@ import io
 import json
 import math
 import re
+import shutil
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +27,7 @@ from data_pipeline.common.download import (
     DatasetSpec,
     DownloadedDataset,
     download_dataset,
+    sha256_file,
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
@@ -78,6 +82,43 @@ DE_DATASETS = [
         license="MIT",
         attribution="Don Tuggener, CharSplit (dtuggener/CharSplit)",
         pinned_ref="9710624ef0b0df0edd12a721c33533ff1d07b557",
+    ),
+    # UD v2.14 German-GSD — dependency treebank used to train the committed
+    # syntax.bin component (data_pipeline/syntax/models/de/). The model
+    # artifact itself is committed; CI rebuilds the pack against this data
+    # record so datasets_json/licenses_summary stay complete.
+    DatasetSpec(
+        id="ud-de-gsd-train",
+        name="Universal Dependencies v2.14 German-GSD (train)",
+        lang="de",
+        url="https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-train.conllu",
+        filename="de_gsd-ud-train.conllu",
+        license="CC BY-SA 4.0",
+        attribution="German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+        pinned_ref="r2.14",
+        sha256="f32f3ebd8ed5e0f9684bb03eab18862d9fa95af48089be27d87fbac1c7cc66e4",
+    ),
+    DatasetSpec(
+        id="ud-de-gsd-dev",
+        name="Universal Dependencies v2.14 German-GSD (dev)",
+        lang="de",
+        url="https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-dev.conllu",
+        filename="de_gsd-ud-dev.conllu",
+        license="CC BY-SA 4.0",
+        attribution="German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+        pinned_ref="r2.14",
+        sha256="a9950b9e1bad458b3a1ffb912b75dde6db6e85810c2bcc6553c4ea3228f54ea1",
+    ),
+    DatasetSpec(
+        id="ud-de-gsd-test",
+        name="Universal Dependencies v2.14 German-GSD (test)",
+        lang="de",
+        url="https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-test.conllu",
+        filename="de_gsd-ud-test.conllu",
+        license="CC BY-SA 4.0",
+        attribution="German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+        pinned_ref="r2.14",
+        sha256="f64867239949b842aab306d508b0f0e0c81c9edebfbb19629390adafc6d1c629",
     ),
 ]
 
@@ -333,6 +374,27 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     for spec in DE_DATASETS:
         downloaded[spec.id] = download_dataset(spec, cache_dir=cache_dir)
 
+    # Syntax component: the trained int8 model + its metadata are committed
+    # artifacts (data_pipeline/syntax/models/de/). Verify integrity and stage
+    # them for the pack; the pack_meta "syntax" key is injected below and the
+    # binary is copied into the pack dir before the manifest is written.
+    syntax_dir = Path(__file__).resolve().parent.parent / "syntax" / "models" / "de"
+    syntax_bin_src = syntax_dir / "syntax.bin"
+    syntax_meta_src = syntax_dir / "syntax_meta.json"
+    if not syntax_bin_src.exists() or not syntax_meta_src.exists():
+        raise RuntimeError(
+            f"Missing committed syntax artifacts at {syntax_dir} "
+            "(run data_pipeline/syntax/export.py to regenerate)"
+        )
+    syntax_meta = json.loads(syntax_meta_src.read_text(encoding="utf-8"))
+    actual_sha = sha256_file(syntax_bin_src)
+    if actual_sha != syntax_meta.get("syntax_bin_sha256"):
+        raise RuntimeError(
+            f"syntax.bin sha256 mismatch: file={actual_sha} "
+            f"meta={syntax_meta.get('syntax_bin_sha256')}"
+        )
+    print(f"[de] Syntax component staged (syntax.bin sha256={actual_sha[:12]}...)")
+
     db_path = pack_dir / "lexicon.db"
     conn = init_db(db_path)
 
@@ -579,6 +641,12 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         licenses_summary=summarize_licenses(ds_list),
         built_at=built_at,
     )
+    # Inject the syntax component metadata (SPEC.md §Syntactic Analysis).
+    conn.execute(
+        "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
+        ("syntax", json.dumps(syntax_meta["pack_meta_syntax"], ensure_ascii=False, sort_keys=True)),
+    )
+    conn.commit()
     finalize_db(conn)
 
     # 5. Compile surface.fst (surface_norm -> first morph_forms.id)
@@ -621,6 +689,10 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 cs_entries.append((pfx + ngram, val))
     n_cs = compile_fst_map(cs_entries, pack_dir / "charsplit.fst")
     print(f"[de] charsplit.fst compiled ({n_cs} keys).")
+
+    # 7b. Copy the committed int8 syntax model into the pack.
+    shutil.copyfile(syntax_bin_src, pack_dir / "syntax.bin")
+    print(f"[de] syntax.bin copied ({(pack_dir / 'syntax.bin').stat().st_size / 1024:.1f} KB).")
 
     # 8. Write LICENSE-de.txt and manifest.json
     write_pack_license_and_manifest(

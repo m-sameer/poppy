@@ -6,17 +6,30 @@
   </picture>
 </p>
 
+<!--[[[cog
+import sys; sys.path.insert(0, 'scripts')
+from readme_gen import build_badges
+print(build_badges())
+]]]-->
 <p align="center">
   <a href="https://github.com/m-sameer/poppy/actions/workflows/ci.yml"><img src="https://github.com/m-sameer/poppy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/languages-12-E63946" alt="12 languages" />
   <img src="https://img.shields.io/badge/offline-100%25-0F766E" alt="100% offline" />
+  <img src="https://img.shields.io/badge/golden_tests-121-1D4ED8" alt="121 golden tests" />
 </p>
+<!--[[[end]]] (sum: HbpGEhqcgl)-->
 
 **An offline-first, system-wide morphological popup dictionary for macOS and Android.**
 
 Select any word in any app and see its full morphological breakdown—morphemes, lemmas, English glosses, **UniMorph 4.0** tags, and Semitic roots & patterns—in under a millisecond, with **zero network calls**.
 
-Supports **German (`de`)**, **English (`en`)**, **Arabic (`ar`)**, **Persian (`fa`)**, and **Urdu (`ur`)**.
+<!--[[[cog
+import sys; sys.path.insert(0, 'scripts')
+from readme_gen import build_supported_langs
+print(build_supported_langs())
+]]]-->
+Supports **Arabic** (`ar`), **Azerbaijani** (`az`), **Bengali** (`bn`), **German** (`de`), **English** (`en`), **Persian** (`fa`), **Hebrew** (`he`), **Hindi** (`hi`), **Punjabi** (`pa`), **Sindhi** (`sd`), **Turkish** (`tr`), and **Urdu** (`ur`).
+<!--[[[end]]] (sum: F4NFJdkeT/)-->
 
 ---
 
@@ -181,16 +194,28 @@ cd apps/android && ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew assembleDe
 
 Measured locally on Apple Silicon (release builds):
 
+<!--[[[cog
+import sys; sys.path.insert(0, 'scripts')
+from readme_gen import build_performance_table
+print(build_performance_table())
+]]]-->
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| German (`de.pack`) | **38.15 MB** | 80,281 | 274,574 forms | 29.8 – 74.2 µs |
-| English (`en.pack`) | **38.26 MB** | 90,000 | 240,622 forms | 38.9 µs |
-| Arabic (`ar.pack`) | **20.11 MB** | 36,753 | 3-part CAMeL tables + bitsets | 28.1 – 76.9 µs |
-| Persian (`fa.pack`) | **5.61 MB** | 29,472 | 39,655 forms + 783 MWEs | 20.7 µs |
-| Urdu (`ur.pack`) | **10.60 MB** | 16,441 | 119,086 forms | 44.0 µs |
+| **German** (`de.pack`) | **39.99 MB** | 80,281 | 274,574 | 29.8 – 74.2 µs |
+| **English** (`en.pack`) | **38.06 MB** | 90,000 | 240,622 | 38.9 µs |
+| **Arabic** (`ar.pack`) | **22.73 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Persian** (`fa.pack`) | **8.46 MB** | 29,472 | 39,655 | 20.7 µs |
+| **Urdu** (`ur.pack`) | **11.92 MB** | 16,441 | 119,086 | 44.0 µs |
+| **Hebrew** (`he.pack`) | **8.69 MB** | 12,461 | 25,000 | 26 – 186 µs |
+| **Hindi** (`hi.pack`) | **18.20 MB** | 21,601 | 112,963 | 33 – 122 µs |
+| **Azerbaijani** (`az.pack`) | **4.47 MB** | 10,504 | 16,754 | 22 – 160 µs |
+| **Sindhi** (`sd.pack`) | **2.16 MB** | 4,182 | 20,475 | 4 – 129 µs |
+| **Punjabi** (`pa.pack`) | **5.47 MB** | 7,291 | 45,589 | 40 – 143 µs |
+| **Bengali** (`bn.pack`) | **10.91 MB** | 15,152 | 71,571 | 47 – 332 µs |
+| **Turkish** (`tr.pack`) | **30.07 MB** | 19,310 | 120,000 | 16 – 30 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-- **50/50 golden test cases passing** across all 5 languages (`median = 577 µs`, `p99 = 4.19 ms`).
+<!--[[[end]]] (sum: uqQJvzFUdl)-->
 
 ---
 
@@ -198,14 +223,6 @@ Measured locally on Apple Silicon (release builds):
 
 - **Poppy Source Code** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): Dual-licensed under **MIT OR Apache-2.0**.
 - **Compiled Language Packs** (`packs/<lang>.pack/`): Loaded dynamically at runtime from disk—never embedded into compiled binaries—to preserve clean data/code license isolation. Every pack includes a `LICENSE-<lang>.txt` file and embedded `pack_meta` attribution.
-
-| Language | Datasets Used | Licenses |
-| :--- | :--- | :--- |
-| **German (`de`)** | Kaikki.org German Wiktionary, UniMorph `deu`, DEMorphy, CharSplit | CC BY-SA 4.0 / GFDL, CC BY-SA 3.0, CC BY-SA 4.0, MIT |
-| **English (`en`)** | Kaikki.org English Wiktionary, UniMorph `eng` | CC BY-SA 4.0 / GFDL, CC BY-SA 3.0 |
-| **Arabic (`ar`)** | CAMeL Morph open MSA DB, Apertium `apertium-ara`, UniMorph `ara`, Kaikki.org Arabic Wiktionary | CC BY 4.0, GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
-| **Persian (`fa`)** | Hazm (`verbs.dat`, `words.dat`), Apertium `apertium-pes`, UniMorph `fas`, Kaikki.org Persian Wiktionary | MIT, GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
-| **Urdu (`ur`)** | Apertium `apertium-urd`, UniMorph `urd`, Kaikki.org Urdu Wiktionary | GPL-3.0, CC BY-SA 3.0, CC BY-SA 4.0 / GFDL |
 
 > Proprietary and non-commercial datasets (including LDC SAMA / `calima-msa-s31` and CLE Urdu) are explicitly excluded and enforced by automated checks in `data_pipeline/common/download.py` and `verify_pack.py`.
 
@@ -217,10 +234,14 @@ Measured locally on Apple Silicon (release builds):
 - **Architecture & Internals**: [Specification (`SPEC.md`)](SPEC.md) · [Pack Format](docs/pack-format.md) · [Adding a New Language](docs/adding-a-language.md)
 - **Community & Governance**: [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security & Privacy](SECURITY.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md) · [Citation (`CITATION.cff`)](CITATION.cff)
 
-<!-- BEGIN:PACK_STATS -->
+<!--[[[cog
+import sys; sys.path.insert(0, 'scripts')
+from readme_gen import build_pack_stats_table
+print(build_pack_stats_table())
+]]]-->
 | Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
-| **German** (`de.pack`) | `1.1.0` | **39.57 MB** | 80,281 | 12,000 | 0 |
+| **German** (`de.pack`) | `1.1.0` | **39.99 MB** | 80,281 | 0 | 0 |
 | **English** (`en.pack`) | `1.1.0` | **38.06 MB** | 90,000 | 0 | 0 |
 | **Arabic** (`ar.pack`) | `1.1.0` | **22.73 MB** | 36,753 | 11,983 | 5,593 |
 | **Persian** (`fa.pack`) | `1.1.0` | **8.46 MB** | 29,472 | 12,256 | 5,001 |
@@ -233,13 +254,17 @@ Measured locally on Apple Silicon (release builds):
 | **Bengali** (`bn.pack`) | `1.1.0` | **10.91 MB** | 15,152 | 4,046 | 1,631 |
 | **Turkish** (`tr.pack`) | `1.1.0` | **30.07 MB** | 19,310 | 17,473 | 3,465 |
 
-> Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**12 languages**, **120 golden test cases**) via `scripts/generate-readme.py`.
-<!-- END:PACK_STATS -->
+> Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**12 languages**, **121 golden test cases**) via `cogapp`.
+<!--[[[end]]] (sum: QbaowFCQE/)-->
 
-<!-- BEGIN:LICENSES -->
+<!--[[[cog
+import sys; sys.path.insert(0, 'scripts')
+from readme_gen import build_licenses_table
+print(build_licenses_table())
+]]]-->
 | Language | Datasets Used | Licenses |
 | :--- | :--- | :--- |
-| **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
+| **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model, Universal Dependencies v2.14 German-GSD (train), Universal Dependencies v2.14 German-GSD (dev), Universal Dependencies v2.14 German-GSD (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
 | **English (`en`)** | UniMorph English (eng), Kaikki.org English Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
 | **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
 | **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
@@ -251,4 +276,4 @@ Measured locally on Apple Silicon (release builds):
 | **Punjabi (`pa`)** | Kaikki.org Punjabi Wiktionary (wiktextract) | CC BY-SA 4.0 / GFDL |
 | **Bengali (`bn`)** | Kaikki.org Bengali Wiktionary (wiktextract), UniMorph Bengali (ben), Apertium Bengali Monodix (apertium-ben) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
 | **Turkish (`tr`)** | Kaikki.org Turkish Wiktionary (wiktextract), UniMorph Turkish (tur) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
-<!-- END:LICENSES -->
+<!--[[[end]]] (sum: evbGYeTna0)-->

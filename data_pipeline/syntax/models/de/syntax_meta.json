@@ -1,0 +1,132 @@
+{
+  "syntax_bin_sha256": "5e8cd55dafc82d94dcc68961fd5d6a9aba4fdebaffbd210eca9411888c1a8629",
+  "labels": [
+    "root",
+    "acl",
+    "acl:relcl",
+    "advcl",
+    "advmod",
+    "amod",
+    "appos",
+    "aux",
+    "aux:pass",
+    "case",
+    "cc",
+    "ccomp",
+    "compound",
+    "compound:prt",
+    "conj",
+    "cop",
+    "csubj",
+    "csubj:pass",
+    "dep",
+    "det",
+    "det:poss",
+    "discourse",
+    "expl",
+    "expl:pv",
+    "fixed",
+    "flat",
+    "flat:name",
+    "goeswith",
+    "mark",
+    "nmod",
+    "nmod:poss",
+    "nsubj",
+    "nsubj:outer",
+    "nsubj:pass",
+    "nummod",
+    "obj",
+    "obl",
+    "obl:agent",
+    "obl:arg",
+    "obl:tmod",
+    "orphan",
+    "parataxis",
+    "reparandum",
+    "vocative",
+    "xcomp"
+  ],
+  "pack_meta_syntax": {
+    "format": 1,
+    "language": "de",
+    "uas_dev": 85.78,
+    "uas_dev_fp32": 85.93,
+    "quantization": "int8-symmetric",
+    "dataset": "UD v2.14 German-GSD + German-HDT (r2.14, word-only; dev = GSD only)",
+    "dataset_license": "CC BY-SA 4.0",
+    "train_split_sha256": {
+      "gsd_train": "f32f3ebd8ed5e0f9684bb03eab18862d9fa95af48089be27d87fbac1c7cc66e4",
+      "hdt_train_a_1": "33428b32b1615c93fc31e5e665d4453fd20f15cc915fd3b38faedb6894037064",
+      "hdt_train_a_2": "305107a2656a60055ac9ab594a30f1debed5370764c8a74508b7484245887b8e",
+      "hdt_train_b_1": "7054b2b1fe340c1469050e8cd8fe105a54df95d34ef2531a4e448205a6c5bee0",
+      "hdt_train_b_2": "3649d8b7c5a314a856b14f21ec937b2b5ba67eb2688f40470968f096f2b2a57a"
+    },
+    "dev_split_sha256": "a9950b9e1bad458b3a1ffb912b75dde6db6e85810c2bcc6553c4ea3228f54ea1",
+    "tokens_cap": 128,
+    "window": 15,
+    "train_seed": 20261221,
+    "n_params": 329822,
+    "reference": {
+      "sentence": "Ich hatte Gelegenheit eines seiner Seminare zu besuchen",
+      "tokens": [
+        {
+          "surface": "Ich",
+          "upos": "PRON",
+          "feats": "Case=Nom|Number=Sing|Person=1|PronType=Prs",
+          "head": 2,
+          "relation": "nsubj"
+        },
+        {
+          "surface": "hatte",
+          "upos": "VERB",
+          "feats": "Mood=Ind|Number=Sing|Person=1|Tense=Past|VerbForm=Fin",
+          "head": 0,
+          "relation": "conj"
+        },
+        {
+          "surface": "Gelegenheit",
+          "upos": "NOUN",
+          "feats": "Case=Acc|Gender=Fem|Number=Sing",
+          "head": 2,
+          "relation": "obj"
+        },
+        {
+          "surface": "eines",
+          "upos": "DET",
+          "feats": "Case=Acc|Definite=Ind|Gender=Neut|Number=Sing|NumType=Card|PronType=Art",
+          "head": 8,
+          "relation": "obj"
+        },
+        {
+          "surface": "seiner",
+          "upos": "DET",
+          "feats": "Case=Gen|Gender=Neut|Gender[psor]=Masc,Neut|Number=Plur|Number[psor]=Sing|Person=3|Poss=Yes|PronType=Prs",
+          "head": 6,
+          "relation": "det"
+        },
+        {
+          "surface": "Seminare",
+          "upos": "NOUN",
+          "feats": "Case=Gen|Gender=Neut|Number=Plur",
+          "head": 4,
+          "relation": "nmod"
+        },
+        {
+          "surface": "zu",
+          "upos": "PART",
+          "feats": "_",
+          "head": 8,
+          "relation": "mark"
+        },
+        {
+          "surface": "besuchen",
+          "upos": "VERB",
+          "feats": "VerbForm=Inf",
+          "head": 2,
+          "relation": "xcomp"
+        }
+      ]
+    }
+  }
+}

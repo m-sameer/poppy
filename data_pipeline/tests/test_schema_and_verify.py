@@ -77,6 +77,38 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
         datasets=[{"id": "test-ds", "license": "MIT"}],
         licenses_summary="MIT",
     )
+    # de requires the syntax component (SPEC.md §10): pack_meta["syntax"] key.
+    conn.execute(
+        "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
+        (
+            "syntax",
+            json.dumps(
+                {
+                    "format": 1,
+                    "language": "de",
+                    "uas_dev": 92.0,
+                    "uas_dev_fp32": 92.1,
+                    "quantization": "int8-symmetric",
+                    "dataset": "synthetic",
+                    "dataset_license": "CC BY-SA 4.0",
+                    "train_split_sha256": {"gsd_train": "0" * 64},
+                    "dev_split_sha256": "1" * 64,
+                    "tokens_cap": 128,
+                    "window": 2,
+                    "train_seed": 20261221,
+                    "n_params": 1,
+                    "reference": {
+                        "sentence": "a b c",
+                        "tokens": [
+                            {"surface": "a", "upos": "NOUN", "feats": "", "head": 0, "relation": "root"},
+                            {"surface": "b", "upos": "ADJ", "feats": "", "head": 1, "relation": "amod"},
+                            {"surface": "c", "upos": "NOUN", "feats": "", "head": 1, "relation": "nsubj"},
+                        ],
+                    },
+                }
+            ),
+        ),
+    )
     finalize_db(conn)
     conn.close()
 
@@ -84,6 +116,25 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
     compile_fst_map([("haus", 1)], pack / "stems.fst")
     compile_fst_map([("P:hau", 500000)], pack / "charsplit.fst")
     (pack / "LICENSE-de.txt").write_text("MIT License\n", encoding="utf-8")
+
+    # Minimal structurally valid syntax.bin (tiny architecture, zeroed weights).
+    from data_pipeline.syntax import format as sfmt
+
+    arch = {
+        "seq_len_cap": 128, "window": 2, "hidden": 2, "emb_dim": 2,
+        "char_buckets": 8, "upos_dim": 3, "feats_dim": 2, "input_dim": 7,
+        "n_offsets": 5,
+    }
+    labels = ["root", "nsubj", "amod"]
+    sfmt.write_syntax_bin(
+        pack / "syntax.bin",
+        lang="de",
+        arch=arch,
+        labels=labels,
+        train_seed=20261221,
+        scales=[1.0 / 127.0] * len(sfmt.TENSOR_NAMES),
+        tensors={name: bytes(count) for name, count in sfmt.tensor_counts(arch, len(labels))},
+    )
 
     files = {}
     for p in sorted(pack.iterdir()):

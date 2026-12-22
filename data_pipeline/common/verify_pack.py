@@ -30,6 +30,82 @@ def verify_fst_header_footer(path: Path) -> None:
             )
 
 
+def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> dict[str, object]:
+    """Verify the optional int8 dependency parser component (syntax.bin).
+
+    Structural + recorded-gate checks only: the binary is parsed with the
+    canonical stdlib layout (data_pipeline.syntax.format) and the recorded
+    dev-UAS / reference in pack_meta are validated. Re-running the model is
+    the Rust reference-vector test's job, not the pack verifier's.
+    """
+    # Imported lazily so packs for languages without a syntax component never
+    # depend on the training-side package tree.
+    from data_pipeline.syntax.format import parse_syntax_file
+    from data_pipeline.syntax.gates import (
+        MAX_SYNTAX_BIN_BYTES,
+        SYNTAX_FORMAT_VERSION,
+        UAS_THRESHOLD,
+    )
+
+    bin_path = pack_dir / "syntax.bin"
+    size = bin_path.stat().st_size
+    if size > MAX_SYNTAX_BIN_BYTES:
+        raise ValueError(
+            f"syntax.bin size {size} B exceeds the {MAX_SYNTAX_BIN_BYTES} B (1 MB) cap"
+        )
+    sbin = parse_syntax_file(bin_path)
+    if sbin.version != SYNTAX_FORMAT_VERSION:
+        raise ValueError(
+            f"syntax.bin format version {sbin.version} != expected {SYNTAX_FORMAT_VERSION}"
+        )
+    if sbin.lang != lang:
+        raise ValueError(f"syntax.bin lang '{sbin.lang}' != pack lang '{lang}'")
+    if sbin.n_labels <= 0:
+        raise ValueError("syntax.bin has no relation labels")
+    if sbin.labels[0] != "root":
+        raise ValueError("syntax.bin label table must begin with 'root'")
+
+    raw = meta.get("syntax")
+    if not raw:
+        raise ValueError("pack_meta missing 'syntax' key for a pack with syntax.bin")
+    sms = json.loads(raw)
+    if sms.get("language") != lang:
+        raise ValueError(f"pack_meta.syntax.language '{sms.get('language')}' != pack lang '{lang}'")
+    if sms.get("format") != SYNTAX_FORMAT_VERSION:
+        raise ValueError("pack_meta.syntax.format mismatch")
+    uas = sms.get("uas_dev")
+    threshold = UAS_THRESHOLD.get(lang)
+    if threshold is None:
+        raise ValueError(f"no UAS threshold defined for lang '{lang}'")
+    if not isinstance(uas, (int, float)) or uas < threshold:
+        raise ValueError(f"pack_meta.syntax.uas_dev {uas!r} below threshold {threshold}")
+    ref = sms.get("reference")
+    if not isinstance(ref, dict) or not isinstance(ref.get("sentence"), str) or not ref["sentence"]:
+        raise ValueError("pack_meta.syntax.reference.sentence missing or empty")
+    tokens = ref.get("tokens")
+    if not isinstance(tokens, list) or not tokens:
+        raise ValueError("pack_meta.syntax.reference.tokens missing or empty")
+    for i, tok in enumerate(tokens):
+        if not isinstance(tok, dict):
+            raise ValueError(f"reference token {i} is not an object")
+        for field in ("surface", "head", "relation"):
+            if field not in tok:
+                raise ValueError(f"reference token {i} missing field '{field}'")
+        if not isinstance(tok["head"], int) or not (0 <= tok["head"] <= len(tokens)):
+            raise ValueError(
+                f"reference token {i} head {tok['head']!r} out of range 0..{len(tokens)}"
+            )
+    roots = sum(1 for t in tokens if t.get("head") == 0)
+    if roots != 1:
+        raise ValueError(f"reference parse has {roots} roots (expected exactly 1)")
+
+    return {
+        "syntax_bytes": size,
+        "syntax_uas_dev": uas,
+        "syntax_labels": sbin.n_labels,
+    }
+
+
 def verify_pack(pack_dir: Path) -> dict[str, object]:
     """Run all pack integrity, size, license, SQLite, and FST checks.
 
@@ -56,6 +132,7 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
     required_files = ["manifest.json", "lexicon.db", "surface.fst", "stems.fst", f"LICENSE-{lang}.txt"]
     if lang == "de":
         required_files.append("charsplit.fst")
+        required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
     for fname in required_files:
         if not (pack_dir / fname).is_file():
             raise ValueError(f"Missing required pack file: {fname}")
@@ -163,6 +240,10 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
                 raise ValueError(f"{lang} pack has 0 morph_forms")
             mwe_count = conn.execute("SELECT COUNT(*) FROM mwe_patterns").fetchone()[0]
             extra["mwe_patterns"] = mwe_count
+
+        # 5b. Syntax component (S1): optional, but verified when present.
+        if (pack_dir / "syntax.bin").is_file():
+            extra.update(verify_syntax_component(pack_dir, lang, meta))
     finally:
         conn.close()
 

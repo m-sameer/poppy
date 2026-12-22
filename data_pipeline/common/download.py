@@ -12,7 +12,7 @@ from typing import Iterable
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / ".cache"
 
-# Strictly prohibited datasets per AGENTS.md §3 and SPEC.md §10.1
+# Strictly prohibited datasets per AGENTS.md §3 and SPEC.md §9.1 / §11
 PROHIBITED_PATTERNS = (
     "calima-msa-s31",
     "ldc-sama",
