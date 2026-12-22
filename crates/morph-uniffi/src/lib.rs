@@ -314,6 +314,25 @@ impl From<morph_core::schema::TokenSpan> for TokenSpan {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TokenSyntax {
+    pub head: u32,
+    pub relation: String,
+    pub pos: PartOfSpeech,
+    pub pos_score: f32,
+}
+
+impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
+    fn from(value: morph_core::schema::TokenSyntax) -> Self {
+        Self {
+            head: value.head,
+            relation: value.relation,
+            pos: value.pos.into(),
+            pos_score: value.pos_score,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TokenAnalysis {
     pub index: u32,
     pub surface: String,
@@ -321,6 +340,7 @@ pub struct TokenAnalysis {
     pub span: TextSpan,
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
+    pub syntax: Option<TokenSyntax>,
 }
 
 impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
@@ -332,6 +352,7 @@ impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
             span: value.span.into(),
             detected_script: value.detected_script.into(),
             parses: value.parses.into_iter().map(Into::into).collect(),
+            syntax: value.syntax.map(Into::into),
         }
     }
 }

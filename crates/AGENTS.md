@@ -1,0 +1,3 @@
+- Keep `morph-core` lookups zero-network, read-only `mmap`/SQLite, and under the 20 ms p99 budget.
+- Never silently swallow Rust errors across `morph-uniffi`; map failures to typed UniFFI error variants.
+- Any analyzer change requires a regression case in `tests/golden_tests.json` and a `cargo bench -p morph-core` check.

@@ -153,6 +153,9 @@ pub struct LoadedPack {
     pub arabic_tables: Option<ArabicTables>,
     pub has_etymologies: bool,
     pub has_literary_examples: bool,
+    /// Optional int8 dependency parser (`syntax.bin`, S1). Loaded at pack
+    /// open; a corrupt component fails the pack load (never a lookup).
+    pub syntax: Option<crate::syntax::model::SyntaxModel>,
 }
 
 impl LoadedPack {
@@ -250,6 +253,29 @@ impl LoadedPack {
         let has_etymologies = table_exists(&conn, "etymologies");
         let has_literary_examples = table_exists(&conn, "literary_examples");
 
+        // Optional int8 dependency parser (S1). A present-but-corrupt
+        // component fails the pack load; a missing one simply disables syntax.
+        let syntax_path = pack_dir.join("syntax.bin");
+        let syntax = if syntax_path.is_file() {
+            let bin = crate::syntax::format::SyntaxBin::load(&syntax_path, lang_code)?;
+            if bin.lang != *lang_code {
+                return Err(MorphError::InvalidPack {
+                    lang: lang_code.clone(),
+                    reason: format!("syntax.bin lang '{}' != pack lang '{lang_code}'", bin.lang),
+                });
+            }
+            Some(
+                crate::syntax::model::SyntaxModel::from_bin(bin).map_err(|reason| {
+                    MorphError::InvalidPack {
+                        lang: lang_code.clone(),
+                        reason,
+                    }
+                })?,
+            )
+        } else {
+            None
+        };
+
         let size_bytes = compute_dir_size(pack_dir);
         let info = PackInfo {
             language,
@@ -271,6 +297,7 @@ impl LoadedPack {
             arabic_tables,
             has_etymologies,
             has_literary_examples,
+            syntax,
         })
     }
 

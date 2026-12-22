@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// Supported target languages (`SPEC.md §3.1`, `§7.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     De,
@@ -97,7 +97,7 @@ pub enum Script {
 }
 
 /// Universal Part of Speech tag (`SPEC.md §3.1`, `§7.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum PartOfSpeech {
     Noun,
@@ -177,7 +177,7 @@ impl PartOfSpeech {
 }
 
 /// Morpheme role in OntoLex-Morph–inspired decomposition (`SPEC.md §3.1`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MorphemeType {
     Proclitic,
     Prefix,
@@ -321,6 +321,22 @@ pub struct TokenSpan {
     pub script: Script,
 }
 
+/// Dependency-syntax attachment for one token (`SPEC.md §Syntactic
+/// Analysis`, S1). Present only for tokens in a sentence parsed by a
+/// syntax-enabled pack.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TokenSyntax {
+    /// 0-based index of the head token within the same sentence; root tokens
+    /// point to themselves.
+    pub head: u32,
+    /// UD relation label (e.g. `nsubj`, `root`).
+    pub relation: String,
+    /// POS of the chosen morphological parse for this token.
+    pub pos: PartOfSpeech,
+    /// Score of the chosen morphological parse.
+    pub pos_score: f32,
+}
+
 /// Analyzed word token within a `SentenceAnalysisResponse`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TokenAnalysis {
@@ -330,6 +346,9 @@ pub struct TokenAnalysis {
     pub span: TextSpan,
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
+    /// Dependency syntax (head/relation from the int8 dependency parser).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub syntax: Option<TokenSyntax>,
 }
 
 /// Full response for sentence-level morphological analysis.

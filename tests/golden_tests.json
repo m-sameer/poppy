@@ -3787,6 +3787,51 @@
         "NUM"
       ],
       "notes": "NUM parse: numeral one"
+    },
+    {
+      "id": "de-sent-01",
+      "language": "de",
+      "query_type": "sentence",
+      "surface": "Ich hatte Gelegenheit eines seiner Seminare zu besuchen",
+      "context": "",
+      "expected_top_k_lemmas": [],
+      "expected_morphemes": [],
+      "expected_unimorph_tags": [],
+      "expected_syntax": [
+        {
+          "head": 1,
+          "relation": "nsubj"
+        },
+        {
+          "head": 1,
+          "relation": "xcomp"
+        },
+        {
+          "head": 1,
+          "relation": "obj"
+        },
+        {
+          "head": 1,
+          "relation": "conj"
+        },
+        {
+          "head": 7,
+          "relation": "obj"
+        },
+        {
+          "head": 7,
+          "relation": "nsubj"
+        },
+        {
+          "head": 7,
+          "relation": "advmod"
+        },
+        {
+          "head": 2,
+          "relation": "acl"
+        }
+      ],
+      "notes": "Pinned end-to-end syntax parse of the reference-vector sentence (SPEC.md §10.6; syntax_meta.json reference). Features come from the live morphology top parse, so this case pins the morphology+syntax cascade; re-pin deliberately if morphology quality changes (known gaps: sein-forms like ist/sind missing; zu top-parsed as Adj). head is 0-based; the root (hatte) points to itself."
     }
   ]
 }

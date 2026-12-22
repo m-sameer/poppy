@@ -8,6 +8,7 @@ pub mod pack;
 pub mod ranker;
 pub mod schema;
 pub mod script;
+pub mod syntax;
 pub mod tokenize;
 pub mod transducer;
 
@@ -20,8 +21,8 @@ use crate::normalize::{clean_query_token, normalize_for_language};
 use crate::pack::LoadedPack;
 use crate::ranker::rank_and_dedup;
 use crate::schema::{
-    AnalysisResponse, CandidateParse, Language, MorphError, PackInfo, SentenceAnalysisResponse,
-    TokenAnalysis,
+    AnalysisResponse, CandidateParse, Language, MorphError, PackInfo, PartOfSpeech,
+    SentenceAnalysisResponse, SentenceSplit, TokenAnalysis, TokenSyntax,
 };
 use crate::script::{detect_script, rank_languages};
 use crate::tokenize::{split_sentences, tokenize_sentence};
@@ -245,8 +246,11 @@ impl Engine {
                 span: span.span,
                 detected_script: span.script,
                 parses: analysis.parses,
+                syntax: None,
             });
         }
+
+        self.attach_syntax(&mut tokens, &sentences, dominant_language);
 
         Ok(SentenceAnalysisResponse {
             text: text.to_string(),
@@ -257,6 +261,80 @@ impl Engine {
             tokens,
             elapsed_us: start.elapsed().as_micros() as u64,
         })
+    }
+
+    /// Attach dependency syntax (S1) to the tokens of each sentence whose
+    /// dominant language has a syntax component. Sentences need >= 2 tokens;
+    /// sentences longer than the model cap are parsed for their first
+    /// `seq_len_cap` tokens. Tokens without a parse degrade gracefully
+    /// (surface char n-grams carry the load).
+    fn attach_syntax(
+        &self,
+        tokens: &mut [TokenAnalysis],
+        sentences: &[SentenceSplit],
+        dominant: Option<Language>,
+    ) {
+        let Some(lang) = dominant else {
+            return;
+        };
+        let Some(pack) = self.packs.get(&lang) else {
+            return;
+        };
+        let Some(model) = &pack.syntax else {
+            return;
+        };
+
+        for sent in sentences {
+            let idxs: Vec<usize> = tokens
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| {
+                    t.span.utf16_start >= sent.span.utf16_start
+                        && t.span.utf16_start < sent.span.utf16_end
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if idxs.len() < 2 {
+                continue;
+            }
+            let cap = idxs.len().min(model.seq_len_cap);
+            let feats: Vec<crate::syntax::model::TokenFeatures> = idxs
+                .iter()
+                .take(cap)
+                .map(|&ti| {
+                    let top = tokens[ti]
+                        .parses
+                        .iter()
+                        .find(|p| p.language == lang)
+                        .or_else(|| tokens[ti].parses.first());
+                    crate::syntax::model::TokenFeatures {
+                        surface: &tokens[ti].surface,
+                        upos: top.and_then(|p| crate::syntax::features::upos_for_pos(p.pos)),
+                        tags: top.map(|p| p.unimorph_tags.as_slice()).unwrap_or(&[]),
+                    }
+                })
+                .collect();
+            let parse = model.parse_sentence(&feats);
+            for k in 0..cap {
+                let ti = idxs[k];
+                // Root (head == 0) points at the token itself; otherwise the
+                // 1-based head position becomes a 0-based sentence index.
+                let head = match parse[k].head {
+                    0 => k as u32,
+                    h => (h - 1) as u32,
+                };
+                let (pos, pos_score) = tokens[ti]
+                    .parses
+                    .first()
+                    .map_or((PartOfSpeech::Unknown, 0.0f32), |p| (p.pos, p.score));
+                tokens[ti].syntax = Some(TokenSyntax {
+                    head,
+                    relation: parse[k].relation.clone(),
+                    pos,
+                    pos_score,
+                });
+            }
+        }
     }
 
     fn hydrate_parses_by_language(&self, parses: &mut [CandidateParse], max_examples: usize) {

@@ -194,10 +194,14 @@ pub fn rank_languages(
             score: if sum > 0.0 { s / sum } else { 0.0 },
         })
         .collect();
+    // Total order: candidate lists can arrive in HashMap (per-process random)
+    // order, so equal-score languages need a deterministic tie-break or the
+    // "primary language" would differ across runs.
     out.sort_by(|a, b| {
         b.score
             .partial_cmp(&a.score)
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.language.cmp(&b.language))
     });
     out
 }

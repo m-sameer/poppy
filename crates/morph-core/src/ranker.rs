@@ -81,6 +81,10 @@ pub fn rank_and_dedup(
         }
     }
 
+    // `into_values()` yields HashMap order, which is randomized per process;
+    // the sort below MUST be a total order or the parse list (and therefore
+    // the "top parse" consumed by callers, including syntax feature
+    // extraction) would be non-deterministic across runs.
     let mut ranked: Vec<CandidateParse> = best_by_key.into_values().collect();
     ranked.sort_by(|a, b| {
         b.score
@@ -101,6 +105,20 @@ pub fn rank_and_dedup(
                 b_rich.cmp(&a_rich)
             })
             .then_with(|| a.lemma.cmp(&b.lemma))
+            .then_with(|| a.pos.cmp(&b.pos))
+            .then_with(|| a.unimorph_tags.cmp(&b.unimorph_tags))
+            .then_with(|| {
+                a.morphemes
+                    .iter()
+                    .map(|m| (m.morpheme_type, m.surface.clone()))
+                    .collect::<Vec<_>>()
+                    .cmp(
+                        &b.morphemes
+                            .iter()
+                            .map(|m| (m.morpheme_type, m.surface.clone()))
+                            .collect::<Vec<_>>(),
+                    )
+            })
     });
 
     ranked.truncate(max_parses);

@@ -18,11 +18,21 @@ struct GoldenSuite {
 struct GoldenCase {
     id: String,
     language: String,
+    /// Query kind: `"analyze"` (default; single-surface morphological query,
+    /// `surface` + `context`) or `"sentence"` (full-sentence analysis,
+    /// `surface` is the whole text; syntax assertions via `expected_syntax`).
+    #[serde(default)]
+    query_type: Option<String>,
     surface: String,
     context: String,
     expected_top_k_lemmas: Vec<String>,
     expected_morphemes: Vec<ExpectedMorpheme>,
     expected_unimorph_tags: Vec<String>,
+    /// Per-token dependency expectations for `query_type: "sentence"` cases:
+    /// `head` is the 0-based index within the sentence (root tokens point to
+    /// themselves), `relation` is the UD label.
+    #[serde(default)]
+    expected_syntax: Vec<ExpectedTokenSyntax>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -30,6 +40,12 @@ struct ExpectedMorpheme {
     #[serde(rename = "type")]
     mtype: String,
     surface: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ExpectedTokenSyntax {
+    head: u32,
+    relation: String,
 }
 
 fn main() -> ExitCode {
@@ -151,6 +167,17 @@ fn cmd_sentence(args: &[String]) -> ExitCode {
             }
         } else {
             println!("  [{}] {} -> (no parses)", tok.index, tok.surface);
+        }
+        if let Some(syn) = &tok.syntax {
+            let head_surface = resp
+                .tokens
+                .get(syn.head as usize)
+                .map(|h| h.surface.as_str())
+                .unwrap_or("?");
+            println!(
+                "      dep: {} -> [{}] {}",
+                syn.relation, syn.head, head_surface
+            );
         }
     }
     ExitCode::SUCCESS
@@ -358,6 +385,45 @@ fn cmd_golden(args: &[String]) -> ExitCode {
         }
         total += 1;
         let lang = Language::parse_code(&case.language);
+        if case.query_type.as_deref() == Some("sentence") {
+            let tokens = match engine.analyze_sentence(&case.surface, lang, max_parses) {
+                Ok(r) => r.tokens,
+                Err(err) => {
+                    eprintln!("[FAIL] {} ({}): engine error: {err}", case.id, case.surface);
+                    continue;
+                }
+            };
+            match verify_sentence_case(case, &tokens) {
+                Ok(()) => {
+                    passed += 1;
+                    println!(
+                        "[PASS] {} ({} — sentence, {} tokens)",
+                        case.id,
+                        case.language,
+                        tokens.len()
+                    );
+                }
+                Err(reason) => {
+                    eprintln!("[FAIL] {} ({}): {reason}", case.id, case.surface);
+                    for t in &tokens {
+                        if let Some(syn) = &t.syntax {
+                            let head_surface = tokens
+                                .get(syn.head as usize)
+                                .map(|h| h.surface.as_str())
+                                .unwrap_or("?");
+                            eprintln!(
+                                "       got [{}] {} -> [{}] {} ({})",
+                                t.index, t.surface, syn.head, syn.relation, head_surface
+                            );
+                        } else {
+                            eprintln!("       got [{}] {} -> (no syntax)", t.index, t.surface);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
         let resp =
             match engine.analyze_with_context(&case.surface, &case.context, None, lang, max_parses)
             {
@@ -514,6 +580,54 @@ fn verify_case(case: &GoldenCase, parses: &[CandidateParse]) -> Result<(), Strin
         "morphemes and unimorph_tags matched different parses rather than the same parse"
             .to_string(),
     )
+}
+
+fn verify_sentence_case(
+    case: &GoldenCase,
+    tokens: &[morph_core::schema::TokenAnalysis],
+) -> Result<(), String> {
+    if case.expected_syntax.is_empty() {
+        return Err("sentence case has no expected_syntax".to_string());
+    }
+    if case.expected_syntax.len() > tokens.len() {
+        return Err(format!(
+            "expected_syntax has {} entries but the sentence produced {} tokens",
+            case.expected_syntax.len(),
+            tokens.len()
+        ));
+    }
+    for (i, exp) in case.expected_syntax.iter().enumerate() {
+        let tok = &tokens[i];
+        let Some(syn) = &tok.syntax else {
+            return Err(format!(
+                "token {i} '{}' has no syntax (pack missing the syntax component or sentence < 2 tokens)",
+                tok.surface
+            ));
+        };
+        if syn.head != exp.head {
+            return Err(format!(
+                "token {i} '{}': head {} ({}), expected {} ({})",
+                tok.surface,
+                syn.head,
+                tokens
+                    .get(syn.head as usize)
+                    .map(|h| h.surface.as_str())
+                    .unwrap_or("?"),
+                exp.head,
+                tokens
+                    .get(exp.head as usize)
+                    .map(|h| h.surface.as_str())
+                    .unwrap_or("?")
+            ));
+        }
+        if syn.relation != exp.relation {
+            return Err(format!(
+                "token {i} '{}': relation '{}', expected '{}'",
+                tok.surface, syn.relation, exp.relation
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn morphemes_match(expected: &[ExpectedMorpheme], actual: &[morph_core::schema::Morpheme]) -> bool {
