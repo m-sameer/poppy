@@ -32,3 +32,24 @@ open-source linguistic resources:
   Pinned Ref:  9710624ef0b0df0edd12a721c33533ff1d07b557
   SHA-256:     b145f5fba901698479d3e889255cf9342fe7e6c3593f80f7dc1932d1759be7bf
   Attribution: Don Tuggener, CharSplit (dtuggener/CharSplit)
+
+- Universal Dependencies v2.14 German-GSD (train) (ud-de-gsd-train)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-train.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     f32f3ebd8ed5e0f9684bb03eab18862d9fa95af48089be27d87fbac1c7cc66e4
+  Attribution: German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14
+
+- Universal Dependencies v2.14 German-GSD (dev) (ud-de-gsd-dev)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-dev.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     a9950b9e1bad458b3a1ffb912b75dde6db6e85810c2bcc6553c4ea3228f54ea1
+  Attribution: German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14
+
+- Universal Dependencies v2.14 German-GSD (test) (ud-de-gsd-test)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-test.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     f64867239949b842aab306d508b0f0e0c81c9edebfbb19629390adafc6d1c629
+  Attribution: German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14

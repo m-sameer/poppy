@@ -2,8 +2,8 @@
   "lang": "de",
   "pack_version": "0.1.0",
   "schema_version": "1.1.0",
-  "built_at": "2026-12-20T14:08:04Z",
-  "total_bytes": 41489579,
+  "built_at": "2026-12-22T18:42:40Z",
+  "total_bytes": 41931717,
   "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT",
   "datasets": [
     {
@@ -45,20 +45,50 @@
       "attribution": "Don Tuggener, CharSplit (dtuggener/CharSplit)",
       "sha256": "b145f5fba901698479d3e889255cf9342fe7e6c3593f80f7dc1932d1759be7bf",
       "size_bytes": 40447815
+    },
+    {
+      "id": "ud-de-gsd-train",
+      "name": "Universal Dependencies v2.14 German-GSD (train)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-train.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+      "sha256": "f32f3ebd8ed5e0f9684bb03eab18862d9fa95af48089be27d87fbac1c7cc66e4",
+      "size_bytes": 19626892
+    },
+    {
+      "id": "ud-de-gsd-dev",
+      "name": "Universal Dependencies v2.14 German-GSD (dev)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-dev.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+      "sha256": "a9950b9e1bad458b3a1ffb912b75dde6db6e85810c2bcc6553c4ea3228f54ea1",
+      "size_bytes": 903192
+    },
+    {
+      "id": "ud-de-gsd-test",
+      "name": "Universal Dependencies v2.14 German-GSD (test)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD/r2.14/de_gsd-ud-test.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "German-GSD (Rybarsky et al., 2019), Universal Dependencies v2.14",
+      "sha256": "f64867239949b842aab306d508b0f0e0c81c9edebfbb19629390adafc6d1c629",
+      "size_bytes": 1205820
     }
   ],
   "files": {
     "LICENSE-de.txt": {
-      "size_bytes": 1895,
-      "sha256": "4a5cdda8ba9d92eb467f9c5a0d8b6145dd78df184bfbe42a601367167acf7df9"
+      "size_bytes": 3062,
+      "sha256": "41cc80a059c1d7513b6d1e962515621a71011340c26f0d8096a77f9cb4780b78"
     },
     "charsplit.fst": {
       "size_bytes": 2787329,
       "sha256": "6f14e45117a720394774a45f4e68c77384d8cb1593b609c81b3286fccd796344"
     },
     "lexicon.db": {
-      "size_bytes": 35823616,
-      "sha256": "3cdc980bdba065a2240d3b027945ccb0e306c859e44811404dea7e6e4c0a3f1d"
+      "size_bytes": 35934208,
+      "sha256": "99f1b44480028c64bb7fc237ae8cbac4fe974f79ec124783dacd32f743ab9afa"
     },
     "stems.fst": {
       "size_bytes": 935907,
@@ -67,6 +97,10 @@
     "surface.fst": {
       "size_bytes": 1940832,
       "sha256": "a65ba3da407f6a9756acc7dd1efd9c0e80fe81bf6985ea1b0ef731e2ccecef3d"
+    },
+    "syntax.bin": {
+      "size_bytes": 330379,
+      "sha256": "5e8cd55dafc82d94dcc68961fd5d6a9aba4fdebaffbd210eca9411888c1a8629"
     }
   }
 }
