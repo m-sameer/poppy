@@ -1,9 +1,32 @@
 # Syntactic Analysis — Design (Pilot: Dependency Parsing)
 
 **Date:** 2026-12-21
-**Status:** Approved design (approach 1 of 3 considered)
+**Status:** Approved design (approach 1 of 3 considered); S1 implemented for `de`
 **Pilot languages:** `de`, `en`, `ar`
 **Companion docs:** `SPEC.md` (updated in S1/S2), `docs/pack-format.md` (extended in S1)
+
+> **Implementation status (S1, `de`) — documented deviations from this design:**
+> 1. **Architecture (§3.2):** the shipped model is a **single-layer BiLSTM hidden 64**
+>    (not hidden 96) with **factorized bilinear arc scorers** (not an MLP arc
+>    classifier). Reason: measured against the hard budgets — the 40 MB `de.pack` gate
+>    caps the int8 model at ~450K params (h96 fits at 406K, a 2-layer model does not),
+>    and h96's syntax-only 128-token latency (12.0 ms) violates the 10 ms CI bench
+>    guard for a +0.15 pt dev-UAS gain over h64 (84.41 vs 84.26 on GSD-only dev).
+> 2. **Training data (§4) & `de` gate (§6):** GSD-only training plateaued below
+>    the 92 UAS floor (84.26, h64 + dropout), so the full **German-HDT r2.14
+>    train split** (153,035 sentences, CC BY-SA 4.0) was added to the pool
+>    (166,849 total): final measured dev UAS **85.93** (epoch 26/36, seed
+>    20261221) — still below 92, which is unreachable within the §3/§5 size and
+>    latency budgets. The `de` floor was therefore **re-scoped 92.0 → 85.0 with
+>    maintainer approval (2026-12-22)**; see SPEC.md §10.6 / §11 item 7.
+>    The frozen GSD dev split is unchanged and remains the sole gate metric.
+> 3. **Committed artifacts:** the trained int8 `syntax.bin` + `syntax_meta.json` are
+>    committed under `data_pipeline/syntax/models/de/` and staged by `build_pack`;
+>    CI never trains or downloads UD.
+>
+> The numeric contract (Rust bit-identical to the numpy reference, parity fixture)
+> and the hard gates (UAS/size/quantization/latency) are unchanged.
+> See `SPEC.md` §10 (and §11.7 for the gate outcome).
 
 ## 1. Problem & Goal
 
@@ -71,7 +94,7 @@ morph-core (pure Rust):
   embedding/layer dims, quantization params) + int8 weights, in layer order.
   Mmap'd at load; no zero-copy surprises (single `mmap`, read-only).
 - `pack_meta` gains a `syntax` key:
-  `{"format": 1, "language": "de", "uas_dev": 92.4, "quantization": "int8",
+  `{"format": 1, "language": "de", "uas_dev": 85.6, "quantization": "int8",
   "dataset": "UD v2.14 German-GSD", "train_split": "<sha256 of split manifest>",
   "labels": ["root", "nsubj", ...], "tokens_cap": 128}`.
 - `verify_pack.py` (S1): when `syntax.bin` present — header parses, label table is a
@@ -125,9 +148,11 @@ morph-core (pure Rust):
   every rebuild is reproducible and the UAS gate is meaningful.
 - `train.py`: standard UD preprocessing (consecutive sentence IDs, UPOS), features as
   in §3.2, early stopping on dev UAS.
-- **Accuracy gate (CI, via `verify_pack.py` thresholds):** `de` ≥ 92, `en` ≥ 94,
-  `ar` ≥ 85 UAS on the frozen dev set. `export.py` refuses to emit `syntax.bin` below
-  threshold; the recorded value lands in `pack_meta.syntax.uas_dev`.
+- **Accuracy gate (CI, via `verify_pack.py` thresholds):** `de` ≥ 85 (approved
+  at 92, re-scoped during S1 — see the implementation-status note at the top),
+  `en` ≥ 94, `ar` ≥ 85 UAS on the frozen dev set. `export.py` refuses to emit
+  `syntax.bin` below threshold; the recorded value lands in
+  `pack_meta.syntax.uas_dev`.
 - **Quantization:** export at fp32 → int8 (per-tensor, with scales in the header);
   dev UAS measured pre- and post-quantization; export refuses if int8 UAS drops > 0.5
   points. Target file size ≤ 1 MB per language.

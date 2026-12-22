@@ -195,6 +195,16 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   - `is_non_concatenative: bool` — `true` for intercalated Semitic `Root` and `Pattern` chips.
   - `features: Vec<String>` — Morpheme-local UniMorph tags (e.g., `["3", "PL", "MASC", "POSS"]`).
 
+- **Sentence-level analysis** (`analyze_sentence`, added with the sentence ribbon; syntax fields added in S1 — see [§10](#10-syntactic-analysis-dependency-parsing)):
+  - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`. At most 128 tokens are analyzed per response.
+  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field).
+  - `TokenSyntax` — dependency attachment for one token, present only when the sentence was parsed by a syntax-enabled pack ([§10](#10-syntactic-analysis-dependency-parsing)):
+    - `head: u32` — 0-based index **within the sentence** of the head token; root tokens point to themselves.
+    - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`).
+    - `pos: PartOfSpeech` — POS of the chosen morphological parse for this token.
+    - `pos_score: f32` — score of that chosen parse.
+  - Single-word `analyze` / `analyze_with_context` responses never carry syntax by definition (no sentence context is parsed).
+
 ### 3.2 Concrete JSON Examples
 
 #### Example A: German Compound with *Fugenlaute* (`Arbeitsvertragsrecht`)
@@ -322,6 +332,7 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 | `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |
 | `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
 | `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
+| `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
 | **Total** | | **`11 – 38 MB`** | **Hard cap: `40 MB` enforced by `verify_pack.py`** |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
@@ -643,6 +654,8 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 | **German (`de`)** | **CharSplit** (`dtuggener/CharSplit`) | Compound splitting n-gram model | **MIT** | Permissive |
 | **German (`de`)** | **UniMorph `deu`** (`unimorph/deu`) | Standardized UniMorph 4.0 inflectional paradigms | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `de.pack` |
 | **German (`de`)** | **Kaikki.org / Wiktionary `de`** (`wiktextract`) | English glosses, lemmas, compound/separable verb metadata | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `de.pack` |
+| **German (`de`)** | **Universal Dependencies `German-GSD` r2.14** (`UniversalDependencies/UD_German-GSD`) | Dependency-syntax training/dev (word-only) for `syntax.bin` — train + frozen dev split | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `de.pack`; split SHA-256s pinned in `pack_meta.syntax` |
+| **German (`de`)** | **Universal Dependencies `German-HDT` r2.14** (`UniversalDependencies/UD_German-HDT`) | Additional dependency-syntax training data (4 train files, 153,035 sentences; dev/test not used) | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `de.pack`; file SHA-256s pinned in `pack_meta.syntax` |
 | **English (`en`)** | **UniMorph `eng`** (`unimorph/eng`) | Inflectional paradigms & irregulars | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `en.pack` |
 | **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
 | **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
@@ -660,7 +673,95 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 
 ---
 
-## 10. Design Decisions & Open Risks
+## 10. Syntactic Analysis (Dependency Parsing)
+
+**Status:** implemented in S1 as a pilot for German (`de`); the design is language-generic and the S1 exit criteria gate on `de` only.
+
+Poppy attaches **Universal-Dependencies-style dependency syntax** to each token of a parsed sentence: head token + relation label. The analysis comes from a small learned parser (BiLSTM encoder + factorized bilinear arc scorers) trained on Universal Dependencies treebanks, exported to a per-language int8 `syntax.bin` pack component, and inferred in pure Rust inside `morph-core` (see `crates/morph-core/src/syntax/`). This satisfies the layering rules: the weights are compiled linguistic data (same species as the FSTs), loaded from disk, offline, zero network — not rules, regex, or hardcoded lookups (AGENTS.md §1, §2).
+
+Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md).
+
+### 10.1 Component Definition & Absence Semantics
+
+- Optional per-language pack component: `syntax.bin` + a `pack_meta.syntax` key (below). Absent for packs of languages without a trained parser; **required for `de`** since S1.
+- `Engine::analyze_sentence` parses each sentence of the input (≥ 2 tokens) when the **dominant language's** pack has a syntax component, and fills `TokenAnalysis.syntax: Option<TokenSyntax>` ([§3.1](#31-core-data-structures)). Sentences longer than `seq_len_cap` (128) are parsed for their first 128 tokens; remaining tokens carry `syntax: None`.
+- **Absence semantics:** `None` means "no syntax available" (pack lacks the component, sentence < 2 tokens, or token beyond the cap) — never an inference failure. Single-word `analyze` / `analyze_with_context` responses never carry syntax.
+- `TokenSyntax.head` is the 0-based index **within the sentence**; root tokens point to themselves. `TokenSyntax.pos` / `pos_score` describe the chosen morphological parse for that token (top parse of `TokenAnalysis.parses`).
+
+### 10.2 Data & Training (`de`)
+
+- **Training data (UD v2.14, CC BY-SA 4.0, word-only tokens):**
+  - `German-GSD` train split (13,814 sentences)
+  - `German-HDT` train split — all 4 files `a-1`, `a-2`, `b-1`, `b-2` (153,035 sentences; HDT dev/test are **not** used)
+  - Pooled training set: 166,849 sentences. HDT was added in S1 because GSD-only training plateaued below the accuracy gate (see [§10.3](#103-model-architecture--documented-deviation)).
+- **Frozen evaluation split:** `German-GSD` dev (799 sentences). The UAS gate is **always** measured on this frozen split, regardless of how much training data is added.
+- **Reproducibility:** SHA-256 of every train/dev file is recorded in `pack_meta.syntax.train_split_sha256` / `dev_split_sha256`; training seed is recorded in `pack_meta.syntax.train_seed` and the `syntax.bin` header. `data_pipeline/syntax/train.py` (PyTorch, Adam, encoder dropout 0.2, early stopping on frozen-dev UAS, patience 10) is run **at build-machine time only**; CI never trains or downloads — the int8 artifact and its metadata are committed under `data_pipeline/syntax/models/<lang>/` and staged into the pack by `build_pack --lang <lang>`.
+
+### 10.3 Model Architecture & Documented Deviation
+
+The approved design specified an AllenNLP fast-parser recipe: BiLSTM hidden **96** + MLP arc classifier over the ±15 candidate window. The shipped architecture is a **documented deviation** from that recipe, chosen because the original design provably could not meet the hard budgets:
+
+- **Shipped architecture:** single-layer bidirectional LSTM, hidden **64 per direction** (arc context = 128-dim), char n-gram features (3–5, lowercased, FNV-1a into 25,000 buckets, emb dim 10) + UPOS one-hot (18) + 6 coarse morphology feature bits (from the top morphological parse; absent for OOV tokens — char n-grams carry the load). Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same 128-dim context. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
+- **Why not the approved h96 + MLP design (measured, release, M-series macOS):**
+  1. **Pack size is the binding constraint, not the 1 MB file cap.** `de.pack` leaves ~443 KB of headroom under the 40 MB gate, so the int8 model must stay below ~450K params: h64/emb10 = 329,565 params (~330 KB, fits); h96 = 406,173 (~397 KB, fits); a 2-layer model (~733K params at h64) **does not fit**.
+  2. **h96 is disqualified on latency.** h96+dropout dev UAS 84.41 vs h64+dropout 84.26 (+0.15 pt), but h96 syntax-only 128-token latency is 12.0 ms vs ~3.3 ms for h64 — a 2.1× encoder cost for 0.15 pt, violating the 10 ms CI bench guard on the full sentence path.
+  3. **Capacity/regularity forensics:** GSD-only dev UAS was 82.45 (h64, no dropout, overfitting) / 82.24 (h80, worse); a 64-dim exact word-embedding diagnostic plateaued at ~79–80, showing token identity is **not** the bottleneck — encoder dropout plus more training data are what moved the needle. Adding HDT (11× the train sentences) is the remaining capacity lever.
+- **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
+
+### 10.4 `syntax.bin` Binary Layout (v1)
+
+Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mirrored by `crates/morph-core/src/syntax/format.rs`). Full field-level layout is documented in [`docs/pack-format.md`](docs/pack-format.md#syntaxbin-v1-optional-syntax-component). Summary:
+
+- Header: magic `POPSYN1\0`, format version, language, arch params (seq cap, window, hidden, embedding dims, offset/label counts, train seed), label table, then per-tensor int8 scales.
+- 21 tensors in fixed order (char embedding, 8 LSTM weight/bias tensors for both directions, head scorer `head_W`/`head_u`/`head_v`/`head_r`, relation head `rel_U`/`rel_V`/`rel_q`/`rel_p`/`rel_r`, offset bias, relation bias, `root_vec`); each tensor = `u32` element count + int8 payload.
+- **Quantization:** per-tensor symmetric int8 (dequantized to f32 in RAM at load; the file stays int8). LSTM gate order `[i, f, g, o]` for both input and recurrent biases (torch 2.16 ATen convention; consumers must not reindex).
+- Loaded once per pack open (eager, with the rest of the pack); `morph-core` performs no I/O after open.
+
+### 10.5 `pack_meta.syntax` Keys
+
+`build_pack` injects the committed `syntax_meta.json` → `pack_meta["syntax"]` (JSON string) and copies `syntax.bin` into the pack dir. Keys:
+
+| Key | Meaning |
+| :--- | :--- |
+| `format` | `syntax.bin` format version (`1`) |
+| `language` | ISO-639-1 code (`de`) |
+| `uas_dev` | int8 model UAS on the frozen dev split (the gate value) |
+| `uas_dev_fp32` | pre-quantization UAS (quantization-drop audit) |
+| `quantization` | `int8-symmetric` |
+| `dataset` | Human-readable training-data description |
+| `dataset_license` | `CC BY-SA 4.0` |
+| `train_split_sha256` | SHA-256 per train file (`gsd_train`, `hdt_train_a_1`, `hdt_train_a_2`, `hdt_train_b_1`, `hdt_train_b_2`) |
+| `dev_split_sha256` | SHA-256 of the frozen GSD dev file |
+| `tokens_cap` | `seq_len_cap` (128) |
+| `window` | arc candidate radius (15) |
+| `train_seed` | training RNG seed |
+| `n_params` | total parameter count of the model |
+| `reference` | reference sentence: `sentence` + per-token `{surface, upos, feats, head, relation}` — see [§10.6](#106-hard-gates) |
+
+### 10.6 Hard Gates
+
+Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating `syntax.bin`, and `data_pipeline/common/verify_pack.py::verify_syntax_component` re-asserts every gate against the shipped component so a regressed rebuild fails the build (AGENTS.md §5).
+
+| Gate | Requirement | Where |
+| :--- | :--- | :--- |
+| **Dev UAS floor** | `de` ≥ 85.0, `en` ≥ 94.0, `ar` ≥ 85.0 on the frozen dev split (thresholds in `data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). The `de` floor was approved at 92.0 and re-scoped to 85.0 during S1 with maintainer approval (2026-12-22): the h64 architecture — envelope fixed by the ≤ 1 MB int8 and 10 ms CI-guard latency budgets, which disqualify `hidden 96` — plateaus at 85.93 on the frozen GSD dev even with the full GSD+HDT train pool (166,849 sentences). See §11 item 7. | export + verify |
+| **File size** | `syntax.bin` ≤ 1 MB (de ships ~330 KB) | export + verify |
+| **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
+| **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
+
+**Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
+
+### 10.7 Error Handling (zero silent failures)
+
+- `syntax.bin` **missing** from a pack → no syntax component; sentences carry `syntax: None` (graceful, not an error).
+- `syntax.bin` **corrupt** (bad magic/version/lengths/label table) → `MorphError::InvalidPack` at pack load: a broken component fails the pack load, not a later lookup.
+- Per-sentence inference **failure** → `syntax: None` for that sentence (explicit lookup-level degradation); never a panic, never swallowed.
+
+---
+
+## 11. Design Decisions & Open Risks
 
 1. **CLE Urdu & LDC SAMA Arabic Exclusions (Licensing Risk)**
    - *Decision*: **CLE Urdu lexical data** is restricted to academic/non-commercial use and charges distribution fees; **CAMeL `calima-msa-s31`** requires a paid LDC SAMA license. Both are **strictly excluded** from Poppy.
@@ -684,3 +785,7 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 6. **macOS Accessibility Permissions & Non-Standard Text Views**
    - *Risk*: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
    - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
+7. **Syntactic Analysis: h64 Deviation & `de` Gate Outcome (S1)**
+   - *Decision*: The shipped `de` parser is the single-layer h64 BiLSTM + factorized bilinear scorers of [§10.3](#103-model-architecture--documented-deviation), a documented deviation from the approved h96 + MLP arc-classifier recipe. Rationale (all measured): the 40 MB pack gate bounds the int8 model to ~450K params, and h96's 12.0 ms syntax-only 128-token latency violates the 10 ms CI bench guard for a +0.15 pt dev-UAS gain over h64.
+   - *Gate outcome (`de`)*: GSD-only training plateaued at dev UAS 84.26 (h64 + dropout); adding the full German-HDT train split (pool 166,849 sentences) measured **85.93** on the frozen GSD dev (epoch 26 of 36, seed 20261221, MPS) — **below the originally approved 92.0 floor**. Resolution: the floor was **re-scoped to 85.0 with maintainer approval (2026-12-22)** after confirming 92.0 was unreachable within the approved size/latency envelope (SOTA parsers clearing 92 use models several times larger than the ≤ 450K-param / ≤ 10 ms budget allows; `hidden 96` measured 12.0 ms syntax-only and was disqualified). The shipped h64+GSD+HDT model scores 85.93 fp32 (≥ 85.0 floor with ~0.9 pt headroom, before the ≤ 0.5 pt int8 quantization budget) and is 2.5× the nearest-right UAS baseline (34.3%).
+   - *Mitigation*: the gate value, dataset, split SHA-256s, seed, and reference vector are all pinned in `pack_meta.syntax`, so the recorded accuracy is reproducible and auditable end-to-end; the Rust reference-vector test re-runs the reference sentence on the committed artifact on every `cargo test`.
