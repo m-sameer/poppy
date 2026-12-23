@@ -201,7 +201,7 @@ print(build_performance_table())
 ]]]-->
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| **German** (`de.pack`) | **39.99 MB** | 80,281 | 274,574 | 29.8 – 74.2 µs |
+| **German** (`de.pack`) | **39.99 MB** | 80,281 | 274,603 | 29.8 – 74.2 µs |
 | **English** (`en.pack`) | **38.06 MB** | 90,000 | 240,622 | 38.9 µs |
 | **Arabic** (`ar.pack`) | **22.73 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **8.46 MB** | 29,472 | 39,655 | 20.7 µs |
@@ -215,7 +215,7 @@ print(build_performance_table())
 | **Turkish** (`tr.pack`) | **30.07 MB** | 19,310 | 120,000 | 16 – 30 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: uqQJvzFUdl)-->
+<!--[[[end]]] (sum: Qd5sWZ7j/o)-->
 
 ---
 

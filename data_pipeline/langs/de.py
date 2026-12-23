@@ -7,6 +7,9 @@ Ingests:
 - CharSplit n-gram compound model (MIT)
 - UD v2.14 German-GSD (CC BY-SA 4.0) — data record for the committed
   int8 dependency parser (syntax.bin, trained by data_pipeline/syntax/)
+  and the frequency list that bounds the UniMorph-gap verb coverage
+  (the pinned UniMorph `deu` file is missing some frequent verbs such as
+  sein/tun/arbeiten; their most frequent GSD forms come from DEMorphy)
 
 Outputs packs/de.pack/ (< 40 MB).
 """
@@ -20,6 +23,7 @@ import math
 import re
 import shutil
 import zipfile
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -364,6 +368,83 @@ def _segment_de_inflection(
     return [{"type": "Stem", "surface": surface, "gloss": short_gloss}]
 
 
+# The pinned UniMorph `deu` file is missing some of the most frequent German
+# verbs (sein, tun, arbeiten, zählen, freuen, annehmen, ...), which leaves
+# them with only their citation form. The gap is covered from DEMorphy,
+# restricted to surfaces that actually occur in the pinned UD v2.14 German-GSD
+# splits (a data-driven frequency list, no hand-picked lemmas). The cap is
+# sized in bytes: de.pack has only ~7 KB of headroom under the 40 MB gate and
+# SQLite stores morph_forms rows in 4 KB pages (~40 rows per page), so 36
+# rows = exactly one page. Re-verify the cap if the pack shrinks.
+MAX_UD_GAP_VERB_FORMS = 36
+
+
+def collect_ud_verb_frequencies(paths: Sequence[Path]) -> dict[str, int]:
+    """Count word-only VERB surface occurrences in CoNLL-U files.
+
+    Skips comments, blank lines, empty form slots, and multi-word-token spans
+    (``(...)``), so only real single-token surfaces are counted.
+    """
+    freq: dict[str, int] = {}
+    for path in paths:
+        with path.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
+                if len(parts) < 10 or parts[0] == "-":
+                    continue
+                word = parts[1]
+                if (
+                    not word
+                    or word == "-"
+                    or word.startswith("(")
+                    or word.endswith(")")
+                    or " " in word
+                    or not parts[3].startswith("VERB")
+                ):
+                    continue
+                freq[word] = freq.get(word, 0) + 1
+    return freq
+
+
+def _german_verb_tags(raw_parts: list[str]) -> list[str] | None:
+    """Map one DEMorphy verb parse (e.g. ``V,3per,sing,pres,ind,<aux>``) to a
+    canonical UniMorph 4.0 tag list in the UniMorph file's style
+    (``V;IND;SG;1;PST``; participles ``V.PTCP;PST``). Returns None for
+    non-verb parses.
+    """
+    if not raw_parts or raw_parts[0].strip("<>").lower() != "v":
+        return None
+    feats = {p.strip("<>").upper() for p in raw_parts[1:]}
+    if "PPAST" in feats:
+        return ["V.PTCP", "PST"]
+    if "PPRES" in feats:
+        return ["V.PTCP", "PRS"]
+    tags = ["V"]
+    if "IND" in feats:
+        tags.append("IND")
+    elif "SUBJ" in feats:
+        tags.append("SBJV")
+    elif "IMP" in feats:
+        tags.append("IMP")
+    if "SING" in feats:
+        tags.append("SG")
+    elif "PLU" in feats:
+        tags.append("PL")
+    for per in ("1PER", "2PER", "3PER"):
+        if per in feats:
+            tags.append(per[0])
+    if "INF" in feats:
+        tags.append("NFIN")
+    elif "PRES" in feats:
+        tags.append("PRS")
+    elif "PAST" in feats:
+        tags.append("PST")
+    return tags
+
+
 def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     """Download datasets and compile packs/de.pack/."""
     pack_dir = packs_root / "de.pack"
@@ -556,6 +637,78 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             unimorph_added += 1
 
     print(f"[de] Processed {unimorph_added} UniMorph deu forms (dedup={len(best_form)}).")
+
+    # 2b. Cover the UniMorph gap (see MAX_UD_GAP_VERB_FORMS): for VERB lemmas
+    # that ended up with only their citation form, add the DEMorphy parses of
+    # the surfaces that occur in the pinned UD GSD splits, in order of corpus
+    # frequency (first parse per surface in file order), capped at
+    # MAX_UD_GAP_VERB_FORMS rows to keep the pack < 40 MB.
+    print("[de] Covering UniMorph-gap verbs from DEMorphy (UD GSD frequency list) ...")
+    ud_verb_freq = collect_ud_verb_frequencies(
+        [downloaded[f"ud-de-gsd-{split}"].path for split in ("train", "dev", "test")]
+    )
+    word_of_lid: dict[int, str] = {}
+    for word, cands in lemma_by_word.items():
+        for (lid, *_rest) in cands:
+            word_of_lid[lid] = word
+    inflected_lids = {lid for (surface, lid) in best_form if surface != word_of_lid.get(lid)}
+    uncovered_verb_lids = {
+        lid
+        for (word, upos), (lid, _gloss, _gender) in lemma_map.items()
+        if upos == "VERB" and lid not in inflected_lids
+    }
+    ud_gap: dict[tuple[str, int], list[str]] = {}
+    if ud_verb_freq and uncovered_verb_lids:
+        with zipfile.ZipFile(downloaded["demorphy-dict"].path, "r") as zf:
+            txt_name = next((n for n in zf.namelist() if n.endswith(".txt")), None)
+            if txt_name is None:
+                raise RuntimeError("morf_dict.zip missing .txt dictionary file")
+            with zf.open(txt_name, "r") as raw_bin:
+                reader = io.TextIOWrapper(raw_bin, encoding="utf-8", errors="replace")
+                cur_surface: str | None = None
+                for raw_line in reader:
+                    line = raw_line.strip()
+                    if not line:
+                        cur_surface = None
+                        continue
+                    if " " not in line:
+                        cur_surface = line if VALID_DE_WORD_RE.match(line) else None
+                        continue
+                    if not cur_surface or cur_surface not in ud_verb_freq:
+                        continue
+                    lemma_str, raw_tag_str = line.split(" ", 1)
+                    raw_parts = [p.strip("<>") for p in raw_tag_str.split(",") if p.strip()]
+                    tags = _german_verb_tags(raw_parts)
+                    if tags is None:
+                        continue
+                    candidates = lemma_by_word.get(lemma_str)
+                    if not candidates:
+                        continue
+                    verb_lid = next((c[0] for c in candidates if c[1] == "VERB"), None)
+                    if verb_lid is None or verb_lid not in uncovered_verb_lids:
+                        continue
+                    ud_gap.setdefault((cur_surface, verb_lid), tags)
+    ud_gap_ranked = sorted(
+        ud_gap.items(),
+        key=lambda kv: (-ud_verb_freq.get(kv[0][0], 0), kv[0][0], kv[0][1]),
+    )
+    ud_gap_added = 0
+    for (surface, lid), tags in ud_gap_ranked[:MAX_UD_GAP_VERB_FORMS]:
+        if (surface, lid) in best_form:
+            continue
+        gloss = next((c[2] for c in lemma_by_word[word_of_lid[lid]] if c[0] == lid), "")
+        morphs = _segment_de_inflection(surface, word_of_lid[lid], "VERB", gloss, tags)
+        morph_json = (
+            json.dumps(morphs, ensure_ascii=False, separators=(",", ":"))
+            if len(morphs) > 1
+            else "[]"
+        )
+        add_form(surface, lid, tags, morph_json, 0.35)
+        ud_gap_added += 1
+    print(
+        f"[de] Added {ud_gap_added} UD-GSD-gap verb forms from DEMorphy "
+        f"(cap={MAX_UD_GAP_VERB_FORMS}, candidates={len(ud_gap_ranked)})."
+    )
 
     # 3. Ingest DEMorphy (morf_dict.zip -> DE_morph_dict.txt) for additional inflections
     # Scan the ENTIRE alphabet (no early alphabetical break!) and keep high-value

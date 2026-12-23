@@ -2,8 +2,8 @@
   "lang": "de",
   "pack_version": "0.1.0",
   "schema_version": "1.1.0",
-  "built_at": "2026-12-22T18:42:40Z",
-  "total_bytes": 41931717,
+  "built_at": "2026-12-23T12:00:30Z",
+  "total_bytes": 41937161,
   "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT",
   "datasets": [
     {
@@ -87,16 +87,16 @@
       "sha256": "6f14e45117a720394774a45f4e68c77384d8cb1593b609c81b3286fccd796344"
     },
     "lexicon.db": {
-      "size_bytes": 35934208,
-      "sha256": "99f1b44480028c64bb7fc237ae8cbac4fe974f79ec124783dacd32f743ab9afa"
+      "size_bytes": 35938304,
+      "sha256": "725a59a3b9b75688580827fdff2d9e6bba6355cca299f93c1d8223a8c191deea"
     },
     "stems.fst": {
       "size_bytes": 935907,
       "sha256": "cd31c360d1e9f7b32497990cb514cdee693f21fc509059abbcea222a0df52803"
     },
     "surface.fst": {
-      "size_bytes": 1940832,
-      "sha256": "a65ba3da407f6a9756acc7dd1efd9c0e80fe81bf6985ea1b0ef731e2ccecef3d"
+      "size_bytes": 1942180,
+      "sha256": "e71f236b07114d436b5b07d600da4c8a6b37aadbdeda155b445166a187b2a8e4"
     },
     "syntax.bin": {
       "size_bytes": 330379,

@@ -41,6 +41,29 @@ def test_de_pack_verified_and_linguistically_populated():
                 "SELECT id FROM morph_forms WHERE surface_norm = ?", (surf,)
             ).fetchone()
             assert row is not None, f"Missing German inflected form: {surf}"
+
+        # UniMorph-gap coverage: the pinned UniMorph `deu` file lacks the verb
+        # `sein`; its most frequent UD GSD forms must be present, attached to
+        # the sein VERB lemma with canonical UniMorph tags (DEMorphy source,
+        # data_pipeline/langs/de.py step 2b).
+        sein_lid = conn.execute(
+            "SELECT id FROM lemmas WHERE lemma = 'sein' AND pos = 'VERB'"
+        ).fetchone()
+        assert sein_lid is not None, "Missing sein VERB lemma"
+        for surf, expect_tags in (
+            ("ist", "V;IND;SG;3;PRS"),
+            ("bin", "V;IND;SG;1;PRS"),
+            ("sind", "V;IND;PL;1;PRS"),
+            ("war", "V;IND;SG;1;PST"),
+            ("waren", "V;IND;PL;1;PST"),
+        ):
+            row = conn.execute(
+                "SELECT lemma_id, unimorph_tags FROM morph_forms "
+                "WHERE surface_norm = ? AND lemma_id = ?",
+                (surf, sein_lid[0]),
+            ).fetchone()
+            assert row is not None, f"Missing sein form in pack: {surf}"
+            assert row[1] == expect_tags, f"{surf}: tags {row[1]!r} != {expect_tags!r}"
     finally:
         conn.close()
 
