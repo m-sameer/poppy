@@ -45,3 +45,18 @@ def test_wiktionary_readings():
     assert romanizations(entry) == ["gul", "gol"]
     assert vocalized_headword(entry) == "گُل"
     assert vocalized_headword({"word": "گل", "forms": [{"form": "گُلاب", "tags": ["canonical"]}]}) is None
+
+
+def test_arabic_lemma_data_comes_from_counts_and_own_stem(tmp_path) -> None:
+    from data_pipeline.langs.ar import read_lemma_logprobs, read_own_glosses
+
+    db = tmp_path / "camel.db"
+    db.write_text(
+        "###STEMS###\n"
+        "مم\tX1\tlex:مِنْ pos:prep gloss:from+what/which pos_lex_logprob:-3.9\n"
+        "من\tX2\tlex:مِنْ pos:prep gloss:from pos_lex_logprob:-3.9\n"
+        "تب\tX3\tlex:تَبّ pos:noun gloss:perish! pos_lex_logprob:-99\n",
+        encoding="utf-8",
+    )
+    assert read_own_glosses(db)[("مِنْ", "prep")] == "from"
+    assert read_lemma_logprobs(db) == {("مِنْ", "ADP"): -3.9}

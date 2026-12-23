@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scholar test suite** (`tests/scholar_tests.json`), separate from the golden oracle.
 
 ### Changed
+- **Arabic readings are ranked by real word frequency** (CAMeL's corpus counts) instead of the number of Wiktionary senses. On held-out sentences the first reading is right 80% of the time, up from 53%; German scores 71% on the same sentences.
 - **German sentence links retrained** on the word classes the app really has. Through the app, on held-out sentences, 82% of links are right (75% with the right label). The previous model scored about 50% in the app.
 - German accuracy minimum `85 → 82`, now measured with the engine's inputs; `verify_pack` rejects accuracy measured on treebank word classes.
 - Golden case `de-sent-01` now holds the treebank's hand-corrected analysis; it had pinned a parser's mistakes. The new parser reads `eines` differently, so the case fails.
@@ -24,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Crash after updating from 0.2.0**: packs left on the device for removed languages are now skipped.
 - **Common German words returned nothing** (`die`, `im`, `eine`, `zum`, `diese`).
+- Arabic glosses of basic words described a fused form (`هُوَ` was "here he is", `فِي` "in+what/which").
+- Arabic dictionary forms no longer show CAMeL's homograph numbers (`أَحَد_1`).
 - **Arabic words ending in `ة` returned nothing** (`لغة`, `كلمة`, `ترجمة`): the lookup key did not match CAMeL's folded key.
 - Urdu words with a vowel kasra (`مِلّت`) are no longer split as ezafe.
 - Etymologies attach to the exact entry instead of the first one with the same spelling.

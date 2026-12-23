@@ -122,3 +122,23 @@ fn a_kasra_inside_a_listed_urdu_word_is_not_ezafe() {
         );
     }
 }
+
+/// Without vowels or context, the everyday reading comes first (`SPEC.md §4.2`).
+#[test]
+fn unmarked_arabic_puts_the_common_reading_first() {
+    let engine = open_engine();
+    for (word, lemma, gloss) in [
+        ("أكتب", "كَتَبَ", "write"),
+        ("من", "مِنْ", "from"),
+        ("على", "عَلَى", "on"),
+        ("كان", "كَانَ", "be"),
+        ("هو", "هُوَ", "he"),
+        ("وقال", "قَالَ", "say"),
+        ("الكتاب", "كِتَاب", "book"),
+    ] {
+        let found = parses(&engine, word, Language::Ar);
+        assert_eq!(nfc(&found[0].lemma), nfc(lemma), "{word}");
+        assert!(found[0].gloss.contains(gloss), "{word}: {}", found[0].gloss);
+        assert!(found.iter().all(|p| !p.lemma.contains('_')), "{word}");
+    }
+}

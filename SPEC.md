@@ -323,7 +323,12 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
     4. **Compatibility Bitset Check (`AB`, `BC`, `AC`)**: Verify in O(1) using precompiled bitsets loaded into RAM (~150 KB) that `(prefix_cat, stem_cat) ∈ AB`, `(stem_cat, suffix_cat) ∈ BC`, and `(prefix_cat, suffix_cat) ∈ AC`.
        CAMeL keys fold `ة` to `ه`. Lookup uses the folded key, and a typed `ة` then accepts only rows whose vocalized ending has `ة`. A typed `ه` accepts both, because the dots are often left out.
     5. **Root, Pattern & Broken Plural Extraction**: Join each valid stem entry with its pre-extracted `root` (e.g., `ك-ت-ب`, `د-ر-س`, `خ-ر-ج`), `pattern` (e.g., `فِعَال`, `مَفَاعِل`, `اِسْتِفْعَال`), and `is_broken_plural` flag from `arabic_stems` + `lemmas`.
-  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by corpus unigram log-frequency + POS/context compatibility.
+  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by `log P(lemma, class)` minus three costs, all in natural-log units:
+    - *Frequency:* CAMeL's own `pos_lex_logprob` corpus counts, stored in `lemmas.log_freq`. CAMeL classes that share one UPOS are summed. Lemmas without counts get −14.0 if Wiktionary or Apertium lists them, else −15.0 (one occurrence is −13.13).
+    - *Spelling:* a letter that contradicts the reading costs 6; a left-off hamza 1; undotted `ة`/`ي` 2.
+    - *Affixes and rare forms:* each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`).
+    - Context is not used yet.
+  - **Measured** with `data_pipeline/common/score_readings.py` on the held-out half of UD PUD (the same sentences in both languages; names, numerals and symbols not scored): first reading right in lemma and word class `ar` 80.3 %, `de` 71.1 %; lemma alone 93.1 % and 84.9 %. Before this ranking `ar` scored 52.8 %. Much of the remaining `ar` gap is labelling: CAMeL calls `مع`, `بعد`, `خلال` nouns, UD prepositions.
 
 ### 4.3 Persian (`fa`) & Urdu (`ur`)
 - **Character Normalization (`normalize.rs`)**:
@@ -768,6 +773,7 @@ re-parse or store linguistic rules (`AGENTS.md §2`):
 | **English (`en`)** | **UniMorph `eng`** (`unimorph/eng`) | Inflectional paradigms & irregulars | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `en.pack` |
 | **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
 | **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
+| **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
 | **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
 | **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
 | **Persian (`fa`)** | **Hazm** (`roshan-research/hazm`) | Persian verb/noun lexicons & ZWNJ normalization lists | **MIT** | Permissive |

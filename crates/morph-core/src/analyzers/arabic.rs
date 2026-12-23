@@ -570,39 +570,33 @@ fn build_arabic_parse(
         tags.retain(|t| t != "PRS");
     }
 
-    // 5. Composite scoring:
-    // - Lexicon log-frequency
-    // - Exact unvocalized orthographic match bonus (preserves hamza أ/إ/آ and ى!)
-    // - Simplicity preference (whole-stem parses beat spurious proclitic/suffix splits)
-    let reconstructed_unvoc = format!(
-        "{}{}{}",
-        strip_arabic_diacritics(&pref.vocalized),
-        strip_arabic_diacritics(&stem.vocalized),
+    // 5. Score: how likely this reading is, before any context.
+    // Ta marbuta is written as an open ta once a suffix letter follows it.
+    let stem_vocalized = match stem.vocalized.strip_suffix('ة') {
+        Some(open) if suff.surface_norm.starts_with(char::is_alphabetic) => format!("{open}ت"),
+        _ => stem.vocalized.clone(),
+    };
+    let written_prefix = if is_lil_assimilation {
+        "لل".to_string()
+    } else {
+        strip_arabic_diacritics(&pref.vocalized).replace('#', "")
+    };
+    let expected_spelling = format!(
+        "{written_prefix}{}{}",
+        strip_arabic_diacritics(&stem_vocalized),
         strip_arabic_diacritics(&suff.vocalized)
     );
-    let exact_ortho_bonus = if reconstructed_unvoc == unvoc_exact {
-        0.35
-    } else {
-        0.0
-    };
-
-    let freq_term = ((stem.log_freq + 10.0) / 16.0).clamp(0.0, 0.40);
-    let affix_count = morphemes
+    let cost = spelling_cost(&expected_spelling, unvoc_exact)
+        + morphemes.iter().map(affix_cost).sum::<f32>()
+        + feature_cost(&tags);
+    // Log-probabilities run from about -3 to -15, so this keeps scores apart without
+    // reaching either bound for ordinary words.
+    let score = (1.0 + (stem.log_freq - cost) / 40.0).clamp(0.02, 0.99);
+    let has_affix = pref
+        .morphemes
         .iter()
-        .filter(|m| {
-            matches!(
-                m.morpheme_type,
-                MorphemeType::Proclitic
-                    | MorphemeType::Prefix
-                    | MorphemeType::Suffix
-                    | MorphemeType::Enclitic
-            )
-        })
-        .count();
-    let simplicity = -0.06 * (affix_count as f32);
-    let root_bonus = if stem.root.is_some() { 0.05 } else { 0.0 };
-    let score = (0.45 + freq_term + exact_ortho_bonus + stem.score_prior + root_bonus + simplicity)
-        .clamp(0.05, 1.0);
+        .chain(&suff.morphemes)
+        .any(|m| m.surface != "(null)" && !m.surface.is_empty());
 
     let notes = if stem.is_broken_plural {
         Some("Broken plural".to_string())
@@ -610,15 +604,10 @@ fn build_arabic_parse(
         None
     };
 
-    let evidence = if affix_count == 0 {
-        Evidence::Attested
-    } else {
+    let evidence = if has_affix {
         Evidence::Derived
-    };
-    // Ta marbuta is written as an open ta once a suffix letter follows it.
-    let stem_vocalized = match stem.vocalized.strip_suffix('ة') {
-        Some(open) if suff.surface_norm.starts_with(char::is_alphabetic) => format!("{open}ت"),
-        _ => stem.vocalized.clone(),
+    } else {
+        Evidence::Attested
     };
     let vocalized = write_out_article(&format!(
         "{}{stem_vocalized}{}",
@@ -639,6 +628,56 @@ fn build_arabic_parse(
         notes,
         ..CandidateParse::base(Language::Ar, evidence, stem.origin())
     }
+}
+
+// Costs are in natural-log units, the same scale as `lemmas.log_freq`: a cost of 2.3 makes a
+// reading ten times less likely. They were set on half of the UD Arabic-PUD sentences and
+// checked on the other half (`SPEC.md §4.2`).
+
+/// How badly the typed letters fit the spelling a reading implies.
+fn spelling_cost(expected: &str, typed: &str) -> f32 {
+    if expected.chars().count() != typed.chars().count() {
+        return 3.0;
+    }
+    expected
+        .chars()
+        .zip(typed.chars())
+        .map(|pair| match pair {
+            (e, t) if e == t || (e == '\u{0671}' && t == 'ا') => 0.0,
+            // Common in everyday typing: hamza left off, dots of ة and ي left off or added.
+            ('أ' | 'إ' | 'آ', 'ا') => 1.0,
+            ('ة', 'ه') | ('ى', 'ي') => 2.0,
+            // The writer typed a letter that this reading does not have.
+            _ => 6.0,
+        })
+        .sum()
+}
+
+fn affix_cost(m: &Morpheme) -> f32 {
+    match (m.morpheme_type, m.surface.as_str()) {
+        (MorphemeType::Proclitic, "ال") => 0.7,
+        (MorphemeType::Proclitic, "ل") if m.gloss.starts_with("DEF") => 0.7,
+        (MorphemeType::Proclitic, "أ") => 8.0, // question particle: rare in prose
+        (MorphemeType::Proclitic, "ف") => 4.0,
+        (MorphemeType::Proclitic, "س") => 3.0,
+        (MorphemeType::Proclitic, _) => 2.5,
+        (MorphemeType::Enclitic, _) => 2.5,
+        (MorphemeType::Prefix, _) => 1.0,
+        (MorphemeType::Suffix, _) => 1.4,
+        _ => 0.0,
+    }
+}
+
+/// Verb forms and numbers that are rare in expository prose.
+fn feature_cost(tags: &[String]) -> f32 {
+    tags.iter()
+        .map(|t| match t.as_str() {
+            "IMP" => 4.0,
+            "PASS" | "1" | "2" => 2.0,
+            "DU" => 1.5,
+            _ => 0.0,
+        })
+        .sum()
 }
 
 /// CAMeL writes `#` after the article. Remove it and double a following sun letter, as
@@ -663,7 +702,12 @@ fn write_out_article(vocalized: &str) -> String {
 
 /// Strip CAMeL verb stem-vowel annotations (e.g. `كَتَب-ُ` -> `كَتَبَ`, unvocalized `كتب`).
 fn clean_camel_lemma(raw_lemma: &str, pos: PartOfSpeech) -> (String, String) {
-    let base = raw_lemma.split('-').next().unwrap_or(raw_lemma).trim();
+    // CAMeL numbers homographs (`أَحَد_1`) and marks a verb's stem vowel (`كَتَب-ُ`).
+    let base = raw_lemma
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(raw_lemma)
+        .trim();
     let mut vocalized = base.to_string();
     // Form I/derived Arabic verb citation forms end with final fatha when stripped of CAMeL `-u/-a/-i`.
     if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && !vocalized.ends_with('\u{064E}') {

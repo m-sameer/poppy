@@ -52,10 +52,10 @@
       "surface": "مُؤَلَّف",
       "expect": {
         "lemma": "مُؤَلَّف",
-        "gloss_contains": "composition",
+        "gloss_contains": "compos",
         "evidence": "attested"
       },
-      "why": "passive participle: written work"
+      "why": "passive participle, not \"author\": \"composed\" or \"composition\""
     },
     {
       "id": "ar-06",
