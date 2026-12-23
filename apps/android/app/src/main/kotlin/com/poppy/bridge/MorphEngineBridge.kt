@@ -4,6 +4,7 @@ import com.poppy.bridge.generated.AnalysisResponse
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.MorphEngine
 import com.poppy.bridge.generated.PackInfo
+import com.poppy.bridge.generated.SentenceAnalysisResponse
 
 /**
  * Thin Kotlin wrapper over the UniFFI-generated [MorphEngine] (`SPEC.md §7.2`).
@@ -33,6 +34,12 @@ class MorphEngineBridge(packsDir: String) : AutoCloseable {
         languageHint = languageHint,
         maxParses = maxParses,
     )
+
+    fun analyzeSentence(
+        text: String,
+        languageHint: Language? = null,
+        maxParsesPerToken: UByte = 5u,
+    ): SentenceAnalysisResponse = engine.analyzeSentence(text, languageHint, maxParsesPerToken)
 
     override fun close() {
         engine.close()
