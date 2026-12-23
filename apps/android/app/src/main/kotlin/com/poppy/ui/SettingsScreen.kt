@@ -135,13 +135,6 @@ fun SettingsContent(
                             Language.AR to "Arabic",
                             Language.FA to "Persian",
                             Language.UR to "Urdu",
-                            Language.HE to "Hebrew",
-                            Language.HI to "Hindi",
-                            Language.AZ to "Azerbaijani",
-                            Language.SD to "Sindhi",
-                            Language.PA to "Punjabi",
-                            Language.BN to "Bengali",
-                            Language.TR to "Turkish",
                         )
                         options.forEach { (lang, label) ->
                             FilterChip(

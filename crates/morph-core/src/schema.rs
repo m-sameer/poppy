@@ -10,13 +10,6 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
-    He,
-    Hi,
-    Az,
-    Sd,
-    Pa,
-    Bn,
-    Tr,
 }
 
 impl Language {
@@ -27,13 +20,6 @@ impl Language {
             Language::Ar => "ar",
             Language::Fa => "fa",
             Language::Ur => "ur",
-            Language::He => "he",
-            Language::Hi => "hi",
-            Language::Az => "az",
-            Language::Sd => "sd",
-            Language::Pa => "pa",
-            Language::Bn => "bn",
-            Language::Tr => "tr",
         }
     }
 
@@ -44,41 +30,18 @@ impl Language {
             "ar" => Some(Language::Ar),
             "fa" => Some(Language::Fa),
             "ur" => Some(Language::Ur),
-            "he" => Some(Language::He),
-            "hi" => Some(Language::Hi),
-            "az" => Some(Language::Az),
-            "sd" => Some(Language::Sd),
-            "pa" => Some(Language::Pa),
-            "bn" => Some(Language::Bn),
-            "tr" => Some(Language::Tr),
             _ => None,
         }
     }
 
     pub fn is_rtl(self) -> bool {
-        matches!(
-            self,
-            Language::Ar | Language::Fa | Language::Ur | Language::He | Language::Sd | Language::Pa
-        )
+        matches!(self, Language::Ar | Language::Fa | Language::Ur)
     }
 
-    /// Surface-aware RTL check. Punjabi (`Pa`) is dual-script: Gurmukhi is LTR,
-    /// while Shahmukhi (Perso-Arabic) is RTL.
-    pub fn is_rtl_for_surface(self, surface: &str) -> bool {
-        if self == Language::Pa {
-            surface.chars().any(|c| {
-                matches!(
-                    c as u32,
-                    0x0600..=0x06FF
-                        | 0x0750..=0x077F
-                        | 0x08A0..=0x08FF
-                        | 0xFB50..=0xFDFF
-                        | 0xFE70..=0xFEFF
-                )
-            })
-        } else {
-            self.is_rtl()
-        }
+    /// Surface-aware RTL check (kept for API stability; with the current
+    /// five-language set the per-language RTL set is static).
+    pub fn is_rtl_for_surface(self, _surface: &str) -> bool {
+        self.is_rtl()
     }
 }
 
@@ -87,11 +50,6 @@ impl Language {
 pub enum Script {
     Latin,
     Arabic,
-    Hebrew,
-    Devanagari,
-    Bengali,
-    Gurmukhi,
-    Cyrillic,
     Mixed,
     Unknown,
 }

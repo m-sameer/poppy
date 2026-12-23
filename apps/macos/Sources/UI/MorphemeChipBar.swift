@@ -14,27 +14,12 @@ public enum BiDiFormatting {
         "\(fsi)\(text)\(pdi)"
     }
 
-    /// Returns true if `surface` contains Perso-Arabic script codepoints.
-    public static func containsPersoArabic(_ surface: String?) -> Bool {
-        guard let surface, !surface.isEmpty else { return false }
-        return surface.unicodeScalars.contains { scalar in
-            let v = scalar.value
-            return (0x0600...0x06FF).contains(v)
-                || (0x0750...0x077F).contains(v)
-                || (0x08A0...0x08FF).contains(v)
-                || (0xFB50...0xFDFF).contains(v)
-                || (0xFE70...0xFEFF).contains(v)
-        }
-    }
-
-    /// Returns the required chip-row layout direction for a target language and optional surface (`SPEC.md §8.3`).
+    /// Returns the required chip-row layout direction for a target language (`SPEC.md §8.3`).
     public static func layoutDirection(for language: Language, surface: String? = nil) -> LayoutDirection {
         switch language {
-        case .ar, .fa, .ur, .he, .sd:
+        case .ar, .fa, .ur:
             return .rightToLeft
-        case .pa:
-            return containsPersoArabic(surface) ? .rightToLeft : .leftToRight
-        case .de, .en, .hi, .bn, .tr, .az:
+        case .de, .en:
             return .leftToRight
         }
     }
@@ -50,13 +35,6 @@ public enum BiDiFormatting {
         case .ar: return "AR"
         case .fa: return "FA"
         case .ur: return "UR"
-        case .he: return "HE"
-        case .hi: return "HI"
-        case .bn: return "BN"
-        case .pa: return "PA"
-        case .sd: return "SD"
-        case .tr: return "TR"
-        case .az: return "AZ"
         }
     }
 
@@ -67,25 +45,15 @@ public enum BiDiFormatting {
         case .ar: return "Arabic"
         case .fa: return "Persian"
         case .ur: return "Urdu"
-        case .he: return "Hebrew"
-        case .hi: return "Hindi"
-        case .bn: return "Bengali"
-        case .pa: return "Punjabi"
-        case .sd: return "Sindhi"
-        case .tr: return "Turkish"
-        case .az: return "Azerbaijani"
         }
     }
 
-    /// Line-height multiplier per `SPEC.md §8.3.5` (prevents Nastaliq/Arabic/niqqud/matras clipping).
+    /// Line-height multiplier per `SPEC.md §8.3.5` (prevents Nastaliq/Arabic clipping).
     public static func lineHeightMultiplier(for language: Language, surface: String? = nil) -> CGFloat {
         switch language {
         case .ur: return 1.6
-        case .pa: return containsPersoArabic(surface) ? 1.6 : 1.4
-        case .ar, .fa, .sd: return 1.4
-        case .he: return 1.3
-        case .hi, .bn: return 1.4
-        case .de, .en, .tr, .az: return 1.2
+        case .ar, .fa: return 1.4
+        case .de, .en: return 1.2
         }
     }
 
@@ -100,23 +68,11 @@ public enum BiDiFormatting {
         switch language {
         case .ur:
             candidates = ["Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu", "Geeza Pro"]
-        case .pa:
-            candidates = containsPersoArabic(surface)
-                ? ["Noto Nastaliq Urdu", "Geeza Pro"]
-                : ["Mukta Mahee", "Kohinoor Gurmukhi"]
         case .ar:
             candidates = ["Amiri", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
         case .fa:
             candidates = ["IranNastaliq", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
-        case .sd:
-            candidates = ["Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
-        case .he:
-            candidates = ["Arial Hebrew"]
-        case .hi:
-            candidates = ["Kohinoor Devanagari"]
-        case .bn:
-            candidates = ["Kohinoor Bangla"]
-        case .de, .en, .tr, .az:
+        case .de, .en:
             return .system(size: size, weight: weight, design: .default)
         }
 

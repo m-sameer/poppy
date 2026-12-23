@@ -13,13 +13,6 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
-    He,
-    Hi,
-    Az,
-    Sd,
-    Pa,
-    Bn,
-    Tr,
 }
 
 impl From<Language> for morph_core::schema::Language {
@@ -30,13 +23,6 @@ impl From<Language> for morph_core::schema::Language {
             Language::Ar => Self::Ar,
             Language::Fa => Self::Fa,
             Language::Ur => Self::Ur,
-            Language::He => Self::He,
-            Language::Hi => Self::Hi,
-            Language::Az => Self::Az,
-            Language::Sd => Self::Sd,
-            Language::Pa => Self::Pa,
-            Language::Bn => Self::Bn,
-            Language::Tr => Self::Tr,
         }
     }
 }
@@ -49,13 +35,6 @@ impl From<morph_core::schema::Language> for Language {
             morph_core::schema::Language::Ar => Self::Ar,
             morph_core::schema::Language::Fa => Self::Fa,
             morph_core::schema::Language::Ur => Self::Ur,
-            morph_core::schema::Language::He => Self::He,
-            morph_core::schema::Language::Hi => Self::Hi,
-            morph_core::schema::Language::Az => Self::Az,
-            morph_core::schema::Language::Sd => Self::Sd,
-            morph_core::schema::Language::Pa => Self::Pa,
-            morph_core::schema::Language::Bn => Self::Bn,
-            morph_core::schema::Language::Tr => Self::Tr,
         }
     }
 }
@@ -64,11 +43,6 @@ impl From<morph_core::schema::Language> for Language {
 pub enum Script {
     Latin,
     Arabic,
-    Hebrew,
-    Devanagari,
-    Bengali,
-    Gurmukhi,
-    Cyrillic,
     Mixed,
     Unknown,
 }
@@ -78,11 +52,6 @@ impl From<morph_core::schema::Script> for Script {
         match value {
             morph_core::schema::Script::Latin => Self::Latin,
             morph_core::schema::Script::Arabic => Self::Arabic,
-            morph_core::schema::Script::Hebrew => Self::Hebrew,
-            morph_core::schema::Script::Devanagari => Self::Devanagari,
-            morph_core::schema::Script::Bengali => Self::Bengali,
-            morph_core::schema::Script::Gurmukhi => Self::Gurmukhi,
-            morph_core::schema::Script::Cyrillic => Self::Cyrillic,
             morph_core::schema::Script::Mixed => Self::Mixed,
             morph_core::schema::Script::Unknown => Self::Unknown,
         }

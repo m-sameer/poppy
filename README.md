@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/poppy-header-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/poppy-header-light.svg" />
-    <img alt="Poppy — Offline morphology for 12 languages" src="assets/brand/poppy-header-light.svg" width="100%" />
+    <img alt="Poppy — Offline morphology for 5 languages" src="assets/brand/poppy-header-light.svg" width="100%" />
   </picture>
 </p>
 
@@ -13,11 +13,11 @@ print(build_badges())
 ]]]-->
 <p align="center">
   <a href="https://github.com/m-sameer/poppy/actions/workflows/ci.yml"><img src="https://github.com/m-sameer/poppy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/languages-12-E63946" alt="12 languages" />
+  <img src="https://img.shields.io/badge/languages-5-E63946" alt="5 languages" />
   <img src="https://img.shields.io/badge/offline-100%25-0F766E" alt="100% offline" />
-  <img src="https://img.shields.io/badge/golden_tests-121-1D4ED8" alt="121 golden tests" />
+  <img src="https://img.shields.io/badge/golden_tests-51-1D4ED8" alt="51 golden tests" />
 </p>
-<!--[[[end]]] (sum: HbpGEhqcgl)-->
+<!--[[[end]]] (sum: h5CP4W4xNP)-->
 
 **An offline-first, system-wide morphological popup dictionary for macOS and Android.**
 
@@ -28,8 +28,8 @@ import sys; sys.path.insert(0, 'scripts')
 from readme_gen import build_supported_langs
 print(build_supported_langs())
 ]]]-->
-Supports **Arabic** (`ar`), **Azerbaijani** (`az`), **Bengali** (`bn`), **German** (`de`), **English** (`en`), **Persian** (`fa`), **Hebrew** (`he`), **Hindi** (`hi`), **Punjabi** (`pa`), **Sindhi** (`sd`), **Turkish** (`tr`), and **Urdu** (`ur`).
-<!--[[[end]]] (sum: F4NFJdkeT/)-->
+Supports **Arabic** (`ar`), **German** (`de`), **English** (`en`), **Persian** (`fa`), and **Urdu** (`ur`).
+<!--[[[end]]] (sum: n4M8UzOR98)-->
 
 ---
 
@@ -108,7 +108,7 @@ poppy/
 ├── packs/                  # Compiled offline language packs (manifests & licenses tracked)
 ├── scripts/                # Cross-platform build & golden-test scripts
 └── tests/
-    └── golden_tests.json   # Immutable 50-case linguistic oracle (10 cases per language)
+    └── golden_tests.json   # Immutable 51-case linguistic oracle (de: 11; en/ar/fa/ur: 10 each)
 ```
 
 ---
@@ -166,7 +166,7 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# 50-case linguistic golden oracle (de, en, ar, fa, ur)
+# 51-case linguistic golden oracle (de, en, ar, fa, ur)
 ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
 
 # Release-mode latency benchmarks
@@ -206,16 +206,9 @@ print(build_performance_table())
 | **Arabic** (`ar.pack`) | **22.73 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **8.46 MB** | 29,472 | 39,655 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.92 MB** | 16,441 | 119,086 | 44.0 µs |
-| **Hebrew** (`he.pack`) | **8.69 MB** | 12,461 | 25,000 | 26 – 186 µs |
-| **Hindi** (`hi.pack`) | **18.20 MB** | 21,601 | 112,963 | 33 – 122 µs |
-| **Azerbaijani** (`az.pack`) | **4.47 MB** | 10,504 | 16,754 | 22 – 160 µs |
-| **Sindhi** (`sd.pack`) | **2.16 MB** | 4,182 | 20,475 | 4 – 129 µs |
-| **Punjabi** (`pa.pack`) | **5.47 MB** | 7,291 | 45,589 | 40 – 143 µs |
-| **Bengali** (`bn.pack`) | **10.91 MB** | 15,152 | 71,571 | 47 – 332 µs |
-| **Turkish** (`tr.pack`) | **30.07 MB** | 19,310 | 120,000 | 16 – 30 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: Qd5sWZ7j/o)-->
+<!--[[[end]]] (sum: hv7LtFDpZ+)-->
 
 ---
 
@@ -246,16 +239,9 @@ print(build_pack_stats_table())
 | **Arabic** (`ar.pack`) | `1.1.0` | **22.73 MB** | 36,753 | 11,983 | 5,593 |
 | **Persian** (`fa.pack`) | `1.1.0` | **8.46 MB** | 29,472 | 12,256 | 5,001 |
 | **Urdu** (`ur.pack`) | `1.1.0` | **11.92 MB** | 16,441 | 6,813 | 961 |
-| **Hebrew** (`he.pack`) | `1.1.0` | **8.69 MB** | 12,461 | 6,526 | 5,314 |
-| **Hindi** (`hi.pack`) | `1.1.0` | **18.20 MB** | 21,601 | 13,390 | 4,255 |
-| **Azerbaijani** (`az.pack`) | `1.1.0` | **4.47 MB** | 10,504 | 9,572 | 4,468 |
-| **Sindhi** (`sd.pack`) | `1.1.0` | **2.16 MB** | 4,182 | 1,488 | 65 |
-| **Punjabi** (`pa.pack`) | `1.1.0` | **5.47 MB** | 7,291 | 4,943 | 865 |
-| **Bengali** (`bn.pack`) | `1.1.0` | **10.91 MB** | 15,152 | 4,046 | 1,631 |
-| **Turkish** (`tr.pack`) | `1.1.0` | **30.07 MB** | 19,310 | 17,473 | 3,465 |
 
-> Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**12 languages**, **121 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: QbaowFCQE/)-->
+> Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
+<!--[[[end]]] (sum: Er1gHemy+E)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')
@@ -269,11 +255,4 @@ print(build_licenses_table())
 | **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
 | **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
 | **Urdu (`ur`)** | Kaikki.org Urdu Wiktionary (wiktextract), UniMorph Urdu (urd), Apertium Urdu Monodix (apertium-urd) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
-| **Hebrew (`he`)** | UniMorph Hebrew (heb), Kaikki.org Hebrew Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
-| **Hindi (`hi`)** | Kaikki.org Hindi Wiktionary (wiktextract) | CC BY-SA 4.0 / GFDL |
-| **Azerbaijani (`az`)** | Kaikki.org Azerbaijani Wiktionary (wiktextract), UniMorph Azerbaijani (aze) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
-| **Sindhi (`sd`)** | Kaikki.org Sindhi Wiktionary (wiktextract), Apertium Sindhi Monodix (apertium-snd) | CC BY-SA 4.0 / GFDL; GPL-3.0 |
-| **Punjabi (`pa`)** | Kaikki.org Punjabi Wiktionary (wiktextract) | CC BY-SA 4.0 / GFDL |
-| **Bengali (`bn`)** | Kaikki.org Bengali Wiktionary (wiktextract), UniMorph Bengali (ben), Apertium Bengali Monodix (apertium-ben) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
-| **Turkish (`tr`)** | Kaikki.org Turkish Wiktionary (wiktextract), UniMorph Turkish (tur) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
-<!--[[[end]]] (sum: evbGYeTna0)-->
+<!--[[[end]]] (sum: Mks2N7f6py)-->

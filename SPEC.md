@@ -144,7 +144,7 @@ poppy/
 │       └── app/src/test/
 │           └── kotlin/com/poppy/SmokeTest.kt
 └── tests/
-    └── golden_tests.json            # IMMUTABLE 50-case linguistic test oracle (10 per language)
+    └── golden_tests.json            # IMMUTABLE 51-case linguistic test oracle (de: 11; en/ar/fa/ur: 10 each)
 ```
 
 ---
@@ -641,7 +641,7 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
    - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
 5. **Typography**:
    - Urdu (`ur`) chips and lemmas prefer Mehr Nastaliq (`Mehr Nastaliq Web` / `Mehr Nastaliq`), falling back to `Noto Nastaliq Urdu`, then `Geeza Pro`, with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
-   - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Sindhi (`sd`) keeps `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`. Arabic/Persian line height `1.35x`.
+   - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Urdu (`ur`) prefers Mehr Nastaliq (fallbacks `Noto Nastaliq Urdu` / `Geeza Pro`). Line heights: Urdu `1.6x`, Arabic/Persian `1.4x`, German/English `1.2x`.
 
 ### 8.4 Dependency Ribbon Rendering (macOS & Android)
 

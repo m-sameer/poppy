@@ -108,7 +108,7 @@ public final class AnalysisViewModel: ObservableObject {
 }
 
 /// Shared sample queries (one representative per language) plus a few golden-test lemma expectations,
-/// surfaced as quick-tap chips so users can explore all 12 scripts without typing.
+/// surfaced as quick-tap chips so users can explore all 5 languages without typing.
 public enum QuickSamples {
     public struct Sample {
         public let language: Language
@@ -123,13 +123,6 @@ public enum QuickSamples {
         Self.sample(.ar, "أفإستسقيناكموها", "أفإستسقيناكموها من قبل؟"),
         Self.sample(.fa, "میروم", "فردا صبح به دانشگاه میروم."),
         Self.sample(.ur, "لڑکوں", "لڑکوں نے کتاب پڑھی۔"),
-        Self.sample(.he, "הספר", "הספר נמצא על השולחן."),
-        Self.sample(.sd, "ڪتاب", "مان ڪتاب پڙهي رهيو آهيان."),
-        Self.sample(.hi, "राम", "राम एक प्रसिद्द पात्र है।"),
-        Self.sample(.bn, "মানুষ", "মানুষ বুদ্ধিমান জীব।"),
-        Self.sample(.pa, "ਰੰਗ", "ਰੰਗ ਇੱਕ ਵੇਧਨਯੋਗ ਵਸਤੂ ਹੈ।"),
-        Self.sample(.tr, "okudum", "Dün bir kitabı okudum."),
-        Self.sample(.az, "ev", "Ev büyük."),
     ]
 
     private static func sample(_ language: Language, _ surface: String, _ context: String?) -> Sample {

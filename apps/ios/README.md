@@ -7,7 +7,7 @@ Pick any word in any app (via system **Share → Poppy**, or the in-app lookup) 
 morphological breakdown — morphemes, lemmas, English glosses, **UniMorph 4.0** tags, and Semitic
 roots & patterns — with **zero network calls**.
 
-Supported languages (12): `de`, `en`, `ar`, `fa`, `ur`, `he`, `hi`, `az`, `sd`, `pa`, `bn`, `tr`.
+Supported languages (5): `de`, `en`, `ar`, `fa`, `ur`.
 
 ---
 
@@ -64,17 +64,11 @@ is the single source of truth:
 
 | Group | Languages | Layout | Line-height |
 | :--- | :--- | :--- | :--- |
-| Arabic-family (RTL) | `ar`, `fa`, `sd` | right-to-left | `1.35` |
+| Arabic-family (RTL) | `ar`, `fa` | right-to-left | `1.35` |
 | Urdu (RTL, Nastaliq) | `ur` | right-to-left | `1.60` |
-| Hebrew | `he` | right-to-left | `1.15` |
-| Devanagari/Bangla | `hi`, `bn` | left-to-right | `1.35` |
-| Punjabi (dual-script) | `pa` | surface-aware | `1.35` |
-| Latin-family (LTR) | `de`, `en`, `tr`, `az` | left-to-right | `1.15` |
+| Latin-family (LTR) | `de`, `en` | left-to-right | `1.15` |
 
-* **Punjabi is dual-script and surface-aware** — Shahmukhi (`رنگ`, Perso-Arabic) renders RTL, Gurmukhi
-  (`ਰੰگ`) renders LTR, using the same `Language.pa` code.
-* **Sindhi** uses a Naskh-style font (`Geeza Pro` / `Noto Naskh Arabic`), falling back to the system font
-  when an optional font is absent.
+* Optional fonts fall back to the system font when absent on the device.
 
 All fonts fall back to the system font automatically; no font files are bundled.
 
@@ -142,7 +136,7 @@ oracle; the unit tests cover the pure-logic layers only.
 # Build everything for the host.
 swift build --package-path apps/ios
 
-# Run the offline smoke suite (12 languages, oracle-driven).
+# Run the offline smoke suite (5 languages, oracle-driven).
 swift run --package-path apps/ios PoppyIOSSmokeRunner
 
 # Run the pure-logic unit tests.

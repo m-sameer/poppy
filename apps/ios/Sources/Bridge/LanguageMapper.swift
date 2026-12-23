@@ -6,7 +6,7 @@ import Foundation
 /// The generated `Language` enum carries no string `rawValue`, so this tiny, exhaustive switch is
 /// the single source of truth for code<->enum conversion. Contains **no** morphological logic.
 public enum LanguageMapper {
-    public static let allCodes = ["de", "en", "ar", "fa", "ur", "he", "sd", "hi", "bn", "pa", "tr", "az"]
+    public static let allCodes = ["de", "en", "ar", "fa", "ur"]
 
     public static func fromCode(_ code: String) -> Language? {
         switch code.lowercased() {
@@ -15,13 +15,6 @@ public enum LanguageMapper {
         case "ar": return .ar
         case "fa": return .fa
         case "ur": return .ur
-        case "he": return .he
-        case "hi": return .hi
-        case "az": return .az
-        case "sd": return .sd
-        case "pa": return .pa
-        case "bn": return .bn
-        case "tr": return .tr
         default: return nil
         }
     }
@@ -33,13 +26,6 @@ public enum LanguageMapper {
         case .ar: return "ar"
         case .fa: return "fa"
         case .ur: return "ur"
-        case .he: return "he"
-        case .hi: return "hi"
-        case .az: return "az"
-        case .sd: return "sd"
-        case .pa: return "pa"
-        case .bn: return "bn"
-        case .tr: return "tr"
         }
     }
 }

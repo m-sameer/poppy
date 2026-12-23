@@ -109,7 +109,7 @@ struct LookupView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("No analysis yet")
                 .font(.headline)
-            Text("Type a word in any of the 12 supported languages, optionally with its context sentence, then tap Analyze.")
+            Text("Type a word in any of the 5 supported languages, optionally with its context sentence, then tap Analyze.")
                 .font(.callout)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -240,7 +240,7 @@ struct LookupView: View {
 
     // MARK: - Helpers
 
-    private var hintOptions: [Language] { [.de, .en, .ar, .fa, .ur, .he, .sd, .hi, .bn, .pa, .tr, .az] }
+    private var hintOptions: [Language] { [.de, .en, .ar, .fa, .ur] }
 
     private func posShort(_ pos: PartOfSpeech) -> String {
         switch pos {

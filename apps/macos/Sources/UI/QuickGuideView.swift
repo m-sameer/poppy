@@ -59,8 +59,8 @@ public struct QuickGuideView: View {
                         legendRow(
                             sample: "ك-ت-ب",
                             tint: Color.orange,
-                            title: "Root (Semitic: Arabic & Hebrew)",
-                            detail: "A 3-letter core idea woven through Arabic and Hebrew words (e.g., \(BiDiFormatting.isolate("ك-ت-ب")) / \(BiDiFormatting.isolate("כ-ת-ב")) relates to writing)."
+                            title: "Root (Semitic: Arabic)",
+                            detail: "A 3-letter core idea woven through Arabic words (e.g., \(BiDiFormatting.isolate("ك-ت-ب")) relates to writing)."
                         )
                         legendRow(
                             sample: "فِعَال",
@@ -69,10 +69,10 @@ public struct QuickGuideView: View {
                             detail: "The vowel mold or binyan combined with a Root to form a specific word—shown stacked right below the Root."
                         )
                         legendRow(
-                            sample: "-ly / -ler / ها",
+                            sample: "-ly / ها / هم",
                             tint: Color.teal,
                             title: "Suffix / Ending",
-                            detail: "Added to the end for plural, tense, case, postpositions, or classifiers: e.g., -ly, Turkic agglutination (Turkish/Azerbaijani \(BiDiFormatting.isolate("-ler")), \(BiDiFormatting.isolate("-imiz"))), Indic case endings and classifiers (Hindi \(BiDiFormatting.isolate("-ों")), Bengali \(BiDiFormatting.isolate("-গুলো")), Punjabi \(BiDiFormatting.isolate("-ਾਂ"))), Persian \(BiDiFormatting.isolate("ها")), and Arabic \(BiDiFormatting.isolate("هم"))."
+                            detail: "Added to the end for plural, tense, or case: e.g., -ly (English), Persian \(BiDiFormatting.isolate("ها")), and Arabic \(BiDiFormatting.isolate("هم"))."
                         )
                     }
                     .padding(6)
@@ -97,7 +97,7 @@ public struct QuickGuideView: View {
                         Divider()
                         glossaryRow(
                             term: "Reading Direction",
-                            detail: "German, English, Turkish, Azerbaijani, Hindi, and Bengali flow left-to-right; Arabic, Persian, Urdu, Hebrew, and Sindhi flow right-to-left. Punjabi switches automatically: Gurmukhi flows left-to-right and Shahmukhi flows right-to-left."
+                            detail: "German and English flow left-to-right; Arabic, Persian, and Urdu flow right-to-left."
                         )
                     }
                     .padding(6)

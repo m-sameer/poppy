@@ -108,8 +108,8 @@ fun QuickGuideContent(
                 LegendRow(
                     type = MorphemeType.ROOT,
                     sampleSurface = "ك-ت-ب",
-                    title = "Root (Semitic: Arabic & Hebrew)",
-                    description = "A 3-letter core idea woven through Arabic and Hebrew words (e.g., ${BiDiFormatting.isolate("ك-ت-ب")} / ${BiDiFormatting.isolate("כ-ת-ב")} relates to writing).",
+                    title = "Root (Semitic: Arabic)",
+                    description = "A 3-letter core idea woven through Arabic words (e.g., ${BiDiFormatting.isolate("ك-ت-ب")} relates to writing).",
                     darkTheme = darkTheme,
                 )
                 LegendRow(
@@ -121,9 +121,9 @@ fun QuickGuideContent(
                 )
                 LegendRow(
                     type = MorphemeType.SUFFIX,
-                    sampleSurface = "-ly / -ler / ها",
+                    sampleSurface = "-ly / ها / هم",
                     title = "Suffix / Ending",
-                    description = "Added to the end for plural, tense, case, postpositions, or classifiers: e.g., English -ly, Turkic agglutinative chains (Turkish/Azerbaijani ${BiDiFormatting.isolate("-ler")}, ${BiDiFormatting.isolate("-imiz")}), Indic case endings and classifiers (Hindi ${BiDiFormatting.isolate("-ों")}, Bengali ${BiDiFormatting.isolate("-গুলো")}, Punjabi ${BiDiFormatting.isolate("-ਾਂ")}), Persian ${BiDiFormatting.isolate("ها")}, and Arabic ${BiDiFormatting.isolate("هم")}.",
+                    description = "Added to the end for plural, tense, or case: e.g., -ly (English), Persian ${BiDiFormatting.isolate("ها")}, and Arabic ${BiDiFormatting.isolate("هم")}.",
                     darkTheme = darkTheme,
                 )
             }
@@ -158,7 +158,7 @@ fun QuickGuideContent(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 GlossaryItem(
                     term = "Reading Direction",
-                    explanation = "German, English, Turkish, Azerbaijani, Hindi, and Bengali flow left-to-right; Arabic, Persian, Urdu, Hebrew, and Sindhi flow right-to-left. Punjabi switches automatically: Gurmukhi flows left-to-right and Shahmukhi flows right-to-left.",
+                    explanation = "German and English flow left-to-right; Arabic, Persian, and Urdu flow right-to-left.",
                 )
             }
         }

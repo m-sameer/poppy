@@ -13,15 +13,8 @@ LANG_NAMES = {
     "ar": "Arabic",
     "fa": "Persian",
     "ur": "Urdu",
-    "he": "Hebrew",
-    "hi": "Hindi",
-    "az": "Azerbaijani",
-    "sd": "Sindhi",
-    "pa": "Punjabi",
-    "bn": "Bengali",
-    "tr": "Turkish",
 }
-LANG_ORDER = ("de", "en", "ar", "fa", "ur", "he", "hi", "az", "sd", "pa", "bn", "tr")
+LANG_ORDER = ("de", "en", "ar", "fa", "ur")
 
 
 def _load_manifests() -> list[dict[str, Any]]:
@@ -46,13 +39,6 @@ def _get_latency_hint(code: str) -> str:
         "ar": "28.1 – 76.9 µs",
         "fa": "20.7 µs",
         "ur": "44.0 µs",
-        "he": "26 – 186 µs",
-        "hi": "33 – 122 µs",
-        "az": "22 – 160 µs",
-        "sd": "4 – 129 µs",
-        "pa": "40 – 143 µs",
-        "bn": "47 – 332 µs",
-        "tr": "16 – 30 µs",
     }
     return latency_map.get(code, "—")
 

@@ -23,29 +23,12 @@ public enum BiDiFormatting {
         "\(fsi)\(text)\(pdi)"
     }
 
-    /// Returns true if `surface` contains Perso-Arabic script codepoints. Used for Punjabi's
-    /// dual-script surface-awareness (Gurmukhi is LTR/Latin-ish, Shahmukhi is RTL/Perso-Arabic).
-    public static func containsPersoArabic(_ surface: String?) -> Bool {
-        guard let surface, !surface.isEmpty else { return false }
-        return surface.unicodeScalars.contains { scalar in
-            let v = scalar.value
-            return (0x0600...0x06FF).contains(v)
-                || (0x0750...0x077F).contains(v)
-                || (0x08A0...0x08FF).contains(v)
-                || (0xFB50...0xFDFF).contains(v)
-                || (0xFE70...0xFEFF).contains(v)
-        }
-    }
-
-    /// Returns the required chip-row layout direction for a target language and optional surface
-    /// (`SPEC.md §8.3`). Punjabi (`.pa`) is dual-script and resolves based on the actual codepoints.
+    /// Returns the required chip-row layout direction for a target language (`SPEC.md §8.3`).
     public static func layoutDirection(for language: Language, surface: String? = nil) -> LayoutDirection {
         switch language {
-        case .ar, .fa, .ur, .he, .sd:
+        case .ar, .fa, .ur:
             return .rightToLeft
-        case .pa:
-            return containsPersoArabic(surface) ? .rightToLeft : .leftToRight
-        case .de, .en, .hi, .bn, .tr, .az:
+        case .de, .en:
             return .leftToRight
         }
     }
@@ -63,13 +46,6 @@ public enum BiDiFormatting {
         case .ar: return "AR"
         case .fa: return "FA"
         case .ur: return "UR"
-        case .he: return "HE"
-        case .hi: return "HI"
-        case .bn: return "BN"
-        case .pa: return "PA"
-        case .sd: return "SD"
-        case .tr: return "TR"
-        case .az: return "AZ"
         }
     }
 
@@ -81,23 +57,16 @@ public enum BiDiFormatting {
         case .ar: return "Arabic"
         case .fa: return "Persian"
         case .ur: return "Urdu"
-        case .he: return "Hebrew"
-        case .hi: return "Hindi"
-        case .bn: return "Bengali"
-        case .pa: return "Punjabi"
-        case .sd: return "Sindhi"
-        case .tr: return "Turkish"
-        case .az: return "Azerbaijani"
         }
     }
 
-    /// Line-height multiplier per `AGENTS.md` Hard Rules (prevents Nastaliq/Arabic/niqqud/matras
-    /// clipping inside rounded chips). Exactly: `ur` 1.6; `ar fa sd hi bn pa` 1.35; everything else 1.15.
+    /// Line-height multiplier per `AGENTS.md` Hard Rules (prevents Nastaliq/Arabic
+    /// clipping inside rounded chips). Exactly: `ur` 1.6; `ar fa` 1.35; everything else 1.15.
     public static func lineHeightMultiplier(for language: Language, surface: String? = nil) -> CGFloat {
         switch language {
         case .ur: return 1.6
-        case .ar, .fa, .sd, .hi, .bn, .pa: return 1.35
-        case .de, .en, .he, .tr, .az: return 1.15
+        case .ar, .fa: return 1.35
+        case .de, .en: return 1.15
         }
     }
 
@@ -113,23 +82,11 @@ public enum BiDiFormatting {
         switch language {
         case .ur:
             candidates = ["Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu", "Geeza Pro"]
-        case .pa:
-            candidates = containsPersoArabic(surface)
-                ? ["Noto Nastaliq Urdu", "Geeza Pro"]
-                : ["Mukta Mahee", "Kohinoor Gurmukhi"]
         case .ar:
             candidates = ["Amiri", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
         case .fa:
             candidates = ["IranNastaliq", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
-        case .sd:
-            candidates = ["Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
-        case .he:
-            candidates = ["Arial Hebrew"]
-        case .hi:
-            candidates = ["Kohinoor Devanagari"]
-        case .bn:
-            candidates = ["Kohinoor Bangla"]
-        case .de, .en, .tr, .az:
+        case .de, .en:
             return .system(size: size, weight: weight, design: .default)
         }
 

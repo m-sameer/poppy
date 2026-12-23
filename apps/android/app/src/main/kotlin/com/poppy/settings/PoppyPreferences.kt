@@ -86,13 +86,6 @@ class PoppyPreferences(
             Language.AR -> "ar"
             Language.FA -> "fa"
             Language.UR -> "ur"
-            Language.HE -> "he"
-            Language.HI -> "hi"
-            Language.BN -> "bn"
-            Language.PA -> "pa"
-            Language.SD -> "sd"
-            Language.TR -> "tr"
-            Language.AZ -> "az"
         }
 
         internal fun decodeLanguage(code: String?): Language? = when (code?.lowercase()) {
@@ -101,13 +94,6 @@ class PoppyPreferences(
             "ar" -> Language.AR
             "fa" -> Language.FA
             "ur" -> Language.UR
-            "he" -> Language.HE
-            "hi" -> Language.HI
-            "bn" -> Language.BN
-            "pa" -> Language.PA
-            "sd" -> Language.SD
-            "tr" -> Language.TR
-            "az" -> Language.AZ
             else -> null
         }
     }

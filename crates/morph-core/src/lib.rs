@@ -167,13 +167,6 @@ impl Engine {
                 Language::Ar => analyzers::arabic::analyze(pack, &cleaned, context)?,
                 Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
                 Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
-                Language::He => analyzers::hebrew::analyze(pack, &cleaned, context)?,
-                Language::Hi => analyzers::hindi::analyze(pack, &cleaned, context)?,
-                Language::Sd => analyzers::sindhi::analyze(pack, &cleaned, context)?,
-                Language::Az => analyzers::azerbaijani::analyze(pack, &cleaned, context)?,
-                Language::Pa => analyzers::punjabi::analyze(pack, &cleaned, context)?,
-                Language::Bn => analyzers::bengali::analyze(pack, &cleaned, context)?,
-                Language::Tr => analyzers::turkish::analyze(pack, &cleaned, context)?,
             };
             all_parses.extend(lang_parses);
         }

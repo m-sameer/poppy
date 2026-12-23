@@ -179,7 +179,9 @@ swift test --package-path apps/macos
 
 ## Phase 6: English (`en`), Persian (`fa`), & Urdu (`ur`) Expansion + Full 5-Language Golden Pass
 
-**Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 50 cases in `tests/golden_tests.json`.
+**Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 51 cases in `tests/golden_tests.json`.
+
+> **Scope change (2026-12-23, user-directed):** the seven languages `he`, `hi`, `bn`, `pa`, `sd`, `tr`, `az` were removed from Poppy; the target set is now exactly `de`, `en`, `ar`, `fa`, `ur`. Their 70 golden cases were deleted from the oracle (now 51 cases: de 11, en/ar/fa/ur 10 each). No remaining case was edited.
 
 ### Deliverables
 - Python ETL modules:
@@ -205,5 +207,5 @@ cargo bench -p morph-core
 ```
 **Exit Criteria:**
 - All 5 compiled packs pass `verify_pack.py` and are each strictly `< 40 MB`.
-- **50/50** cases in `tests/golden_tests.json` pass across German, English, Arabic, Persian, and Urdu.
+- **51/51** cases in `tests/golden_tests.json` pass across German, English, Arabic, Persian, and Urdu.
 - p99 latency remains `< 20 ms` across all 5 languages (including multi-language disambiguation on ambiguous Perso-Arabic tokens).

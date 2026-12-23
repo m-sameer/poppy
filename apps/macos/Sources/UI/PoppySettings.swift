@@ -92,13 +92,6 @@ public final class PoppySettings: ObservableObject {
         case .ar: return "ar"
         case .fa: return "fa"
         case .ur: return "ur"
-        case .he: return "he"
-        case .hi: return "hi"
-        case .bn: return "bn"
-        case .pa: return "pa"
-        case .sd: return "sd"
-        case .tr: return "tr"
-        case .az: return "az"
         }
     }
 
@@ -109,13 +102,6 @@ public final class PoppySettings: ObservableObject {
         case "ar": return .ar
         case "fa": return .fa
         case "ur": return .ur
-        case "he": return .he
-        case "hi": return .hi
-        case "bn": return .bn
-        case "pa": return .pa
-        case "sd": return .sd
-        case "tr": return .tr
-        case "az": return .az
         default: return nil
         }
     }
@@ -147,13 +133,6 @@ public struct SettingsView: View {
                             Text("Arabic (AR)").tag(Language?.some(.ar))
                             Text("Persian (FA)").tag(Language?.some(.fa))
                             Text("Urdu (UR)").tag(Language?.some(.ur))
-                            Text("Hebrew (HE)").tag(Language?.some(.he))
-                            Text("Hindi (HI)").tag(Language?.some(.hi))
-                            Text("Azerbaijani (AZ)").tag(Language?.some(.az))
-                            Text("Sindhi (SD)").tag(Language?.some(.sd))
-                            Text("Punjabi (PA)").tag(Language?.some(.pa))
-                            Text("Bengali (BN)").tag(Language?.some(.bn))
-                            Text("Turkish (TR)").tag(Language?.some(.tr))
                         }
                         .labelsHidden()
                         .frame(width: 170)

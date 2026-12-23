@@ -14,14 +14,14 @@ final class PoppyCoreTests: XCTestCase {
         XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 1.6)
     }
 
-    func testLineHeightArabicFaSdHiBnPaIs135() {
-        for lang in [Language.ar, .fa, .sd, .hi, .bn, .pa] {
+    func testLineHeightArabicPersianIs135() {
+        for lang in [Language.ar, .fa] {
             XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.35, "line-height for \(lang)")
         }
     }
 
     func testLineHeightRestIs115() {
-        for lang in [Language.de, .en, .he, .tr, .az] {
+        for lang in [Language.de, .en] {
             XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.15, "line-height for \(lang)")
         }
     }
@@ -29,32 +29,17 @@ final class PoppyCoreTests: XCTestCase {
     // MARK: - BiDi layout direction (SPEC.md §8.3)
 
     func testRTLLanguages() {
-        for lang in [Language.ar, .fa, .ur, .he, .sd] {
+        for lang in [Language.ar, .fa, .ur] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .rightToLeft, "\(lang) must be RTL")
             XCTAssertTrue(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be true")
         }
     }
 
     func testLTRLanguages() {
-        for lang in [Language.de, .en, .hi, .bn, .tr, .az] {
+        for lang in [Language.de, .en] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .leftToRight, "\(lang) must be LTR")
             XCTAssertFalse(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be false")
         }
-    }
-
-    func testPunjabiSurfaceAware() {
-        // Gurmukhi surface (LTR / Latin-ish).
-        XCTAssertFalse(BiDiFormatting.isRTL(.pa, surface: "ਰੰਗ"))
-        // Perso-Arabic (Naskh) surface (RTL).
-        XCTAssertTrue(BiDiFormatting.isRTL(.pa, surface: "رنگ"))
-    }
-
-    func testContainsPersoArabic() {
-        XCTAssertTrue(BiDiFormatting.containsPersoArabic("کتاب"))
-        XCTAssertTrue(BiDiFormatting.containsPersoArabic("رنگ"))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic("Arbeit"))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic(nil))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic(""))
     }
 
     // MARK: - FSI/PDI isolation
@@ -148,10 +133,10 @@ final class PoppyCoreTests: XCTestCase {
     func testLanguageBadgesAndNames() {
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ar), "AR")
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ur), "UR")
-        XCTAssertEqual(BiDiFormatting.languageBadgeCode(.sd), "SD")
+        XCTAssertEqual(BiDiFormatting.languageBadgeCode(.fa), "FA")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.de), "German")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.ar), "Arabic")
-        XCTAssertEqual(BiDiFormatting.languageDisplayName(.sd), "Sindhi")
+        XCTAssertEqual(BiDiFormatting.languageDisplayName(.fa), "Persian")
     }
 
     // MARK: - Pack validation

@@ -244,7 +244,7 @@ impl LoadedPack {
             None
         };
 
-        let arabic_tables = if language == Language::Ar || language == Language::He {
+        let arabic_tables = if language == Language::Ar {
             Some(load_arabic_tables(&conn, lang_code)?)
         } else {
             None

@@ -179,15 +179,10 @@ object ScriptTypography {
         typefaceFamily("IranNastaliq", "Noto Naskh Arabic")
     }
 
-    private val sindhiFontFamily: FontFamily by lazy {
-        typefaceFamily("Noto Naskh Arabic")
-    }
-
     fun fontFamilyFor(language: Language): FontFamily = when (language) {
         Language.UR -> urduFontFamily
         Language.AR -> arabicFontFamily
         Language.FA -> persianFontFamily
-        Language.SD -> sindhiFontFamily
-        Language.DE, Language.EN, Language.HE, Language.HI, Language.BN, Language.PA, Language.TR, Language.AZ -> FontFamily.Default
+        Language.DE, Language.EN -> FontFamily.Default
     }
 }

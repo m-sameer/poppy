@@ -217,7 +217,7 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             raise ValueError("lexicon.db has 0 lemmas")
 
         extra: dict[str, int] = {}
-        if lang in ("ar", "he"):
+        if lang == "ar":
             ar_affixes = conn.execute("SELECT COUNT(*) FROM arabic_affixes").fetchone()[0]
             ar_stems = conn.execute("SELECT COUNT(*) FROM arabic_stems").fetchone()[0]
             ar_compat = {

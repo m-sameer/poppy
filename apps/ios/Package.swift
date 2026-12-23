@@ -92,7 +92,7 @@ let package = Package(
             path: "Sources/PoppyWidgetExtension"
         ),
 
-        // --- Host smoke runner: opens the repo's packs/ and runs 12-language checks. ---
+        // --- Host smoke runner: opens the repo's packs/ and runs 5-language checks. ---
         .executableTarget(
             name: "PoppyIOSSmokeRunner",
             dependencies: ["PoppyCore", "PoppyBridge"],

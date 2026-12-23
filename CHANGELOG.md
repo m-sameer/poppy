@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Seven languages**: `he`, `hi`, `bn`, `pa`, `sd`, `tr` and `az` were removed from the engine, pipeline, packs, apps and CI. Poppy now targets exactly `de`, `en`, `ar`, `fa` and `ur`; the golden oracle holds their 51 cases, unedited.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

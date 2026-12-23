@@ -18,6 +18,44 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  readme-check:
+    name: README.md Dynamic Blocks Check (cogapp)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check if relevant files changed
+        id: changed
+        run: |
+          if git diff --name-only ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }} | grep -qE '^(README\.md|scripts/generate-readme\.py|scripts/readme_gen/|packs/.*/manifest\.json|tests/golden_tests\.json)'; then
+            echo "relevant=true" >> $GITHUB_OUTPUT
+          else
+            echo "relevant=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Python
+        if: steps.changed.outputs.relevant == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install cogapp
+        if: steps.changed.outputs.relevant == 'true'
+        run: pip install cogapp
+
+      - name: Check README.md dynamic blocks are in sync
+        if: steps.changed.outputs.relevant == 'true'
+        run: |
+          if ! cog -P -c --check README.md; then
+            echo "::error::README.md is out of sync with cog blocks."
+            echo "::error::Run 'pre-commit run update-readme --all-files' to fix this."
+            exit 1
+          fi
+        shell: bash
+
   rust-lint:
     name: Rust Format, Clippy & Unit Tests
     runs-on: ubuntu-latest
@@ -59,7 +97,7 @@ jobs:
         run: pytest data_pipeline/tests/test_unimorph_map.py data_pipeline/tests/test_schema_and_verify.py -v
 
   packs-and-golden:
-    name: Build 12 Packs & Run 120-Case Golden Oracle
+    name: Build 5 Packs & Run 51-Case Golden Oracle
     needs: [rust-lint, python-etl-unit]
     runs-on: ubuntu-latest
     steps:
@@ -87,9 +125,9 @@ jobs:
           restore-keys: |
             datasets-v1-
 
-      - name: Build and verify all 12 offline language packs (< 40 MB each)
+      - name: Build and verify all 5 offline language packs (< 40 MB each)
         run: |
-          for lang in de en ar fa ur he hi az sd pa bn tr; do
+          for lang in de en ar fa ur; do
             python3 -m data_pipeline.build_pack --lang "$lang"
             python3 -m data_pipeline.common.enrich_pack --lang "$lang"
             python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
@@ -101,8 +139,8 @@ jobs:
       - name: Run full Rust workspace tests
         run: cargo test --workspace
 
-      - name: Run 120-case golden test oracle (all 12 languages)
-        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur,he,hi,az,sd,pa,bn,tr
+      - name: Run 51-case golden test oracle (all 5 languages)
+        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
 
       - name: Latency guard (bench p99 must stay <= 10 ms, AGENTS.md §4)
         run: ./scripts/check-latency.sh

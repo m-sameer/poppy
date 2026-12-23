@@ -1,12 +1,13 @@
 repos:
   - repo: local
     hooks:
-      - id: generate-readme
-        name: Generate README.md dynamically (idempotent)
-        entry: python3 scripts/generate-readme.py
-        language: system
+      - id: update-readme
+        name: Generate README.md dynamic blocks (cogapp)
+        entry: cog -P -c -r README.md
+        language: python
         pass_filenames: false
-        files: ^(packs/.*/manifest\.json|tests/golden_tests\.json|scripts/generate-readme\.py|README\.md)$
+        files: ^(packs/.*/manifest\.json|tests/golden_tests\.json|scripts/readme_gen/|README\.md)$
+        additional_dependencies: [cogapp]
       - id: cargo-fmt-check
         name: Check Rust formatting (cargo fmt --check)
         entry: cargo fmt --check
