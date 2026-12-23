@@ -616,6 +616,7 @@ impl MorphEngine {
   - Uses `@style/Theme.Poppy.Translucent` (`windowIsTranslucent = true`, no title bar) so the underlying app remains visible behind the scrim.
   - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)`, trims surrounding punctuation, invokes `MorphEngine.analyze()`, and renders a Jetpack Compose `ModalBottomSheet`.
   - Finishes immediately (`finish()`) when the bottom sheet is dismissed.
+   - **Sentence ribbon with dependency arcs (S1, §8.4)**: after the single-word result, if `CapturedText.context` is non-null (multi-word selection per `SelectionTrimmer`), `ProcessTextActivity` runs `MorphEngine.analyzeSentence(context)` on `Dispatchers.Default` (with an `isFinishing` guard) and attaches the word ribbon with drawn dependency arcs. A typed `MorphException` surfaces as a caption in the ribbon slot — never swallowed (`AGENTS.md §6.3`) — and the single-word result stays visible either way.
 - **Future `AccessibilityService` Hook (`TextCaptureProvider.kt`)**:
   - All capture sources implement `interface TextCaptureProvider { fun capture(): CapturedText? }` (where `CapturedText(val surface: String, val context: String?)`).
   - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `MorphBottomSheet` or `MorphEngineBridge`.
@@ -641,6 +642,64 @@ Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips
 5. **Typography**:
    - Urdu (`ur`) chips and lemmas prefer Mehr Nastaliq (`Mehr Nastaliq Web` / `Mehr Nastaliq`), falling back to `Noto Nastaliq Urdu`, then `Geeza Pro`, with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
    - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Sindhi (`sd`) keeps `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`. Arabic/Persian line height `1.35x`.
+
+### 8.4 Dependency Ribbon Rendering (macOS & Android)
+
+When a multi-word selection is analyzed, the sentence ribbon (a row of BiDi-isolated
+word chips, §8.3) is rendered **with the S1 dependency arc band** drawn above it.
+The arc mapping is pure UI-side index arithmetic — the native shells never
+re-parse or store linguistic rules (`AGENTS.md §2`):
+
+1. **Arc model** — `DependencyArcs.build(tokens, sentences)` (Android
+   `com.poppy.ui.DependencyArcs`; macOS `DependencyArcs` in `UI/DependencyArcs.swift`)
+   maps the engine's `SentenceAnalysisResponse` to drawable edges.
+   `TokenSyntax.head` is a 0-based index **within the token's own sentence**
+   (root tokens point at themselves, and the root's relation label is not
+   guaranteed to be `"root"`); the builder resolves it to a **global** token
+   index using the sentence UTF-16 spans, mirroring `morph-core`'s token/sentence
+   overlap test in `attach_syntax`. A token is structurally a root when `head`
+   equals its position within the sentence. Sentences with < 2 tokens, tokens
+   with `syntax == null` (e.g. beyond the model `seq_len_cap`), and out-of-range
+   heads produce no arc.
+2. **Arc band** — reserved above the chips **only when at least one arc
+   exists** (Android 52 dp over a horizontally scrollable chip row; macOS 48 pt
+   over the existing wrapping `FlowLayout` — no horizontal scrolling). Zero arcs
+   → the ribbon renders exactly as before.
+3. **Strokes**:
+   - All arcs: quadratic Bézier from dependent chip top-center to head chip
+     top-center, 1.2 dp/pt, outline/primary at 40% opacity; the control point
+     sits at mid-X with a height proportional to the horizontal span, clamped
+     to the band.
+   - **Selected token's arc** (the token currently swapped into the parse
+     panel): 2 dp/pt, theme primary/accent, and the UD relation label at the
+     Bézier midpoint (t = 0.5) in monospace 10 sp/pt on a small pill background.
+   - **Root**: no curve — a short tick at the chip top-center; the `"root"`
+     label appears only when the root is the selected token.
+   - The head chip of the selected arc gets a 1.5 dp/pt primary border.
+   - macOS wrapped rows: arc endpoints clamp to the band bottom; the control
+     point lifts above the higher endpoint, plus a fixed lift per row of
+     vertical separation.
+4. **Measurement** — chip centers are measured, not assumed: Android
+   `onGloballyPositioned` (chip position in the band's coordinate space), macOS
+   `onGeometryChange(for: CGRect.self)` in the ribbon's named coordinate space.
+   State writes are guarded (< 0.5 px delta is a no-op). Arc geometry is
+   physical-coordinate based → direction-agnostic (RTL ribbons need no
+   special-casing); relation labels are ASCII (drawn LTR, no isolates); chip
+   surfaces keep their `FSI`/`PDI` isolation (§8.3).
+5. **Interaction** — tapping/clicking a chip swaps the parse panel to that
+   token's `AnalysisResponse` (`token.surface`/`normalizedSurface`/`detectedScript`
+   + `sentence.languageCandidates` + `token.parses` + the original single-word
+   lookup's `elapsedUs`), resets the ranked-parse selection to 0, and updates
+   `selectedTokenIndex`. Preselection on attach: the first token whose surface
+   or normalized surface equals the originally looked-up word, else token 0.
+6. **Android two-phase attach** — phase 1 = single-word
+   `analyzeWithContext`/`analyze` (sheet useful immediately); phase 2 =
+   `analyzeSentence(context)` only when `captured.context != null` (multi-word
+   selections per `SelectionTrimmer`), on `Dispatchers.Default`, with an
+   `isFinishing` guard.
+7. **macOS attach** — `PopupViewModel.attachSentence` additionally stores
+   `sentenceArcs` (reset in `present`/`presentError`); the ribbon's `onResize`
+   already refits the panel, so no extra plumbing.
 
 ---
 

@@ -152,6 +152,31 @@ swift test --package-path apps/macos
 
 ---
 
+## Phase 5.2: Dependency Ribbon UI — S1 Arcs in the Sentence Ribbon (macOS & Android)
+
+**Status:** Complete (2026-12-23).
+
+**Goal:** Visualize the shipped S1 dependency parse in both native apps: the sentence ribbon draws a dependency arc band (head + UD relation per token), with the selected token's arc highlighted and labeled. Closes the Android ribbon parity gap (the Android ribbon previously had no call sites).
+
+### Deliverables
+- **Arc model (both platforms)** — pure app-side `DependencyArcs.build(tokens, sentences)` mapping the engine's `SentenceAnalysisResponse` to drawable edges; resolves per-sentence 0-based `head` to global token indices via sentence UTF-16 spans; root detected structurally (`head ==` in-sentence position), never off the label string (`SPEC.md §8.4`).
+- **Android** — `MorphEngineBridge.analyzeSentence` delegation; two-phase attach in `ProcessTextActivity` (single-word result first, `analyzeSentence(context)` on `Dispatchers.Default` for multi-word selections, `isFinishing` guard, typed `MorphException` → ribbon-slot caption); `Loaded` state gains `sentence`/`arcs`/`selectedTokenIndex`/`sentenceError`; `SentenceTokenRibbon.kt` revived with a 52 dp arc band (measured chip centers, quadratic Béziers, relation label pill on the selected arc, root tick, head-chip border).
+- **macOS** — `SentenceTokenRibbon.swift` wraps the existing `FlowLayout` in a 48 pt arc band (`Canvas` + `onGeometryChange`-measured chip frames, wrapped-row control-point lift); `PopupViewModel.attachSentence` stores `sentenceArcs` (reset in `present`/`presentError`); token swap reuses the existing `selectToken` pattern.
+- **Docs** — `SPEC.md §8.2` (Android two-phase attach) + new `SPEC.md §8.4` (Dependency Ribbon Rendering).
+
+### Checkpoint Verification
+```bash
+(cd apps/android && ./gradlew testDebugUnitTest)   # DependencyArcsTest (8 fixtures incl. de-sent-01 golden)
+(cd apps/macos && swift test)                      # DependencyArcsTests — mirrored fixtures 1:1
+./scripts/build-android.sh && ./scripts/build-macos.sh
+```
+**Exit Criteria:**
+- Pinned golden sentence `de-sent-01` (8 tokens, root with non-`"root"` label) produces 8 arcs with the structurally detected root — asserted in both test suites.
+- Multi-sentence head mapping (2nd-sentence heads → global indices) verified in both suites.
+- Zero Rust/UniFFI/pack/golden changes: engine contract (`TokenSyntax.head` semantics) untouched; `tests/golden_tests.json` unmodified.
+
+---
+
 ## Phase 6: English (`en`), Persian (`fa`), & Urdu (`ur`) Expansion + Full 5-Language Golden Pass
 
 **Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 50 cases in `tests/golden_tests.json`.
