@@ -162,11 +162,18 @@ struct FlowLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let rows = wrappedRows(maxWidth: proposal.width ?? .infinity, subviews: subviews)
-        let rowHeights = rows.map { $0.map(\.height).max() ?? 0 }
-        let height = rowHeights.reduce(0, +) + (rows.isEmpty ? 0 : spacing * CGFloat(rows.count - 1))
-        let widestRow = rows.map { row in
-            row.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))
-        }.max() ?? 0
+        let rowHeights: [CGFloat] = rows.map { row in
+            let tallest: CGFloat = row.map(\.height).max() ?? 0
+            return tallest
+        }
+        let vSpacing: CGFloat = rows.isEmpty ? 0 : spacing * CGFloat(rows.count - 1)
+        let height = rowHeights.reduce(0, +) + vSpacing
+        let rowWidths: [CGFloat] = rows.map { row in
+            let sum: CGFloat = row.map(\.width).reduce(0, +)
+            let hSpacing: CGFloat = spacing * CGFloat(max(0, row.count - 1))
+            return sum + hSpacing
+        }
+        let widestRow: CGFloat = rowWidths.max() ?? 0
         return CGSize(width: proposal.width ?? widestRow, height: height)
     }
 
