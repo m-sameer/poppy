@@ -15,9 +15,11 @@ import com.poppy.capture.ProcessTextCaptureProvider
 import com.poppy.capture.TextCaptureProvider
 import com.poppy.settings.PoppySettings
 import com.poppy.storage.PackStorageException
+import com.poppy.ui.DependencyArcs
 import com.poppy.ui.MorphBottomSheet
 import com.poppy.ui.MorphLookupUiState
 import com.poppy.ui.PoppyTheme
+import com.poppy.ui.selectToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,7 +64,20 @@ class ProcessTextActivity : ComponentActivity() {
 
                 LaunchedEffect(captured) {
                     launch {
-                        uiState = runAnalysis(app, captured, settings)
+                        // Phase 1: single-word result first (sheet is useful
+                        // immediately); phase 2 attaches the sentence ribbon +
+                        // dependency arcs for multi-word selections
+                        // (`SPEC.md §8.4`).
+                        val phase1 = runAnalysis(app, captured, settings)
+                        if (!isFinishing) {
+                            uiState = phase1
+                        }
+                        if (phase1 is MorphLookupUiState.Loaded && !captured.context.isNullOrBlank()) {
+                            val phase2 = attachSentenceRibbon(app, phase1, captured, settings)
+                            if (!isFinishing) {
+                                uiState = phase2
+                            }
+                        }
                     }
                     if (settings.popupDelayMs > 0) {
                         delay(settings.popupDelayMs.toLong())
@@ -79,12 +94,54 @@ class ProcessTextActivity : ComponentActivity() {
                                 uiState = current.copy(selectedParseIndex = index)
                             }
                         },
+                        onSelectToken = { index ->
+                            val current = uiState
+                            if (current is MorphLookupUiState.Loaded) {
+                                uiState = current.selectToken(index)
+                            }
+                        },
                         onDismiss = { finish() },
                         showUniMorphTags = settings.showUniMorphTags,
                         showLatency = settings.showLatency,
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Phase 2: runs `analyzeSentence` over the surrounding context and attaches
+     * the ribbon + dependency arcs to an already-loaded single-word result
+     * (`SPEC.md §8.4`). Typed engine errors surface in `sentenceError`
+     * rather than being swallowed (`AGENTS.md §6.3`); the single-word result
+     * stays visible either way.
+     */
+    private suspend fun attachSentenceRibbon(
+        app: PoppyApplication,
+        state: MorphLookupUiState.Loaded,
+        captured: CapturedText,
+        settings: PoppySettings,
+    ): MorphLookupUiState.Loaded {
+        val context = captured.context ?: return state
+        return try {
+            val engine = app.getOrOpenEngine()
+            val sentence = withContext(Dispatchers.Default) {
+                engine.analyzeSentence(
+                    text = context,
+                    languageHint = settings.defaultLanguage,
+                    maxParsesPerToken = settings.maxParses.toUByte(),
+                )
+            }
+            state.copy(
+                sentence = sentence,
+                arcs = DependencyArcs.build(sentence.tokens, sentence.sentences),
+                selectedTokenIndex = DependencyArcs.preselectedTokenIndex(
+                    sentence.tokens,
+                    captured.surface,
+                ),
+            )
+        } catch (e: MorphException) {
+            state.copy(sentenceError = e.message ?: e.toString())
         }
     }
 

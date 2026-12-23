@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poppy.bridge.generated.AnalysisResponse
 import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.SentenceAnalysisResponse
 import java.util.Locale
 
 /**
@@ -44,11 +45,31 @@ sealed interface MorphLookupUiState {
     data class Loaded(
         val response: AnalysisResponse,
         val selectedParseIndex: Int = 0,
+        val sentence: SentenceAnalysisResponse? = null,
+        val arcs: List<DependencyArc> = emptyList(),
+        val selectedTokenIndex: Int = 0,
+        val sentenceError: String? = null,
     ) : MorphLookupUiState
     data class Error(
         val title: String,
         val detail: String,
     ) : MorphLookupUiState
+}
+
+/**
+ * Swaps a loaded state to the parses of the ribbon token at [index]
+ * (`SPEC.md §8.4`), resetting the ranked-parse selection. Pure state
+ * transformation so the selection logic is unit-testable; a no-op when no
+ * sentence is attached or the index is out of range.
+ */
+fun MorphLookupUiState.Loaded.selectToken(index: Int): MorphLookupUiState.Loaded {
+    val sent = sentence ?: return this
+    val token = sent.tokens.getOrNull(index) ?: return this
+    return copy(
+        response = DependencyArcs.responseForToken(sent, token, response.elapsedUs),
+        selectedParseIndex = 0,
+        selectedTokenIndex = index,
+    )
 }
 
 /**
@@ -61,6 +82,7 @@ fun MorphBottomSheet(
     state: MorphLookupUiState,
     onSelectParse: (Int) -> Unit,
     onDismiss: () -> Unit,
+    onSelectToken: (Int) -> Unit = {},
     showUniMorphTags: Boolean = true,
     showLatency: Boolean = true,
 ) {
@@ -83,6 +105,7 @@ fun MorphBottomSheet(
         MorphAnalysisContent(
             state = state,
             onSelectParse = onSelectParse,
+            onSelectToken = onSelectToken,
             scrollable = true,
             showUniMorphTags = showUniMorphTags,
             showLatency = showLatency,
@@ -105,6 +128,7 @@ fun MorphBottomSheet(
 fun MorphAnalysisContent(
     state: MorphLookupUiState,
     onSelectParse: (Int) -> Unit,
+    onSelectToken: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     scrollable: Boolean = true,
     showUniMorphTags: Boolean = true,
@@ -165,6 +189,11 @@ fun MorphAnalysisContent(
                     response = state.response,
                     selectedParseIndex = state.selectedParseIndex,
                     onSelectParse = onSelectParse,
+                    sentence = state.sentence,
+                    arcs = state.arcs,
+                    selectedTokenIndex = state.selectedTokenIndex,
+                    sentenceError = state.sentenceError,
+                    onSelectToken = onSelectToken,
                     showUniMorphTags = showUniMorphTags,
                     showLatency = showLatency,
                 )
@@ -178,6 +207,11 @@ private fun LoadedAnalysisBody(
     response: AnalysisResponse,
     selectedParseIndex: Int,
     onSelectParse: (Int) -> Unit,
+    sentence: SentenceAnalysisResponse? = null,
+    arcs: List<DependencyArc> = emptyList(),
+    selectedTokenIndex: Int = 0,
+    sentenceError: String? = null,
+    onSelectToken: (Int) -> Unit = {},
     showUniMorphTags: Boolean,
     showLatency: Boolean,
 ) {
@@ -230,6 +264,30 @@ private fun LoadedAnalysisBody(
     }
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+
+    // Sentence ribbon with dependency arcs (`SPEC.md §8.4`): attached for
+    // multi-word selections; tapping a word swaps in its parses.
+    sentence?.let { sent ->
+        val ribbonLang = sent.dominantLanguage ?: sent.languageCandidates.firstOrNull()?.language
+        if (ribbonLang != null && sent.tokens.isNotEmpty()) {
+            SentenceTokenRibbon(
+                tokens = sent.tokens,
+                arcs = arcs,
+                selectedIndex = selectedTokenIndex,
+                language = ribbonLang,
+                sentenceText = sent.text,
+                onSelectToken = onSelectToken,
+            )
+        }
+    }
+
+    if (sentenceError != null) {
+        Text(
+            text = sentenceError,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
     if (active == null) {
         Text(
