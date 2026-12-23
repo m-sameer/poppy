@@ -1,5 +1,5 @@
 {
-  "syntax_bin_sha256": "5e8cd55dafc82d94dcc68961fd5d6a9aba4fdebaffbd210eca9411888c1a8629",
+  "syntax_bin_sha256": "604a3ffc9056e156b40ca74bf0ebac737fdd70cca83269b70414f687078e829b",
   "labels": [
     "root",
     "acl",
@@ -50,8 +50,10 @@
   "pack_meta_syntax": {
     "format": 1,
     "language": "de",
-    "uas_dev": 85.78,
-    "uas_dev_fp32": 85.93,
+    "uas_dev": 83.35,
+    "uas_dev_fp32": 83.32,
+    "las_dev": 76.7,
+    "features": "engine",
     "quantization": "int8-symmetric",
     "dataset": "UD v2.14 German-GSD + German-HDT (r2.14, word-only; dev = GSD only)",
     "dataset_license": "CC BY-SA 4.0",
@@ -66,64 +68,64 @@
     "tokens_cap": 128,
     "window": 15,
     "train_seed": 20261221,
-    "n_params": 329822,
+    "n_params": 767310,
     "reference": {
       "sentence": "Ich hatte Gelegenheit eines seiner Seminare zu besuchen",
       "tokens": [
         {
           "surface": "Ich",
-          "upos": "PRON",
-          "feats": "Case=Nom|Number=Sing|Person=1|PronType=Prs",
+          "upos": "NOUN",
+          "feats": "Num=1|Case=1|Gender=1",
           "head": 2,
           "relation": "nsubj"
         },
         {
           "surface": "hatte",
           "upos": "VERB",
-          "feats": "Mood=Ind|Number=Sing|Person=1|Tense=Past|VerbForm=Fin",
+          "feats": "Num=1|Person=1",
           "head": 0,
-          "relation": "conj"
+          "relation": "root"
         },
         {
           "surface": "Gelegenheit",
           "upos": "NOUN",
-          "feats": "Case=Acc|Gender=Fem|Number=Sing",
+          "feats": "Num=1|Case=1|Gender=1",
           "head": 2,
           "relation": "obj"
         },
         {
           "surface": "eines",
-          "upos": "DET",
-          "feats": "Case=Acc|Definite=Ind|Gender=Neut|Number=Sing|NumType=Card|PronType=Art",
+          "upos": "DET|PRON",
+          "feats": "Num=1|Case=1|Gender=1",
           "head": 8,
           "relation": "obj"
         },
         {
           "surface": "seiner",
-          "upos": "DET",
-          "feats": "Case=Gen|Gender=Neut|Gender[psor]=Masc,Neut|Number=Plur|Number[psor]=Sing|Person=3|Poss=Yes|PronType=Prs",
+          "upos": "DET|PRON",
+          "feats": "Num=1|Case=1|Gender=1",
           "head": 6,
           "relation": "det"
         },
         {
           "surface": "Seminare",
           "upos": "NOUN",
-          "feats": "Case=Gen|Gender=Neut|Number=Plur",
+          "feats": "Num=1|Case=1|Gender=1",
           "head": 4,
           "relation": "nmod"
         },
         {
           "surface": "zu",
-          "upos": "PART",
-          "feats": "_",
+          "upos": "ADJ|ADV|ADP|PART",
+          "feats": "",
           "head": 8,
           "relation": "mark"
         },
         {
           "surface": "besuchen",
           "upos": "VERB",
-          "feats": "VerbForm=Inf",
-          "head": 2,
+          "feats": "Num=1|Person=1",
+          "head": 3,
           "relation": "xcomp"
         }
       ]

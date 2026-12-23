@@ -3,13 +3,13 @@
 //!
 //! Per-token feature vector (length `input_dim` = 34 for the de arch):
 //!     [0:10]  char embedding sum (3-5 grams, FNV-1a 64 mod 25000, unique-gram sum)
-//!     [10:28] UPOS one-hot (18 classes, order below)
+//!     [10:28] UPOS set: every class the engine finds for the word (18, order below)
 //!     [28:34] coarse morphology bits (6, presence-encoded)
 //!
 //! Any change here requires a matching change in
 //! `data_pipeline/syntax/features.py` (guarded by the reference-vector tests).
 
-use crate::schema::PartOfSpeech;
+use crate::schema::{CandidateParse, Language, PartOfSpeech};
 
 /// UPOS class order (UD v2: 18 tags; spacepunct is v1-only and never used).
 pub const UPOS_ORDER: [&str; 18] = [
@@ -130,6 +130,47 @@ pub fn coarse_bits_from_tags(tags: &[String]) -> [u8; 6] {
     bits
 }
 
+/// What the engine knows about a word before syntax: every plausible word class and the
+/// kinds of inflection seen across its readings. Training uses this same function (through
+/// `morph-cli syntax-features`), so the parser never sees inputs the app cannot produce.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LexicalFeatures {
+    /// Bit `i` = `UPOS_ORDER[i]`.
+    pub upos_mask: u32,
+    /// Bit `i` = `COARSE_FEATURES[i]`.
+    pub coarse_mask: u8,
+}
+
+impl LexicalFeatures {
+    pub fn from_parses(parses: &[CandidateParse], lang: Language) -> Self {
+        let mut out = Self::default();
+        for parse in parses.iter().filter(|p| p.language == lang) {
+            if let Some(idx) = upos_for_pos(parse.pos).and_then(upos_index) {
+                out.upos_mask |= 1 << idx;
+            }
+            for (idx, bit) in coarse_bits_from_tags(&parse.unimorph_tags)
+                .iter()
+                .enumerate()
+            {
+                out.coarse_mask |= bit << idx;
+            }
+        }
+        out
+    }
+
+    /// Rebuild from the textual form stored in `syntax_meta.json` (`"DET|PRON"`, `"Case=1"`).
+    pub fn from_text(upos: &str, feats: &str) -> Self {
+        let mut out = Self::default();
+        for idx in upos.split('|').filter_map(upos_index) {
+            out.upos_mask |= 1 << idx;
+        }
+        for (idx, bit) in coarse_bits_from_feats(feats).iter().enumerate() {
+            out.coarse_mask |= bit << idx;
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +203,14 @@ mod tests {
         assert_eq!(upos_for_pos(PartOfSpeech::Noun), Some("NOUN"));
         assert_eq!(upos_for_pos(PartOfSpeech::Conj), Some("CCONJ"));
         assert_eq!(upos_for_pos(PartOfSpeech::Unknown), None);
+    }
+
+    #[test]
+    fn text_form_keeps_every_class() {
+        let features = LexicalFeatures::from_text("DET|PRON", "Num=1|Case=1");
+        assert_eq!(features.upos_mask, (1 << 7) | (1 << 11));
+        assert_eq!(features.coarse_mask, 0b11);
+        assert_eq!(LexicalFeatures::from_text("", ""), Default::default());
     }
 
     #[test]

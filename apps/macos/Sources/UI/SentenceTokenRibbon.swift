@@ -52,72 +52,81 @@ public struct SentenceTokenRibbon: View {
         let showArcs = !arcs.isEmpty
         let selectedArc = arcs.first { $0.dependentIndex == selectedIndex }
 
-        // ZStack so the arc band overlays the chip row's reserved top inset
-        // exactly once: the band occupies the top 48 pt, and the chips start
-        // at y == arcBandHeight (their measured tops anchor the arc endpoints).
-        ZStack(alignment: .top) {
-            if showArcs {
-                DependencyArcBand(
-                    arcs: arcs,
-                    selectedIndex: selectedIndex,
-                    chipFrames: chipFrames
-                )
-                .frame(height: Self.arcBandHeight)
-            }
-            // Wrapping token flow (no horizontal scrolling — unreliable
-            // inside the vertical body scroller on macOS).
-            FlowLayout(spacing: 6, isRightToLeft: direction == .rightToLeft) {
-                ForEach(Array(tokens.enumerated()), id: \.offset) { idx, tok in
-                    let isSelected = idx == selectedIndex
-                    let isHeadOfSelected =
-                        selectedArc != nil
-                            && !selectedArc!.isRoot
-                            && selectedArc!.headIndex == idx
-                    Button(action: { onSelectToken(idx) }) {
-                        Text(BiDiFormatting.isolate(tok.surface))
-                            .font(
-                                BiDiFormatting.surfaceFont(
-                                    for: language,
-                                    size: 13,
-                                    weight: isSelected ? .bold : .medium,
-                                    surface: tok.surface
+        VStack(alignment: .leading, spacing: 4) {
+            // ZStack so the arc band overlays the chip row's reserved top inset
+            // exactly once: the band occupies the top 48 pt, and the chips start
+            // at y == arcBandHeight (their measured tops anchor the arc endpoints).
+            ZStack(alignment: .top) {
+                if showArcs {
+                    DependencyArcBand(
+                        arcs: arcs,
+                        selectedIndex: selectedIndex,
+                        chipFrames: chipFrames
+                    )
+                    .frame(height: Self.arcBandHeight)
+                }
+                // Wrapping token flow (no horizontal scrolling — unreliable
+                // inside the vertical body scroller on macOS).
+                FlowLayout(spacing: 6, isRightToLeft: direction == .rightToLeft) {
+                    ForEach(Array(tokens.enumerated()), id: \.offset) { idx, tok in
+                        let isSelected = idx == selectedIndex
+                        let isHeadOfSelected =
+                            selectedArc != nil
+                                && !selectedArc!.isRoot
+                                && selectedArc!.headIndex == idx
+                        Button(action: { onSelectToken(idx) }) {
+                            Text(BiDiFormatting.isolate(tok.surface))
+                                .font(
+                                    BiDiFormatting.surfaceFont(
+                                        for: language,
+                                        size: 13,
+                                        weight: isSelected ? .bold : .medium,
+                                        surface: tok.surface
+                                    )
                                 )
-                            )
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
-                            )
-                            .foregroundColor(isSelected ? .white : .primary)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(Color.accentColor, lineWidth: 1.5)
-                                    .opacity(isHeadOfSelected ? 1 : 0)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .named(Self.ribbonSpace))
-                    } action: { frame in
-                        // Guarded write: ignore < 0.5 px churn to avoid
-                        // re-render loops while the panel resizes.
-                        if let prev = chipFrames[idx] {
-                            if abs(prev.midX - frame.midX) >= 0.5
-                                || abs(prev.midY - frame.midY) >= 0.5
-                            {
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                                )
+                                .foregroundColor(isSelected ? .white : .primary)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                                        .opacity(isHeadOfSelected ? 1 : 0)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(Self.ribbonSpace))
+                        } action: { frame in
+                            // Guarded write: ignore < 0.5 px churn to avoid
+                            // re-render loops while the panel resizes.
+                            if let prev = chipFrames[idx] {
+                                if abs(prev.midX - frame.midX) >= 0.5
+                                    || abs(prev.midY - frame.midY) >= 0.5
+                                {
+                                    chipFrames[idx] = frame
+                                }
+                            } else {
                                 chipFrames[idx] = frame
                             }
-                        } else {
-                            chipFrames[idx] = frame
                         }
                     }
                 }
+                .padding(.top, showArcs ? Self.arcBandHeight : 0)
             }
-            .padding(.top, showArcs ? Self.arcBandHeight : 0)
+            .coordinateSpace(name: Self.ribbonSpace)
+            .padding(.vertical, 2)
+
+            if showArcs {
+                Text(DependencyArcs.caution)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .coordinateSpace(name: Self.ribbonSpace)
-        .padding(.vertical, 2)
     }
 }
 

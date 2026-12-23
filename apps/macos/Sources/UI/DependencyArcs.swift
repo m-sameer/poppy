@@ -33,6 +33,10 @@ public struct DependencyArc: Equatable {
 /// model length cap) simply produce no arc; a head index outside the sentence
 /// is skipped defensively.
 public enum DependencyArcs {
+    /// Shown under every arc band (`SPEC.md §8.4`).
+    public static let caution =
+        "Sentence links are automatic and can be wrong. Check them before citing."
+
     public static func build(tokens: [TokenAnalysis], sentences: [SentenceSplit]) -> [DependencyArc] {
         var arcs: [DependencyArc] = []
         for sent in sentences {

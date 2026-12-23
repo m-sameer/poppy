@@ -321,6 +321,26 @@ pub struct SentenceAnalysisResponse {
     pub elapsed_us: u64,
 }
 
+/// How a reading is supported (`SPEC.md §3.3`). Ordered from strongest to weakest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Evidence {
+    /// A dataset lists this surface form under this lemma.
+    Attested,
+    /// Regular inflection, clitic, or compounding rules applied to a listed lemma.
+    Derived,
+    /// The word is not listed; the analysis is inferred from its parts.
+    Conjectured,
+}
+
+/// Internal link from a parse back to its pack row; never serialized.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Origin {
+    pub lemma_id: Option<i64>,
+    /// Bit `i` refers to entry `i` of `pack_meta.datasets_json`.
+    pub source_mask: u32,
+}
+
 /// A ranked morphological parse candidate (`SPEC.md §3.1`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CandidateParse {
@@ -340,6 +360,46 @@ pub struct CandidateParse {
     pub etymology: Option<EtymologyEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,
+    /// Names of the datasets behind the lemma and form, in pack order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<String>,
+    /// Vocalized form: the analyzed surface for `ar`, the headword for `fa`/`ur`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocalized: Option<String>,
+    /// Romanized headword (`fa`/`ur`), as given by the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translit: Option<String>,
+    #[serde(skip)]
+    pub origin: Origin,
+}
+
+impl CandidateParse {
+    /// Empty parse carrying only its language, evidence, and origin. Analyzers fill in
+    /// the rest with struct-update syntax.
+    pub fn base(language: Language, evidence: Evidence, origin: Origin) -> Self {
+        Self {
+            rank: 0,
+            language,
+            score: 0.0,
+            lemma: String::new(),
+            lemma_unvocalized: None,
+            pos: PartOfSpeech::Unknown,
+            gloss: String::new(),
+            root: None,
+            pattern: None,
+            morphemes: Vec::new(),
+            unimorph_tags: Vec::new(),
+            notes: None,
+            etymology: None,
+            literary_examples: Vec::new(),
+            evidence,
+            sources: Vec::new(),
+            vocalized: None,
+            translit: None,
+            origin,
+        }
+    }
 }
 
 /// Ranked language candidate probability (`SPEC.md §3.1`).

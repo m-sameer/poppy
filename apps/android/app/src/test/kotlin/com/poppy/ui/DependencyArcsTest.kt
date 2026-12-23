@@ -1,6 +1,7 @@
 package com.poppy.ui
 
 import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.Evidence
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.LanguageScore
 import com.poppy.bridge.generated.PartOfSpeech
@@ -170,6 +171,10 @@ class DependencyArcsTest {
             notes = null,
             etymology = null,
             literaryExamples = emptyList(),
+            evidence = Evidence.ATTESTED,
+            sources = emptyList(),
+            vocalized = null,
+            translit = null,
         )
 
     @Test
@@ -259,5 +264,11 @@ class DependencyArcsTest {
             ),
         )
         assertEquals(base, base.selectToken(0))
+    }
+
+    @Test
+    fun cautionSaysLinksAreAutomaticAndFallible() {
+        assertTrue(ARC_CAUTION.contains("automatic"))
+        assertTrue(ARC_CAUTION.contains("can be wrong"))
     }
 }

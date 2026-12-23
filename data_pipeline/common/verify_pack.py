@@ -73,6 +73,11 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
         raise ValueError(f"pack_meta.syntax.language '{sms.get('language')}' != pack lang '{lang}'")
     if sms.get("format") != SYNTAX_FORMAT_VERSION:
         raise ValueError("pack_meta.syntax.format mismatch")
+    if sms.get("features") != "engine":
+        raise ValueError(
+            "pack_meta.syntax.features must be 'engine': accuracy measured on treebank "
+            "word classes does not describe the app"
+        )
     uas = sms.get("uas_dev")
     threshold = UAS_THRESHOLD.get(lang)
     if threshold is None:
@@ -215,6 +220,15 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         form_count = conn.execute("SELECT COUNT(*) FROM morph_forms").fetchone()[0]
         if lemma_count <= 0:
             raise ValueError("lexicon.db has 0 lemmas")
+
+        # Provenance (schema 1.2.0): every row names at least one known dataset.
+        unknown_bit = 1 << len(datasets)
+        for table in ("lemmas", "morph_forms"):
+            bad = conn.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE source_mask <= 0 OR source_mask >= ?", (unknown_bit,)
+            ).fetchone()[0]
+            if bad:
+                raise ValueError(f"{table} has {bad} rows without a valid source_mask")
 
         extra: dict[str, int] = {}
         if lang == "ar":

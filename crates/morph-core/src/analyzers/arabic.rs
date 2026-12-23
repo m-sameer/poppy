@@ -12,8 +12,9 @@ use unicode_normalization::UnicodeNormalization;
 use crate::normalize::{normalize_arabic, strip_arabic_diacritics};
 use crate::pack::{ArabicAffixRow, ArabicStemRow, LoadedPack};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
 };
+use crate::vowels::is_sun_letter;
 
 pub fn analyze(
     pack: &LoadedPack,
@@ -38,6 +39,8 @@ pub fn analyze(
         .collect();
     let n_chars = char_offsets.len() - 1;
 
+    let ends_in_ta_marbuta = norm.ends_with('ة');
+
     let max_p = tables.max_prefix_chars.min(n_chars.saturating_sub(1));
     let mut parses: Vec<CandidateParse> = Vec::new();
 
@@ -57,7 +60,9 @@ pub fn analyze(
             let s_start_char = n_chars - s_chars;
             let s_start_byte = char_offsets[s_start_char];
             let suffix_str = &norm[s_start_byte..];
-            let Some(suffix_rows) = tables.suffixes.get(suffix_str) else {
+            // CAMeL keys fold `ة` to `ه`; the vocalized columns keep the real letter.
+            let suffix_key = suffix_str.replace('ة', "ه");
+            let Some(suffix_rows) = tables.suffixes.get(suffix_key.as_str()) else {
                 continue;
             };
 
@@ -67,7 +72,7 @@ pub fn analyze(
             }
 
             // Query stems.fst -> arabic_stems, including `ت -> ة` alternation before suffixes.
-            let mut stem_rows = pack.lookup_arabic_stems(stem_str)?;
+            let mut stem_rows = pack.lookup_arabic_stems(&stem_str.replace('ة', "ه"))?;
             if s_chars > 0 && stem_str.ends_with('ت') {
                 let mut alt = stem_str[..stem_str.len() - 'ت'.len_utf8()].to_string();
                 alt.push('ة');
@@ -86,6 +91,16 @@ pub fn analyze(
                     }
                     for suff in suffix_rows {
                         if !tables.compat_bc.is_compatible(stem.cat_id, suff.cat_id) {
+                            continue;
+                        }
+                        // A typed `ة` cannot be the pronoun `ه`. A typed `ه` stays open to
+                        // both, because the dots are often left out.
+                        let ending = if s_chars == 0 {
+                            &stem.vocalized
+                        } else {
+                            &suff.vocalized
+                        };
+                        if ends_in_ta_marbuta && !ending.contains('ة') {
                             continue;
                         }
                         if !tables.compat_ac.is_compatible(pref.cat_id, suff.cat_id) {
@@ -146,6 +161,9 @@ fn analyze_colloquial_neg_sh(
             parse.unimorph_tags.push("NEG".to_string());
         }
         parse.score *= 0.85;
+        parse.evidence = Evidence::Conjectured;
+        // The dialectal ending is not part of the vocalization we computed.
+        parse.vocalized = None;
         parse.notes = Some(match parse.notes.take() {
             Some(existing) => format!("{existing}; colloquial negation -ش"),
             None => "Colloquial Arabic negation enclitic -ش".to_string(),
@@ -304,8 +322,6 @@ fn analyze_classical_stacked(
 
         let (clean_lemma, clean_lemma_unvoc) = clean_camel_lemma(&stem.lemma, stem.pos);
         results.push(CandidateParse {
-            rank: 0,
-            language: Language::Ar,
             score: 0.72,
             lemma: clean_lemma,
             lemma_unvocalized: Some(clean_lemma_unvoc),
@@ -326,8 +342,7 @@ fn analyze_classical_stacked(
             notes: Some(
                 "Classical Arabic stacked proclitics + double-object enclitics".to_string(),
             ),
-            etymology: None,
-            literary_examples: Vec::new(),
+            ..CandidateParse::base(Language::Ar, Evidence::Conjectured, stem.origin())
         });
     }
 
@@ -595,9 +610,23 @@ fn build_arabic_parse(
         None
     };
 
+    let evidence = if affix_count == 0 {
+        Evidence::Attested
+    } else {
+        Evidence::Derived
+    };
+    // Ta marbuta is written as an open ta once a suffix letter follows it.
+    let stem_vocalized = match stem.vocalized.strip_suffix('ة') {
+        Some(open) if suff.surface_norm.starts_with(char::is_alphabetic) => format!("{open}ت"),
+        _ => stem.vocalized.clone(),
+    };
+    let vocalized = write_out_article(&format!(
+        "{}{stem_vocalized}{}",
+        pref.vocalized, suff.vocalized
+    ));
+
     CandidateParse {
-        rank: 0,
-        language: Language::Ar,
+        vocalized: Some(vocalized),
         score,
         lemma: clean_lemma,
         lemma_unvocalized: Some(clean_lemma_unvoc),
@@ -608,9 +637,28 @@ fn build_arabic_parse(
         morphemes,
         unimorph_tags: tags,
         notes,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..CandidateParse::base(Language::Ar, evidence, stem.origin())
     }
+}
+
+/// CAMeL writes `#` after the article. Remove it and double a following sun letter, as
+/// vocalized text does (`ٱل#شَمْسُ` -> `ٱلشَّمْسُ`).
+fn write_out_article(vocalized: &str) -> String {
+    let mut out = String::with_capacity(vocalized.len());
+    let mut chars = vocalized.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '#' {
+            out.push(ch);
+            continue;
+        }
+        if let Some(next) = chars.next() {
+            out.push(next);
+            if is_sun_letter(next) && !chars.as_str().starts_with('\u{0651}') {
+                out.push('\u{0651}');
+            }
+        }
+    }
+    out
 }
 
 /// Strip CAMeL verb stem-vowel annotations (e.g. `كَتَب-ُ` -> `كَتَبَ`, unvocalized `كتب`).

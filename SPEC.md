@@ -176,6 +176,10 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   - `root: Option<String>` — Consonantal root for Semitic non-concatenative parses (e.g., `"ك-ت-ب"`).
   - `pattern: Option<String>` — Morphological template/wazn for Semitic parses (e.g., `"فِعَال"` or `"اِسْتِفْعَال"`).
   - `notes: Option<String>` — Optional linguistic note (e.g., `"Broken plural"`, `"Separable verb: auf|machen"`, `"ZWNJ restored"`).
+  - `evidence: Evidence` — How the reading is supported ([§3.3](#33-evidence-and-sources)).
+  - `sources: Vec<String>` — Names of the datasets behind the lemma and form, in pack order. Empty for packs older than schema 1.2.0.
+  - `vocalized: Option<String>` — Fully marked form: the analyzed surface for `ar`, the headword for `fa`/`ur`.
+  - `translit: Option<String>` — Romanized headword as the source gives it (`fa`/`ur`).
 
 - **`Morpheme`**:
   - `morpheme_type: MorphemeType` — Enum:
@@ -279,6 +283,22 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 
 ---
 
+### 3.3 Evidence and Sources
+
+Readers who cite a reading need to know how it was reached. Every `CandidateParse` carries one label:
+
+| `Evidence` | Meaning | Examples |
+| :--- | :--- | :--- |
+| `Attested` | A dataset lists this surface under this lemma | `morph_forms` rows; Arabic stems without affixes |
+| `Derived` | Regular rules applied to a listed lemma | Arabic stem + clitics or endings; Persian suffixes; separable verbs; ezafe between two listed words |
+| `Conjectured` | The word is not listed; the analysis is inferred from its parts | Unlisted German compounds; unlisted English derivations; Nastaliq splits; stacked classical and colloquial Arabic fallbacks |
+
+- When one parse of a surface is `Attested`, other parses of the same surface with the same language, lemma and POS take that label too, since they only add a finer segmentation. Arabic is excluded.
+- A `Conjectured` word has no dictionary definition, so its gloss must say what it is: `literally: hand + writing + …` (de) or `formed from contextual: …` (en).
+- Shells show the label in plain language, followed by `sources`.
+
+---
+
 ## 4. Linguistic Analysis Architecture by Family
 
 ### 4.1 German (`de`) & English (`en`)
@@ -301,6 +321,7 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
     2. **Suffix Segmentation**: Enumerate valid inflectional suffix + enclitic strings `S` (length `0..=5` chars, e.g., `ون`, `ات`, `هم`, `ها`, `ين`) via a reverse suffix trie (~600 entries).
     3. **Stem Lookup**: Query the remaining substring `M` in `stems.fst` → SQLite `arabic_stems` table (handling `ة↔ت` stem-final alternation before suffixes, e.g., `مدرسة + هم → مدرستهم`).
     4. **Compatibility Bitset Check (`AB`, `BC`, `AC`)**: Verify in O(1) using precompiled bitsets loaded into RAM (~150 KB) that `(prefix_cat, stem_cat) ∈ AB`, `(stem_cat, suffix_cat) ∈ BC`, and `(prefix_cat, suffix_cat) ∈ AC`.
+       CAMeL keys fold `ة` to `ه`. Lookup uses the folded key, and a typed `ة` then accepts only rows whose vocalized ending has `ة`. A typed `ه` accepts both, because the dots are often left out.
     5. **Root, Pattern & Broken Plural Extraction**: Join each valid stem entry with its pre-extracted `root` (e.g., `ك-ت-ب`, `د-ر-س`, `خ-ر-ج`), `pattern` (e.g., `فِعَال`, `مَفَاعِل`, `اِسْتِفْعَال`), and `is_broken_plural` flag from `arabic_stems` + `lemmas`.
   - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by corpus unigram log-frequency + POS/context compatibility.
 
@@ -315,6 +336,16 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   1. **Direct / Oblique / Vocative Inflections**: Uses `morph.rfst` (compiled from `apertium-urd`) + UniMorph `urd` + Kaikki `ur` to distinguish direct vs. oblique singular/plural (`لڑکا / لڑکے / لڑکوں`, `کتاب / کتابیں / کتابوں`, `شہر / شہروں`).
   2. ***Ezafe* Constructions**: Detects both explicit kasra (`وزیرِاعظم`, `قابلِتوجہ`) and unmarked/space-separated ezafe bigrams in context, tagging the ezafe linker (`Enclitic`, gloss `"of (ezafe)"`, feature `EZ`).
   3. **Nastaliq Space-Omission Handling**: In Urdu digital text, non-joining final characters (`ا د ڈ ذ ر ڑ ز ژ و ے`) visually separate words in Nastaliq without an ASCII space, causing writers to omit spaces (`اسنے` for `اس نے`, `پڑھتاہے` for `پڑھتا ہے`, `ہوجاتا` for `ہو جاتا`). When direct lookup fails or has low confidence, the analyzer runs a constrained 2-way/3-way split at non-joining character boundaries validated by `stems.fst` + closed-class postposition/auxiliary set (`نے، کو، سے، میں، پر، کا، کی، کے، ہے، ہیں، تھا، تھی، تھے، گا، گی، گے`).
+
+### 4.4 Typed Vowel Marks (`vowels.rs`)
+Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same candidates. Marks the reader typed are then compared with each candidate, letter by letter:
+- **Evidence:** short vowels, sukun, tanwin (by vowel quality), shadda, and in Arabic a written `أ`/`إ`/`آ`. A mark missing on either side is neutral. So is shadda on a sun letter after the article.
+- **Scoring:** each contradiction multiplies the score by 0.55 (at most three times). A reading that confirms no mark keeps 94 % of its score. Contradicted readings rank lower but are never removed.
+- **Comparison form:** the vocalized form when the pack has one, otherwise the romanization (`fa`, some `ur`). Romanized comparison stops at the first letter it cannot place, so an uncertain alignment never counts against a reading.
+- **Final kasra (`fa`/`ur`):** `کتابِ` marks ezafe. Nominal readings get an `EZ` enclitic; others rank lower.
+- **Medial kasra (`ur`):** it is read as ezafe only if both sides have at least two letters, and, when the whole word is itself listed, only if both sides are listed too.
+
+With no marks typed, scores are unchanged.
 
 ---
 
@@ -358,7 +389,10 @@ CREATE TABLE lemmas (
     gloss             TEXT NOT NULL,          -- Concise English gloss
     root              TEXT,                   -- Semitic root (e.g. 'ك-ت-ب')
     pattern           TEXT,                   -- Default pattern (e.g. 'فِعَال')
-    log_freq          REAL NOT NULL DEFAULT -10.0
+    log_freq          REAL NOT NULL DEFAULT -10.0,
+    vocalized         TEXT,                   -- Fully marked headword (UR, some FA; 1.2.0)
+    translit          TEXT,                   -- Romanized headword from the source (FA/UR; 1.2.0)
+    source_mask       INTEGER NOT NULL DEFAULT 0 -- Bit i = entry i of datasets_json (1.2.0)
 );
 CREATE INDEX idx_lemmas_unvoc ON lemmas(lemma_unvocalized) WHERE lemma_unvocalized IS NOT NULL;
 
@@ -368,8 +402,9 @@ CREATE TABLE morph_forms (
     surface_norm      TEXT NOT NULL,
     lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
     unimorph_tags     TEXT NOT NULL,          -- Semicolon-delimited UniMorph 4.0 tags, e.g. 'N;PL;GEN'
-    morphemes_json    TEXT NOT NULL,          -- Compact JSON array of pre-segmented morphemes
-    score_prior       REAL NOT NULL DEFAULT 0.0
+    morphemes_json    TEXT NOT NULL,          -- Compact morpheme arrays, see below (1.2.0)
+    score_prior       REAL NOT NULL DEFAULT 0.0,
+    source_mask       INTEGER NOT NULL DEFAULT 0 -- Datasets that list this form (1.2.0)
 );
 CREATE INDEX idx_morph_forms_surface ON morph_forms(surface_norm);
 
@@ -418,6 +453,11 @@ CREATE TABLE mwe_patterns (
 );
 CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
 ```
+
+**Schema 1.2.0** (the engine still loads 1.0.0 and 1.1.0 packs, without sources or vowel data):
+- `source_mask` lets every reading name its datasets. `verify_pack.py` rejects rows without a valid mask.
+- `morph_forms.morphemes_json` holds arrays, `[code, surface]` or `[code, surface, gloss]`, with `S` = Stem, `P` = Prefix, `X` = Suffix and any other type spelled out. A stem gloss is left out when it equals the lemma's short gloss (its first clause, at most 32 characters). An empty string means no stored segmentation. This is lossless and makes room for etymologies in the `de` and `en` packs. `arabic_affixes.morphemes_json` keeps the object form.
+- In `fa` and `ur`, words that share a spelling and POS but not an etymology (`گل` *gol* "flower", *gel* "clay") have separate `lemmas` rows. Only their citation forms are listed for each; inflected forms stay with the first.
 
 ### 5.3 Binary FST Loading Strategy
 1. **Zero-Copy Index (`fst` crate)**: `surface.fst`, `stems.fst`, and `charsplit.fst` are opened with `memmap2::Mmap` and wrapped in `fst::Map<Mmap>`. Lookups take `< 5 µs` with zero heap allocation and OS-managed page caching.
@@ -521,6 +561,12 @@ pub struct CandidateParse {
     pub morphemes: Vec<Morpheme>,
     pub unimorph_tags: Vec<String>,
     pub notes: Option<String>,
+    pub etymology: Option<EtymologyEntry>,
+    pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,          // Attested | Derived | Conjectured
+    pub sources: Vec<String>,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -665,6 +711,10 @@ re-parse or store linguistic rules (`AGENTS.md §2`):
    exists** (Android 52 dp over a horizontally scrollable chip row; macOS 48 pt
    over the existing wrapping `FlowLayout` — no horizontal scrolling). Zero arcs
    → the ribbon renders exactly as before.
+   Whenever the band is shown, a caution line sits directly under the ribbon:
+   "Sentence links are automatic and can be wrong. Check them before citing."
+   Evidence labels (§3.1) describe word readings only; without this line a reader
+   could take the arcs to be equally well sourced. It is not dismissible.
 3. **Strokes**:
    - All arcs: quadratic Bézier from dependent chip top-center to head chip
      top-center, 1.2 dp/pt, outline/primary at 40% opacity; the control point
@@ -754,18 +804,15 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
   - `German-HDT` train split — all 4 files `a-1`, `a-2`, `b-1`, `b-2` (153,035 sentences; HDT dev/test are **not** used)
   - Pooled training set: 166,849 sentences. HDT was added in S1 because GSD-only training plateaued below the accuracy gate (see [§10.3](#103-model-architecture--documented-deviation)).
 - **Frozen evaluation split:** `German-GSD` dev (799 sentences). The UAS gate is **always** measured on this frozen split, regardless of how much training data is added.
-- **Reproducibility:** SHA-256 of every train/dev file is recorded in `pack_meta.syntax.train_split_sha256` / `dev_split_sha256`; training seed is recorded in `pack_meta.syntax.train_seed` and the `syntax.bin` header. `data_pipeline/syntax/train.py` (PyTorch, Adam, encoder dropout 0.2, early stopping on frozen-dev UAS, patience 10) is run **at build-machine time only**; CI never trains or downloads — the int8 artifact and its metadata are committed under `data_pipeline/syntax/models/<lang>/` and staged into the pack by `build_pack --lang <lang>`.
+- **Reproducibility:** SHA-256 of every train/dev file is recorded in `pack_meta.syntax.train_split_sha256` / `dev_split_sha256`; training seed is recorded in `pack_meta.syntax.train_seed` and the `syntax.bin` header. `data_pipeline/syntax/train.py` (PyTorch, Adam, CPU, encoder dropout 0.2, up to 20 epochs of GSD twice plus a random half of HDT, early stopping on frozen-dev UAS, patience 6) is run **at build-machine time only**; CI never trains or downloads — the int8 artifact and its metadata are committed under `data_pipeline/syntax/models/<lang>/` and staged into the pack by `build_pack --lang <lang>`.
 
 ### 10.3 Model Architecture & Documented Deviation
 
-The approved design specified an AllenNLP fast-parser recipe: BiLSTM hidden **96** + MLP arc classifier over the ±15 candidate window. The shipped architecture is a **documented deviation** from that recipe, chosen because the original design provably could not meet the hard budgets:
-
-- **Shipped architecture:** single-layer bidirectional LSTM, hidden **64 per direction** (arc context = 128-dim), char n-gram features (3–5, lowercased, FNV-1a into 25,000 buckets, emb dim 10) + UPOS one-hot (18) + 6 coarse morphology feature bits (from the top morphological parse; absent for OOV tokens — char n-grams carry the load). Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same 128-dim context. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
-- **Why not the approved h96 + MLP design (measured, release, M-series macOS):**
-  1. **Pack size is the binding constraint, not the 1 MB file cap.** `de.pack` leaves ~443 KB of headroom under the 40 MB gate, so the int8 model must stay below ~450K params: h64/emb10 = 329,565 params (~330 KB, fits); h96 = 406,173 (~397 KB, fits); a 2-layer model (~733K params at h64) **does not fit**.
-  2. **h96 is disqualified on latency.** h96+dropout dev UAS 84.41 vs h64+dropout 84.26 (+0.15 pt), but h96 syntax-only 128-token latency is 12.0 ms vs ~3.3 ms for h64 — a 2.1× encoder cost for 0.15 pt, violating the 10 ms CI bench guard on the full sentence path.
-  3. **Capacity/regularity forensics:** GSD-only dev UAS was 82.45 (h64, no dropout, overfitting) / 82.24 (h80, worse); a 64-dim exact word-embedding diagnostic plateaued at ~79–80, showing token identity is **not** the bottleneck — encoder dropout plus more training data are what moved the needle. Adding HDT (11× the train sentences) is the remaining capacity lever.
-- **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
+- **Shipped architecture:** single-layer bidirectional LSTM, hidden **96 per direction** (arc context = 192-dim), over char n-gram features (3–5, lowercased, FNV-1a into 25,000 buckets, emb dim 24) + a UPOS **set** (18 bits) + 6 coarse morphology bits. Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same context, trained on root arcs too. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
+- **Inputs come from the engine, in training and in use.** The word-class and morphology bits are the union over a word's ten best readings (`Engine::syntax_features`); `data_pipeline/syntax/engine_features.py` asks the engine for them and replaces the treebank's hand-corrected columns. Rationale: the first `de` model was trained and scored on those columns (85.78 UAS) but got only the single top reading in the app, where it scored 50.4 UAS / 25.5 LAS on the same split.
+- **Deviation from the approved recipe** (h96 + MLP arc classifier): bilinear scorers replace the MLP to meet the latency budget. Hidden 96 had been ruled out on latency; vectorised inference removed that obstacle.
+- **Capacity (engine inputs, GSD dev):** h64/emb32 82.88 UAS / 76.07 LAS (891K params); h96/emb24 83.32 / 76.64 (767K params, shipped). Both had levelled off.
+- **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Every arc logit, the root included, adds its offset bias. Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
 
 ### 10.4 `syntax.bin` Binary Layout (v1)
 
@@ -784,7 +831,9 @@ Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mi
 | :--- | :--- |
 | `format` | `syntax.bin` format version (`1`) |
 | `language` | ISO-639-1 code (`de`) |
-| `uas_dev` | int8 model UAS on the frozen dev split (the gate value) |
+| `uas_dev` | int8 model UAS on the frozen dev split with engine inputs (the gate value) |
+| `las_dev` | int8 model LAS (head and relation both right), same conditions |
+| `features` | `engine`: inputs came from the engine, not the treebank. `verify_pack` rejects anything else |
 | `uas_dev_fp32` | pre-quantization UAS (quantization-drop audit) |
 | `quantization` | `int8-symmetric` |
 | `dataset` | Human-readable training-data description |
@@ -803,8 +852,8 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 
 | Gate | Requirement | Where |
 | :--- | :--- | :--- |
-| **Dev UAS floor** | `de` ≥ 85.0, `en` ≥ 94.0, `ar` ≥ 85.0 on the frozen dev split (thresholds in `data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). The `de` floor was approved at 92.0 and re-scoped to 85.0 during S1 with maintainer approval (2026-12-22): the h64 architecture — envelope fixed by the ≤ 1 MB int8 and 10 ms CI-guard latency budgets, which disqualify `hidden 96` — plateaus at 85.93 on the frozen GSD dev even with the full GSD+HDT train pool (166,849 sentences). See §11 item 7. | export + verify |
-| **File size** | `syntax.bin` ≤ 1 MB (de ships ~330 KB) | export + verify |
+| **Dev UAS floor** | `de` ≥ 82.0, `en` ≥ 94.0, `ar` ≥ 85.0 on the frozen dev split **with engine inputs** (`data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). `de` history: 92.0 (design), 85.0 (2026-12-22, on treebank inputs), 82.0 (maintainer-approved 2026-12-23, engine inputs). See §11 item 7. | export + verify |
+| **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
 | **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
@@ -814,6 +863,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 
 ### 10.7 Error Handling (zero silent failures)
 
+- A `<lang>.pack` directory for a language this version does not support (left by an older app version) → skipped at `Engine::open` and listed in `Engine::skipped_packs()`; it must not stop the supported packs from loading. A broken pack for a supported language still fails with `MorphError::InvalidPack`.
 - `syntax.bin` **missing** from a pack → no syntax component; sentences carry `syntax: None` (graceful, not an error).
 - `syntax.bin` **corrupt** (bad magic/version/lengths/label table) → `MorphError::InvalidPack` at pack load: a broken component fails the pack load, not a later lookup.
 - Per-sentence inference **failure** → `syntax: None` for that sentence (explicit lookup-level degradation); never a panic, never swallowed.
@@ -844,7 +894,8 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 6. **macOS Accessibility Permissions & Non-Standard Text Views**
    - *Risk*: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
    - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
-7. **Syntactic Analysis: h64 Deviation & `de` Gate Outcome (S1)**
-   - *Decision*: The shipped `de` parser is the single-layer h64 BiLSTM + factorized bilinear scorers of [§10.3](#103-model-architecture--documented-deviation), a documented deviation from the approved h96 + MLP arc-classifier recipe. Rationale (all measured): the 40 MB pack gate bounds the int8 model to ~450K params, and h96's 12.0 ms syntax-only 128-token latency violates the 10 ms CI bench guard for a +0.15 pt dev-UAS gain over h64.
-   - *Gate outcome (`de`)*: GSD-only training plateaued at dev UAS 84.26 (h64 + dropout); adding the full German-HDT train split (pool 166,849 sentences) measured **85.93** on the frozen GSD dev (epoch 26 of 36, seed 20261221, MPS) — **below the originally approved 92.0 floor**. Resolution: the floor was **re-scoped to 85.0 with maintainer approval (2026-12-22)** after confirming 92.0 was unreachable within the approved size/latency envelope (SOTA parsers clearing 92 use models several times larger than the ≤ 450K-param / ≤ 10 ms budget allows; `hidden 96` measured 12.0 ms syntax-only and was disqualified). The shipped h64+GSD+HDT model scores 85.93 fp32 (≥ 85.0 floor with ~0.9 pt headroom, before the ≤ 0.5 pt int8 quantization budget) and is 2.5× the nearest-right UAS baseline (34.3%).
-   - *Mitigation*: the gate value, dataset, split SHA-256s, seed, and reference vector are all pinned in `pack_meta.syntax`, so the recorded accuracy is reproducible and auditable end-to-end; the Rust reference-vector test re-runs the reference sentence on the committed artifact on every `cargo test`.
+7. **Syntactic Analysis: accuracy of the `de` parser**
+   - *Risk*: readers may trust or cite arcs that are wrong. About one link in six is.
+   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.35, LAS 76.70. Through the full app path: dev 83.56 / 76.81; GSD test 82.37 / 74.60. The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
+   - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
+   - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.

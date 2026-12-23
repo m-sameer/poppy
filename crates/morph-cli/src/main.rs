@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -59,6 +60,7 @@ fn main() -> ExitCode {
         "analyze" => cmd_analyze(&args[1..]),
         "sentence" => cmd_sentence(&args[1..]),
         "info" => cmd_info(&args[1..]),
+        "syntax-features" => cmd_syntax_features(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
@@ -78,8 +80,52 @@ fn print_usage() {
          morph-cli info --packs <DIR>\n  \
          morph-cli analyze --packs <DIR> [--lang <CODE>] [--context <TEXT>] [--max <K>] [--json] <SURFACE>\n  \
          morph-cli sentence --packs <DIR> [--lang <CODE>] [--max <K>] [--json] <TEXT>\n  \
-         morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
+         morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>
+  morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
+}
+
+/// Read tab-separated tokens from stdin, one sentence per line, and print
+/// `<upos_mask>:<coarse_mask>` per token. Feeds `data_pipeline/syntax/engine_features.py`.
+fn cmd_syntax_features(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut lang = None;
+    for pair in args.chunks(2) {
+        match pair {
+            [flag, value] if flag == "--packs" => packs_dir = PathBuf::from(value),
+            [flag, value] if flag == "--lang" => lang = Language::parse_code(value),
+            _ => {
+                print_usage();
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let Some(lang) = lang else {
+        eprintln!("syntax-features needs --lang <CODE>");
+        return ExitCode::from(2);
+    };
+    let run = || -> Result<(), Box<dyn std::error::Error>> {
+        let engine = Engine::open(&packs_dir)?;
+        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+        for line in std::io::stdin().lines() {
+            let line = line?;
+            let tokens: Vec<&str> = line.split('\t').collect();
+            let row: Vec<String> = engine
+                .syntax_features(&tokens, lang)?
+                .iter()
+                .map(|f| format!("{}:{}", f.upos_mask, f.coarse_mask))
+                .collect();
+            writeln!(out, "{}", row.join(" "))?;
+        }
+        Ok(out.flush()?)
+    };
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("syntax-features failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn cmd_sentence(args: &[String]) -> ExitCode {
@@ -310,6 +356,23 @@ fn cmd_analyze(args: &[String]) -> ExitCode {
             if let Some(n) = &p.notes {
                 println!("      note: {n}");
             }
+            let reading: Vec<&str> = [&p.vocalized, &p.translit]
+                .into_iter()
+                .flatten()
+                .map(String::as_str)
+                .collect();
+            if !reading.is_empty() {
+                println!("      reading: {}", reading.join(" / "));
+            }
+            println!(
+                "      evidence: {:?} — {}",
+                p.evidence,
+                if p.sources.is_empty() {
+                    "no source recorded".to_string()
+                } else {
+                    p.sources.join("; ")
+                }
+            );
         }
     }
 

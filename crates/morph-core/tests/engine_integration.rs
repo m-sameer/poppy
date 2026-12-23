@@ -32,7 +32,7 @@ fn loaded_packs_reports_all_five_languages_with_licenses() {
         assert!(langs.contains(&expected), "missing pack for {:?}", expected);
     }
     for p in packs {
-        assert_eq!(p.schema_version, "1.1.0");
+        assert_eq!(p.schema_version, "1.2.0");
         assert!(!p.licenses_summary.is_empty());
         assert!(p.size_bytes > 0);
         assert!(p.size_bytes < 40 * 1024 * 1024);
@@ -150,4 +150,26 @@ fn auto_disambiguates_arabic_persian_and_urdu_with_context_and_fallback() {
         "expected both FA and UR parses for isolated کتاب, got {:?}",
         langs_returned
     );
+}
+
+/// An app updated from 0.2.0 still has packs on disk for languages Poppy has since dropped.
+#[test]
+fn packs_for_unsupported_languages_are_skipped_not_fatal() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/ur.pack");
+    let root = std::env::temp_dir().join(format!("poppy-old-packs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("ur.pack")).unwrap();
+    std::fs::create_dir_all(root.join("he.pack")).unwrap();
+    for file in std::fs::read_dir(&source).unwrap().flatten() {
+        std::fs::copy(file.path(), root.join("ur.pack").join(file.file_name())).unwrap();
+    }
+    let opened = Engine::open(&root).map(|e| (e.loaded_packs().len(), e.skipped_packs().to_vec()));
+
+    // A supported language with a broken pack must still fail loudly.
+    std::fs::create_dir_all(root.join("fa.pack")).unwrap();
+    let broken = Engine::open(&root).is_err();
+    std::fs::remove_dir_all(&root).unwrap();
+
+    assert_eq!(opened.unwrap(), (1, vec!["he.pack".to_string()]));
+    assert!(broken);
 }

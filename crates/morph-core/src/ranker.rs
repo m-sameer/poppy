@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::schema::{CandidateParse, Language, MorphemeType, PartOfSpeech};
+use crate::schema::{CandidateParse, Evidence, Language, MorphemeType, PartOfSpeech};
 
 /// Deduplicate, score-adjust, sort, and assign 1-based ranks to candidate parses.
 pub fn rank_and_dedup(
@@ -14,6 +14,20 @@ pub fn rank_and_dedup(
         return Vec::new();
     }
 
+    // Once a dataset lists this surface under a lemma, a second parse that only adds a
+    // finer segmentation of the same pair is not weaker evidence.
+    let mut listed: HashMap<(Language, String, PartOfSpeech, Option<i64>), u32> = HashMap::new();
+    for parse in parses.iter().filter(|p| p.evidence == Evidence::Attested) {
+        *listed
+            .entry((
+                parse.language,
+                parse.lemma.clone(),
+                parse.pos,
+                homograph_id(parse),
+            ))
+            .or_default() |= parse.origin.source_mask;
+    }
+
     // Deduplicate by (language, lemma, pos, pattern, morpheme (type, surface) sequence)
     // so case/mood syncretism on the same stem doesn't crowd out distinct lemmas/analyses.
     let mut best_by_key: HashMap<String, CandidateParse> = HashMap::new();
@@ -21,6 +35,19 @@ pub fn rank_and_dedup(
     for mut parse in parses {
         let prior = lang_priors.get(&parse.language).copied().unwrap_or(1.0);
         parse.score = (parse.score * (0.5 + 0.5 * prior)).clamp(0.01, 1.0);
+        // Arabic is excluded: there a listed stem says nothing about a second parse that
+        // splits the same letters into stem and clitics.
+        if parse.language != Language::Ar {
+            if let Some(mask) = listed.get(&(
+                parse.language,
+                parse.lemma.clone(),
+                parse.pos,
+                homograph_id(&parse),
+            )) {
+                parse.evidence = Evidence::Attested;
+                parse.origin.source_mask |= mask;
+            }
+        }
 
         let morph_sig: String = parse
             .morphemes
@@ -53,8 +80,9 @@ pub fn rank_and_dedup(
                 gender.to_string()
             }
         };
+        let homograph = homograph_id(&parse);
         let key = format!(
-            "{:?}|{}|{:?}|{}|{}|{}",
+            "{:?}|{}|{:?}|{}|{}|{}|{homograph:?}",
             parse.language,
             parse.lemma,
             parse.pos,
@@ -107,6 +135,8 @@ pub fn rank_and_dedup(
             .then_with(|| a.lemma.cmp(&b.lemma))
             .then_with(|| a.pos.cmp(&b.pos))
             .then_with(|| a.unimorph_tags.cmp(&b.unimorph_tags))
+            .then_with(|| a.pattern.cmp(&b.pattern))
+            .then_with(|| a.origin.lemma_id.cmp(&b.origin.lemma_id))
             .then_with(|| {
                 a.morphemes
                     .iter()
@@ -126,6 +156,14 @@ pub fn rank_and_dedup(
         p.rank = (idx + 1).min(u8::MAX as usize) as u8;
     }
     ranked
+}
+
+/// Persian and Urdu homographs can share every visible field and differ only by lemma row.
+fn homograph_id(parse: &CandidateParse) -> Option<i64> {
+    match parse.language {
+        Language::Fa | Language::Ur => parse.origin.lemma_id,
+        _ => None,
+    }
 }
 
 fn tag_preference(tags: &[String], pos: PartOfSpeech) -> i32 {

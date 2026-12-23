@@ -94,6 +94,11 @@ final class DependencyArcsTests: XCTestCase {
     }
 
     /// Single-token sentence: the engine attaches no syntax; no arcs.
+    func testCautionSaysLinksAreAutomaticAndFallible() {
+        XCTAssertTrue(DependencyArcs.caution.contains("automatic"))
+        XCTAssertTrue(DependencyArcs.caution.contains("can be wrong"))
+    }
+
     func testSingleTokenSentenceHasNoArcs() {
         let tokens = [token(index: 0, start: 0)]
         let arcs = DependencyArcs.build(tokens: tokens, sentences: [sentence(start: 0, end: 5)])

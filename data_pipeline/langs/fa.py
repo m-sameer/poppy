@@ -27,6 +27,7 @@ from data_pipeline.common.download import (
 )
 from data_pipeline.common.fst_compile import compile_fst_map
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.provenance import romanizations, source_bits, vocalized_headword
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -342,30 +343,55 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # Keyed by (lemma_norm, upos) -> (lemma_id, gloss, log_freq)
     lemma_map: dict[tuple[str, str], tuple[int, str, float]] = {}
     lemma_by_word: dict[str, list[tuple[int, str, str]]] = {}
-    lemma_batch: list[tuple[int, str, str, str, str, None, None, float]] = []
+    lemma_batch: list[tuple] = []
     mwe_rows: list[tuple[str, str, str, str, str]] = []
     seen_mwe: set[tuple[str, str]] = set()
     next_lemma_id = 1
+    # Readings sharing one spelling and POS but not one etymology (e.g. گل gol "flower" and گل gel "clay").
+    # They get their own lemma row and citation form; inflected forms stay with the first.
+    homographs: list[tuple[str, str, int]] = []
+    seen_etymologies: dict[tuple[str, str], set[object]] = {}
+    lemma_sources: dict[int, int] = {}
+    bits = source_bits(downloaded)
 
-    def register_lemma(word: str, upos: str, gloss: str, freq_boost: float = 0.0) -> int:
+    def register_lemma(
+        word: str,
+        upos: str,
+        gloss: str,
+        source: int,
+        freq_boost: float = 0.0,
+        etymology: object = None,
+        vocalized: str | None = None,
+        translit: str | None = None,
+    ) -> int:
         nonlocal next_lemma_id
         key = (word, upos)
-        if key in lemma_map:
-            return lemma_map[key][0]
+        seen = seen_etymologies.setdefault(key, set())
+        is_homograph = key in lemma_map
+        if is_homograph and (etymology is None or etymology in seen):
+            lid = lemma_map[key][0]
+            lemma_sources[lid] |= source
+            return lid
         hz = hazm_words.get(word) or hazm_words.get(strip_zwnj(word))
         base_lf = -8.0
         if hz and hz[0] > 0:
             # Map raw corpus frequency to roughly [-8.0, -1.0]
             base_lf = max(-8.0, min(-1.0, -10.5 + math.log10(hz[0] + 1)))
-        log_freq = round(base_lf + freq_boost, 3)
+        # Later etymologies rank just below the first, in dictionary order.
+        log_freq = round(base_lf + freq_boost - 0.3 * len(seen), 3)
+        seen.add(etymology)
         lid = next_lemma_id
         next_lemma_id += 1
         unvoc = strip_zwnj(word)
+        lemma_sources[lid] = source
+        lemma_batch.append((lid, word, unvoc, upos, gloss, None, None, log_freq, vocalized, translit))
+        if is_homograph:
+            homographs.append((word, upos, lid))
+            return lid
         lemma_map[key] = (lid, gloss, log_freq)
         lemma_by_word.setdefault(word, []).append((lid, upos, gloss))
         if unvoc != word:
             lemma_by_word.setdefault(unvoc, []).append((lid, upos, gloss))
-        lemma_batch.append((lid, word, unvoc, upos, gloss, None, None, log_freq))
         return lid
 
     # 2. Stream Kaikki Persian Wiktionary
@@ -404,35 +430,48 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not FA_WORD_RE.match(word):
                 continue
             n_senses = len(entry.get("senses") or [])
-            register_lemma(word, upos, gloss, freq_boost=min(1.5, 0.3 * math.log1p(n_senses)))
+            # Wiktionary lists Classical first, then Iranian; show the modern Iranian one.
+            readings = romanizations(entry)
+            register_lemma(
+                word,
+                upos,
+                gloss,
+                bits["kaikki-fa"],
+                freq_boost=min(1.5, 0.3 * math.log1p(n_senses)),
+                etymology=entry.get("etymology_number") or 1,
+                vocalized=vocalized_headword(entry),
+                translit=readings[-1] if readings else None,
+            )
 
     print(f"[fa] Kaikki yielded {len(lemma_batch)} lemmas and {len(mwe_rows)} light-verb MWEs.")
 
     # 3. Supplement with Hazm verbs, high-frequency Hazm words, and Apertium lemmas
     verb_stems: list[tuple[str, int, str]] = []  # (stem, lemma_id, "PST" | "PRS")
     for inf, past, pres in hazm_verbs:
-        if (inf, "VERB") not in lemma_map:
-            register_lemma(inf, "VERB", inf)
-        lid = lemma_map[(inf, "VERB")][0]
+        lid = register_lemma(inf, "VERB", inf, bits["hazm-verbs"])
         verb_stems.append((past, lid, "PST"))
         verb_stems.append((pres, lid, "PRS"))
 
     # Add top Hazm words not in Kaikki (with frequency >= 500) so stems.fst has broad coverage
     for word, (freq, upos) in hazm_words.items():
         if freq >= 500 and word not in lemma_by_word:
-            register_lemma(word, upos, word)
+            register_lemma(word, upos, word, bits["hazm-words"])
 
     apertium_lemmas = _parse_apertium_pes_lemmas(downloaded["apertium-pes"].path)
     for word, upos in apertium_lemmas:
         if (word, upos) not in lemma_map and word not in lemma_by_word:
-            register_lemma(word, upos, word)
+            register_lemma(word, upos, word, bits["apertium-pes"])
 
     print(f"[fa] Total lemmas after Hazm + Apertium merge: {len(lemma_batch)}")
 
     # 4. Ingest UniMorph fas (both single-word inflections & 2-word light-verb MWEs)
     best_form: dict[tuple[str, int, str], tuple[str, float]] = {}
 
-    def add_form(surface: str, lid: int, tags: list[str], morph_json: str, prior: float) -> None:
+    form_sources: dict[tuple[str, int, str], int] = {}
+
+    def add_form(
+        surface: str, lid: int, tags: list[str], morph_json: str, prior: float, source: int
+    ) -> None:
         tags_str = format_unimorph_tags(tags)
         if not tags_str:
             return
@@ -440,13 +479,16 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not variant:
                 continue
             k = (variant, lid, tags_str)
+            form_sources[k] = form_sources.get(k, 0) | source
             prev = best_form.get(k)
             if prev is None or prior > prev[1]:
                 best_form[k] = (morph_json, prior)
 
     # Citation forms
     for (word, upos), (lid, _gloss, _lf) in lemma_map.items():
-        add_form(word, lid, _default_tags_for_pos(upos), "[]", 0.35)
+        add_form(word, lid, _default_tags_for_pos(upos), "", 0.35, lemma_sources[lid])
+    for word, upos, lid in homographs:
+        add_form(word, lid, _default_tags_for_pos(upos), "", 0.35, lemma_sources[lid])
 
     um_forms = 0
     with downloaded["unimorph-fas"].path.open("r", encoding="utf-8") as f:
@@ -484,13 +526,13 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 lid = cands[0][0]
             else:
                 lid = info[0]
-            add_form(surface, lid, tags, "[]", 0.45)
+            add_form(surface, lid, tags, "", 0.45, bits["unimorph-fas"])
             um_forms += 1
 
     conn.executemany(
-        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        lemma_batch,
+        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "
+        "vocalized, translit, source_mask) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [(*row, lemma_sources[row[0]]) for row in lemma_batch],
     )
     if mwe_rows:
         conn.executemany(
@@ -500,13 +542,13 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         )
 
     form_batch = [
-        (surface, lid, tags_str, morph_json, prior)
+        (surface, lid, tags_str, morph_json, prior, form_sources[(surface, lid, tags_str)])
         for (surface, lid, tags_str), (morph_json, prior) in best_form.items()
     ]
     print(f"[fa] Inserting {len(form_batch)} morph_forms ({um_forms} UniMorph) and {len(mwe_rows)} MWEs ...")
     conn.executemany(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         form_batch,
     )
 

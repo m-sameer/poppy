@@ -41,6 +41,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poppy.bridge.generated.Language
@@ -150,9 +151,23 @@ fun SentenceTokenRibbon(
                     }
                 }
             }
+            if (showArcs) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = ARC_CAUTION,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         }
     }
 }
+
+/** Shown under every arc band (`SPEC.md §8.4`). */
+internal const val ARC_CAUTION =
+    "Sentence links are automatic and can be wrong. Check them before citing."
 
 /** Reserved vertical space for the dependency arc band (`SPEC.md §8.4`). */
 private val ArcBandHeight = 52.dp

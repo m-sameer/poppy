@@ -5,7 +5,7 @@ and the documented deviation note in SPEC.md §Syntactic Analysis):
 
     Single-layer BiLSTM encoder, hidden 64/direction (128 to the scorer),
     over the word-only token sequence, with per-token features
-    [char 3-5-gram embedding sum (25000 x 10) | UPOS one-hot (18) | coarse bits (6)]
+    [char 3-5-gram embedding sum (25000 x 24) | UPOS set (18) | coarse bits (6)]
     + dropout(0.2) on the encoder output + two factorized bilinear arc scorers
     (head/offset, per-label relation) with a learned root vector.
 
@@ -48,17 +48,13 @@ import torch.nn.functional as F
 
 from data_pipeline.common.download import sha256_file
 from data_pipeline.syntax.conllu import ConlluSentence, read_conllu, word_only
-from data_pipeline.syntax.features import (
-    CHAR_BUCKETS,
-    NGRAM_MAX,
-    NGRAM_MIN,
-    UPOS_INDEX,
-    coarse_bits_from_feats,
-    fnv1a_64,
-)
+from data_pipeline.syntax.engine_features import with_engine_features
+from data_pipeline.syntax.features import char_buckets, coarse_bits_from_feats, upos_indices
 from data_pipeline.syntax.gates import ARCHITECTURE, MAX_QUANT_UAS_DROP, UAS_THRESHOLD
 
 SEED = 20261221
+CHECKPOINT = "model_fp32.pt"
+SUMMARY = "train_summary.json"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -235,7 +231,8 @@ class FastParser(nn.Module):
             gold_deps.clamp(min=0).reshape(B * T),
             reduction="none",
         ).reshape(B, T)
-        rel_mask = pad & in_window & (gold_deps >= 0)
+        # The root arc has a relation too; only heads beyond the window have no candidate.
+        rel_mask = pad & (in_window | (gold_heads == 0)) & (gold_deps >= 0)
         rel_loss_v = (
             rel_loss.masked_fill(~rel_mask, 0.0).sum() / rel_mask.sum()
             if rel_mask.any()
@@ -284,92 +281,80 @@ def remove_cycles(head: torch.Tensor, score: torch.Tensor, pad: torch.Tensor) ->
 class StaticSplit:
     """Pre-tokenized, feature-precomputed split (static across epochs)."""
 
-    x: list[torch.Tensor]  # per sentence (T, D) — upos + coarse bits part
-    buckets: list[torch.Tensor]  # per sentence (T, K) long, -1 padded
+    x: list[torch.Tensor]  # per sentence (T, D): word-class set + coarse bits part
+    form_ids: list[torch.Tensor]  # per sentence (T,) index into `form_buckets`
+    form_buckets: list[torch.Tensor]  # per distinct form: its char n-gram buckets
     pad_len: list[int]
     gold_h: list[torch.Tensor]  # (T,) 1-based, 0=root
     gold_d: list[torch.Tensor]  # (T,) label index
-    forms: list[str]
 
 
 def precompute_split(ws: list[ConlluSentence], label_idx: dict[str, int], arch: dict[str, float]) -> StaticSplit:
-    x_rows, bucket_rows, lens, gold_h, gold_d, forms = [], [], [], [], [], []
+    x_rows, form_ids, lens, gold_h, gold_d = [], [], [], [], []
+    vocab: dict[str, int] = {}
+    form_buckets: list[torch.Tensor] = []
     for s in ws:
-        lim = min(len(s.tokens), arch["seq_len_cap"])
-        T = lim
+        T = min(len(s.tokens), arch["seq_len_cap"])
         x = torch.zeros(T, arch["input_dim"])
-        bk: list[list[int]] = []
-        gh = torch.zeros(T, dtype=torch.long)
-        gd = torch.zeros(T, dtype=torch.long)
-        for k in range(T):
-            t = s.tokens[k]
-            upos = UPOS_INDEX.get(t.upos, -1)
-            if upos >= 0:
+        ids: list[int] = []
+        for k, t in enumerate(s.tokens[:T]):
+            for upos in upos_indices(t.upos):
                 x[k, arch["emb_dim"] + upos] = 1.0
             for f, bit in enumerate(coarse_bits_from_feats(t.feats)):
                 if bit:
                     x[k, arch["emb_dim"] + arch["upos_dim"] + f] = 1.0
-            s_ = "\x01" + t.form.lower() + "\x02"
-            buckets: set[int] = set()
-            for n in range(NGRAM_MIN, NGRAM_MAX + 1):
-                for i in range(len(s_) - n + 1):
-                    buckets.add(fnv1a_64(s_[i : i + n].encode("utf-8")) % CHAR_BUCKETS)
-            bk.append(sorted(buckets))
-            gh[k] = t.head if t.head <= T else 0
-            gd[k] = label_idx.get(t.dep, 0)
-        K = max((len(b) for b in bk), default=0)
-        mat = torch.full((T, max(K, 1)), -1, dtype=torch.long)
-        for k in range(T):
-            if bk[k]:
-                mat[k, : len(bk[k])] = torch.tensor(bk[k], dtype=torch.long)
+            form = t.form.lower()
+            if form not in vocab:
+                vocab[form] = len(form_buckets)
+                form_buckets.append(torch.tensor(char_buckets(form), dtype=torch.long))
+            ids.append(vocab[form])
         x_rows.append(x)
-        bucket_rows.append(mat)
+        form_ids.append(torch.tensor(ids, dtype=torch.long))
         lens.append(T)
-        gold_h.append(gh)
-        gold_d.append(gd)
-        forms.append(" ".join(s.tokens[k].form for k in range(T)))
+        gold_h.append(torch.tensor([t.head if t.head <= T else 0 for t in s.tokens[:T]], dtype=torch.long))
+        gold_d.append(torch.tensor([label_idx.get(t.dep, 0) for t in s.tokens[:T]], dtype=torch.long))
     return StaticSplit(
-        x=x_rows, buckets=bucket_rows, pad_len=lens, gold_h=gold_h, gold_d=gold_d, forms=forms
+        x=x_rows, form_ids=form_ids, form_buckets=form_buckets, pad_len=lens, gold_h=gold_h, gold_d=gold_d
     )
 
 
-def move_split_to_device(split: StaticSplit, device: torch.device) -> StaticSplit:
-    """Move all tensors in a StaticSplit to the target device."""
-    return StaticSplit(
-        x=[t.to(device) for t in split.x],
-        buckets=[t.to(device) for t in split.buckets],
-        pad_len=split.pad_len,
-        gold_h=[t.to(device) for t in split.gold_h],
-        gold_d=[t.to(device) for t in split.gold_d],
-        forms=split.forms,
-    )
+def stack_batch(
+    model: FastParser, split: StaticSplit, idxs: list[int], arch: dict[str, float], device: torch.device
+):
+    """Padded batch on `device`, with the char n-gram sums filled in from the model."""
+    pad_seq = nn.utils.rnn.pad_sequence
+    x = pad_seq([split.x[i] for i in idxs], batch_first=True).to(device)
+    gold_h = pad_seq([split.gold_h[i] for i in idxs], batch_first=True).to(device)
+    gold_d = pad_seq([split.gold_d[i] for i in idxs], batch_first=True).to(device)
+    ids = pad_seq([split.form_ids[i] for i in idxs], batch_first=True, padding_value=-1)
+    pad = (ids != -1).to(device)
+    distinct, inverse = torch.unique(ids, return_inverse=True)
+    rows = [split.form_buckets[j] if j >= 0 else torch.zeros(0, dtype=torch.long) for j in distinct.tolist()]
+    owner = torch.repeat_interleave(torch.arange(len(rows)), torch.tensor([len(r) for r in rows]))
+    grams = model.char_emb(torch.cat(rows).to(device))
+    sums = torch.zeros(len(rows), arch["emb_dim"], device=device).index_add(0, owner.to(device), grams)
+    x = torch.cat([sums[inverse.to(device)], x[..., arch["emb_dim"] :]], dim=2)
+    return x, pad, gold_h, gold_d
 
 
-def stack_batch(split: StaticSplit, idxs: list[int], arch: dict[str, float], device: torch.device | None = None):
-    B = len(idxs)
-    T = max(split.pad_len[i] for i in idxs)
-    D = arch["input_dim"]
-    dev = device if device is not None else torch.device("cpu")
-    x = torch.zeros(B, T, D, device=dev)
-    pad = torch.zeros(B, T, dtype=torch.bool, device=dev)
-    gold_h = torch.zeros(B, T, dtype=torch.long, device=dev)
-    gold_d = torch.zeros(B, T, dtype=torch.long, device=dev)
-    Kmax = 1
-    for b, i in enumerate(idxs):
-        T_i = split.pad_len[i]
-        Kmax = max(Kmax, split.buckets[i].size(1))
-        x[b, :T_i] = split.x[i][:T_i]
-        pad[b, :T_i] = True
-        gold_h[b, :T_i] = split.gold_h[i][:T]
-        gold_d[b, :T_i] = split.gold_d[i][:T]
-    emb_idx = torch.full((B, T, Kmax), -1, dtype=torch.long, device=dev)
-    for b, i in enumerate(idxs):
-        T_i = split.pad_len[i]
-        mat = split.buckets[i][:T_i]
-        W = mat.size(1)
-        if W:
-            emb_idx[b, :T_i, :W] = mat
-    return x, pad, gold_h, gold_d, emb_idx
+def epoch_order(lengths: list[int], n_gsd: int, batch: int) -> list[int]:
+    """Sentence order for one epoch: all of GSD twice plus a random half of HDT.
+
+    GSD (the first `n_gsd` sentences) is mixed prose, closer to what readers select than
+    HDT's newswire. Batches hold sentences of similar length and come in random order.
+    """
+    hdt = range(n_gsd, len(lengths))
+    picked = list(range(n_gsd)) * 2 + random.sample(hdt, len(hdt) // 2)
+    random.shuffle(picked)
+    batches: list[list[int]] = []
+    pool = batch * 50
+    for start in range(0, len(picked), pool):
+        chunk = sorted(picked[start : start + pool], key=lengths.__getitem__)
+        batches += [chunk[i : i + batch] for i in range(0, len(chunk), batch)]
+    short = [b for b in batches if len(b) < batch]
+    batches = [b for b in batches if len(b) == batch]
+    random.shuffle(batches)
+    return [i for b in batches + short for i in b]
 
 
 def run_epoch(
@@ -384,11 +369,7 @@ def run_epoch(
     total_off = total_rel = 0.0
     for start in range(0, len(order), batch):
         idxs = order[start : start + batch]
-        x, pad, gold_h, gold_d, emb_idx = stack_batch(split, idxs, arch, device)
-        valid = emb_idx != -1
-        e = F.embedding(emb_idx.masked_fill(~valid, 0), model.char_emb.weight)
-        emb_sum = (e * valid[:, :, :, None]).sum(2)
-        x[..., : arch["emb_dim"]] = emb_sum  # x already carries upos+feats at emb_dim offset
+        x, pad, gold_h, gold_d = stack_batch(model, split, idxs, arch, device or torch.device("cpu"))
         loss, _, off_l, rel_l = model(x, pad, gold_h, gold_d)
         if opt is not None:
             opt.zero_grad()
@@ -408,18 +389,16 @@ def evaluate(
     batch: int,
     fix_cycles: bool = True,
     device: torch.device | None = None,
-) -> tuple[float, int]:
-    """Returns (dev UAS %, arcs reassigned by cycle repair)."""
+) -> tuple[float, float, int]:
+    """Returns (dev UAS %, dev LAS %, arcs reassigned by cycle repair)."""
     model.eval()
-    correct = total = broken = 0
+    correct = labeled = total = broken = 0
     with torch.no_grad():
         for start in range(0, len(split.pad_len), batch):
             idxs = list(range(start, min(start + batch, len(split.pad_len))))
-            x, pad, gold_h, gold_d, emb_idx = stack_batch(split, idxs, arch, device)
-            valid = emb_idx != -1
-            e = F.embedding(emb_idx.masked_fill(~valid, 0), model.char_emb.weight)
-            x[..., : arch["emb_dim"]] = (e * valid[:, :, :, None]).sum(2)
-            _, (logits, cand), _, _ = model(x, pad, gold_h, gold_d)
+            x, pad, gold_h, gold_d = stack_batch(model, split, idxs, arch, device or torch.device("cpu"))
+            H = model.encode(x, pad)
+            logits, cand = model.offset_logits(H)
             pred_class = logits.argmax(2)
             pred_head = cand.gather(2, pred_class[:, :, None]).squeeze(2)
             score = logits.gather(2, pred_class[:, :, None]).squeeze(2)
@@ -429,9 +408,12 @@ def evaluate(
                 pred_head = fixed
             pred_head = pred_head.masked_fill(~pad, 0)
             correct += int((pred_head == gold_h).masked_select(pad).sum().item())
+            pred_dep = model.relation_logits(H, pred_head).argmax(2)
+            both = (pred_head == gold_h) & (pred_dep == gold_d)
+            labeled += int(both.masked_select(pad).sum().item())
             total += int(pad.sum().item())
     model.train()
-    return 100.0 * correct / max(total, 1), broken
+    return 100.0 * correct / max(total, 1), 100.0 * labeled / max(total, 1), broken
 
 
 def main() -> int:
@@ -442,6 +424,7 @@ def main() -> int:
     cache = ROOT_DIR / ".cache" / "ud" / "de-gsd"
     hdt_cache = ROOT_DIR / ".cache" / "ud" / "de-hdt"
     ws_train = [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-train.conllu"))]
+    n_gsd = len(ws_train)
     hdt_files = [
         "de_hdt-ud-train-a-1.conllu",
         "de_hdt-ud-train-a-2.conllu",
@@ -457,6 +440,10 @@ def main() -> int:
         ws_train += [word_only(s) for s in read_conllu(str(path))]
     # Dev stays frozen GSD only: the UAS gate is defined on the GSD dev split.
     ws_dev = [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-dev.conllu"))]
+    # Inputs come from the engine, exactly as the app will produce them.
+    print("[train] reading word classes from the engine ...", flush=True)
+    ws_train = with_engine_features(ws_train, "de")
+    ws_dev = with_engine_features(ws_dev, "de")
     labels = {t.dep for s in ws_train for t in s.tokens}
     labels.add("root")
     label_table = ["root"] + sorted(l for l in labels if l != "root")
@@ -469,45 +456,36 @@ def main() -> int:
     random.seed(SEED)
     torch.manual_seed(SEED)
 
-    # Device selection: prefer MPS (Apple Silicon GPU) if available, fall back to CPU.
-    if torch.backends.mps.is_available():
-        device = torch.device("mps")
-        print(f"[train] using MPS (Apple Silicon GPU) for training")
-    else:
-        device = torch.device("cpu")
-        print(f"[train] using CPU for training (MPS not available)")
+    # CPU: deterministic, and faster than MPS for a small LSTM with short sequences.
+    device = torch.device("cpu")
+    torch.set_num_threads(4)  # the thread count can change rounding, so it is fixed
 
     print("[train] precomputing features ...")
     train = precompute_split(ws_train, label_idx, arch)
     dev = precompute_split(ws_dev, label_idx, arch)
-
-    # Move precomputed features to the training device
-    if device.type != "cpu":
-        train = move_split_to_device(train, device)
-        dev = move_split_to_device(dev, device)
 
     model = FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float().to(device)
     n_params = sum(p.numel() for p in model.parameters())
     print(f"[train] parameters: {n_params:,}")
     opt = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-5)
 
-    epochs = 60
-    patience = 10
+    epochs = 20
+    patience = 6
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=5e-5)
     best_uas = 0.0
     best_state: dict | None = None
     bad_epochs = 0
     t0 = time.time()
     for epoch in range(1, epochs + 1):
-        order = list(range(len(ws_train)))
-        random.shuffle(order)
+        order = epoch_order(train.pad_len, n_gsd, batch=64)
         off_avg, rel_avg = run_epoch(model, train, order, arch, batch=64, opt=opt, device=device)
-        dev_uas, _broken = evaluate(model, dev, arch, batch=64, device=device)
+        dev_uas, dev_las, _broken = evaluate(model, dev, arch, batch=64, device=device)
         sched.step()
         dt = (time.time() - t0) / 60
         print(
             f"[train] epoch {epoch:2d}: off={off_avg:.4f} rel={rel_avg:.4f} "
-            f"dev_uas={dev_uas:.2f} elapsed={dt:.1f}m"
+            f"dev_uas={dev_uas:.2f} dev_las={dev_las:.2f} elapsed={dt:.1f}m",
+            flush=True,
         )
         if dev_uas > best_uas:
             best_uas = dev_uas
@@ -523,9 +501,9 @@ def main() -> int:
     if best_state is None:
         raise RuntimeError("training produced no valid checkpoint")
     model.load_state_dict(best_state)
-    dev_uas, broken = evaluate(model, dev, arch, batch=64, device=device)
-    dev_uas_nocyc, _ = evaluate(model, dev, arch, batch=64, fix_cycles=False, device=device)
-    out = cache / "model_fp32.pt"
+    dev_uas, dev_las, broken = evaluate(model, dev, arch, batch=64, device=device)
+    dev_uas_nocyc, _, _ = evaluate(model, dev, arch, batch=64, fix_cycles=False, device=device)
+    out = cache / CHECKPOINT
     torch.save(
         {
             "state_dict": best_state,
@@ -554,6 +532,8 @@ def main() -> int:
         "seed": SEED,
         "device": str(device),
         "best_dev_uas": round(dev_uas, 2),
+        "best_dev_las": round(dev_las, 2),
+        "features": "engine",
         "dev_uas_no_cycle_repair": round(dev_uas_nocyc, 2),
         "cycle_repaired_arcs_dev": broken,
         "gate": UAS_THRESHOLD["de"],
@@ -563,7 +543,7 @@ def main() -> int:
         "data_sha256": data_sha,
         "checkpoint": str(out),
     }
-    (cache / "train_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (cache / SUMMARY).write_text(json.dumps(summary, indent=2) + "\n")
     if dev_uas < UAS_THRESHOLD["de"]:
         print(
             f"[train] FAILED gate: dev UAS {dev_uas:.2f} < {UAS_THRESHOLD['de']} "

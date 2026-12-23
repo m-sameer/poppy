@@ -6,7 +6,7 @@ vector test in `cargo test` and `test_syntax_export.py`).
 
 Per-token feature vector (length `input_dim` = 34 for the de arch):
     [0:10]  char embedding sum (3-5 grams, FNV-1a 64 mod 25000, unique-gram sum)
-    [10:28] UPOS one-hot (18 classes, order below)
+    [10:28] UPOS set: every class the engine finds for the word (18, order below)
     [28:34] coarse morphology bits (6, presence-encoded)
 """
 
@@ -36,8 +36,8 @@ UPOS_ORDER: tuple[str, ...] = (
 UPOS_INDEX: dict[str, int] = {t: i for i, t in enumerate(UPOS_ORDER)}
 
 # Coarse feature bits (presence of the feature on the token, 6 bits).
-# Training: set when UD FEATS contains "<name>=<any>".
-# Inference: set when the top parse's UniMorph tags intersect the bit's tag set.
+# Set when the UniMorph tags of any reading of the word intersect the bit's tag set.
+# Training reads the same bits from the engine (engine_features.py), written "<name>=1".
 COARSE_FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Num", ("SG", "PL")),
     ("Case", ("NOM", "ACC", "GEN", "DAT")),
@@ -81,9 +81,9 @@ def char_buckets(surface: str) -> list[int]:
     return sorted(buckets)
 
 
-def upos_onehot_index(upos: str) -> int | None:
-    """Index of a UD UPOS tag, or None if unknown (-> all-zero one-hot)."""
-    return UPOS_INDEX.get(upos.strip().upper())
+def upos_indices(upos: str) -> list[int]:
+    """Indices of every class in a `DET|PRON` set; unknown words give an empty list."""
+    return [UPOS_INDEX[tag] for tag in upos.split("|") if tag in UPOS_INDEX]
 
 
 def coarse_bits_from_feats(feats: str) -> list[int]:

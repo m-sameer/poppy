@@ -9,9 +9,10 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::normalize::normalize_german;
-use crate::pack::{LoadedPack, MorphFormRow, RawMorphemeJson};
+use crate::pack::{LoadedPack, MorphFormRow};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, Origin, PartOfSpeech,
+    TextSpan,
 };
 
 const SEPARABLE_PREFIXES: &[(&str, &str)] = &[
@@ -302,14 +303,7 @@ fn build_parse_from_form_row(
         }
     }
 
-    let raw_morphs: Vec<RawMorphemeJson> =
-        if row.morphemes_json.trim().is_empty() || row.morphemes_json.trim() == "[]" {
-            Vec::new()
-        } else {
-            serde_json::from_str(&row.morphemes_json).map_err(|e| MorphError::Internal {
-                message: format!("invalid morphemes_json in de morph_forms: {e}"),
-            })?
-        };
+    let raw_morphs = row.stored_morphemes()?;
 
     let mut morphemes = if raw_morphs.is_empty() {
         vec![Morpheme {
@@ -340,20 +334,13 @@ fn build_parse_from_form_row(
     let base_score = 0.70 + row.score_prior + ((row.log_freq + 10.0) / 25.0).clamp(0.0, 0.25);
 
     Ok(CandidateParse {
-        rank: 0,
-        language: Language::De,
         score: base_score,
         lemma: row.lemma.clone(),
-        lemma_unvocalized: None,
         pos: row.pos,
         gloss: row.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags: tags,
-        notes: None,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..row.parse_base(Language::De, Evidence::Attested)
     })
 }
 
@@ -441,21 +428,16 @@ fn try_separable_verb(
                     ];
                     assign_sequential_spans(surface, &mut morphemes);
 
+                    let origin = lemma_origin(pack, &lemma)?;
                     return Ok(Some(CandidateParse {
-                        rank: 0,
-                        language: Language::De,
                         score: 0.96,
                         lemma,
-                        lemma_unvocalized: None,
                         pos: PartOfSpeech::Verb,
                         gloss,
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: vec!["V".to_string(), "NFIN".to_string()],
                         notes: Some(format!("Separable verb: {pref}|{inf}")),
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..CandidateParse::base(Language::De, Evidence::Derived, origin)
                     }));
                 }
             }
@@ -545,26 +527,31 @@ fn try_separable_verb(
                 ];
                 assign_sequential_spans(surface, &mut morphemes);
 
+                let origin = lemma_origin(pack, &lemma)?;
                 return Ok(Some(CandidateParse {
-                    rank: 0,
-                    language: Language::De,
                     score: 0.96,
                     lemma,
-                    lemma_unvocalized: None,
                     pos: PartOfSpeech::Verb,
                     gloss,
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: vec!["V".to_string(), "V.PTCP".to_string(), "PST".to_string()],
                     notes: Some(format!("Separable verb: {pref}|{base_inf}")),
-                    etymology: None,
-                    literary_examples: Vec::new(),
+                    ..CandidateParse::base(Language::De, Evidence::Derived, origin)
                 }));
             }
         }
     }
     Ok(None)
+}
+
+/// Pack row and datasets of a listed German lemma; empty when it is not listed.
+fn lemma_origin(pack: &LoadedPack, word: &str) -> Result<Origin, MorphError> {
+    let Some(packed) = pack.stem_lookup(&word.to_lowercase()) else {
+        return Ok(Origin::default());
+    };
+    Ok(pack
+        .lookup_lemma_by_id((packed >> 8) as i64)?
+        .map_or_else(Origin::default, |row| row.origin()))
 }
 
 type Decomposition = (Vec<Morpheme>, Option<String>);
@@ -702,28 +689,28 @@ fn analyze_oov_compound_or_derivation(
         _ => {}
     }
 
-    let gloss = morphemes
+    // No dataset defines this word, so the gloss says only what its parts mean.
+    let mut part_glosses = Vec::new();
+    let mut origin = Origin::default();
+    for stem in morphemes
         .iter()
         .filter(|m| m.morpheme_type == MorphemeType::Stem)
-        .map(|m| m.gloss.as_str())
-        .collect::<Vec<_>>()
-        .join(" + ");
+    {
+        part_glosses.push(stem.gloss.as_str());
+        let word = stem.citation.as_deref().unwrap_or(&stem.surface);
+        origin.source_mask |= lemma_origin(pack, word)?.source_mask;
+    }
+    let gloss = format!("literally: {}", part_glosses.join(" + "));
 
     Ok(Some(CandidateParse {
-        rank: 0,
-        language: Language::De,
         score: 0.88,
         lemma: surface.to_string(),
-        lemma_unvocalized: None,
         pos,
         gloss,
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags,
         notes: note,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..CandidateParse::base(Language::De, Evidence::Conjectured, origin)
     }))
 }
 

@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
         "--lang",
         required=True,
         choices=["de", "en", "ar", "fa", "ur"],
-        help="Target language ISO 639-1 code (de, en, ar, fa, ur, he, hi, az, bn, pa, tr, sd)",
+        help="Target language ISO 639-1 code (de, en, ar, fa, ur)",
     )
     parser.add_argument(
         "--packs-dir",

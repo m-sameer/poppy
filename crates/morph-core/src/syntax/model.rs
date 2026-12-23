@@ -7,15 +7,13 @@
 //! relation head. Cycle repair is deterministic (lowest
 //! (score, dependent, head) arc of the cycle is removed, repeated).
 
-use super::features::{char_buckets, coarse_bits_from_tags, upos_index};
+use super::features::{char_buckets, LexicalFeatures};
 use super::format::{SyntaxBin, TENSOR_NAMES};
 
-/// One input token to the parser (surface + chosen POS + UniMorph tags from
-/// the top morphological parse; `upos`/`tags` are absent for OOV tokens).
+/// One input token to the parser. `lexical` is empty for words the engine does not know.
 pub struct TokenFeatures<'a> {
     pub surface: &'a str,
-    pub upos: Option<&'a str>,
-    pub tags: &'a [String],
+    pub lexical: LexicalFeatures,
 }
 
 /// Parsed arc for one token. `head` is 0 for root/none, otherwise the
@@ -33,6 +31,18 @@ fn sigmoid(x: f32) -> f32 {
 #[inline]
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+/// `out += x @ rows`, where row `k` of `rows` belongs to `x[k]`. Adds the terms of each
+/// output in the same order as a plain dot product, so results are bit-identical to it,
+/// but the inner loop runs over independent outputs and can use SIMD.
+#[inline]
+fn add_vec_mat(out: &mut [f32], x: &[f32], rows: &[f32]) {
+    for (xk, row) in x.iter().zip(rows.chunks_exact(out.len())) {
+        for (o, w) in out.iter_mut().zip(row) {
+            *o += w * xk;
+        }
+    }
 }
 
 pub struct SyntaxModel {
@@ -54,21 +64,16 @@ pub struct SyntaxModel {
     pub upos_dim: usize,
 
     char_w: Vec<f32>,    // char_buckets * emb_dim
-    w_ih: [Vec<f32>; 2], // [fw, bw] 4h x d
+    w_ih: [Vec<f32>; 2], // [fw, bw] d x 4h (transposed from disk)
     b_ih: [Vec<f32>; 2],
-    w_hh: [Vec<f32>; 2], // [fw, bw] 4h x h
+    w_hh: [Vec<f32>; 2], // [fw, bw] h x 4h (transposed from disk)
     b_hh: [Vec<f32>; 2],
-    /// Transposed head_W (c2 x c2; row p = column p of the on-disk head_W).
-    /// The file layout is unchanged; only the in-memory access pattern
-    /// differs, and the dot-product term order is identical, so logits stay
-    /// bit-identical to the numpy reference.
-    head_w_t: Vec<f32>,
+    head_w: Vec<f32>, // c2 x c2
     head_u: Vec<f32>,
     head_v: Vec<f32>,
     head_r: f32,
-    /// Transposed rel_U / rel_V (n_labels x c2; row l = column l on disk).
-    rel_u_t: Vec<f32>,
-    rel_v_t: Vec<f32>,
+    rel_u: Vec<f32>, // c2 x n_labels
+    rel_v: Vec<f32>,
     rel_q: Vec<f32>,
     rel_p: Vec<f32>,
     rel_r: f32,
@@ -126,27 +131,27 @@ impl SyntaxModel {
         )?
         .to_vec();
         let w_ih = [
-            tensor(&bin, "lstm_fw_w_ih", 4 * h * d)?.to_vec(),
-            tensor(&bin, "lstm_bw_w_ih", 4 * h * d)?.to_vec(),
+            transpose(tensor(&bin, "lstm_fw_w_ih", 4 * h * d)?, 4 * h, d),
+            transpose(tensor(&bin, "lstm_bw_w_ih", 4 * h * d)?, 4 * h, d),
         ];
         let b_ih = [
             tensor(&bin, "lstm_fw_b_ih", 4 * h)?.to_vec(),
             tensor(&bin, "lstm_bw_b_ih", 4 * h)?.to_vec(),
         ];
         let w_hh = [
-            tensor(&bin, "lstm_fw_w_hh", 4 * h * h)?.to_vec(),
-            tensor(&bin, "lstm_bw_w_hh", 4 * h * h)?.to_vec(),
+            transpose(tensor(&bin, "lstm_fw_w_hh", 4 * h * h)?, 4 * h, h),
+            transpose(tensor(&bin, "lstm_bw_w_hh", 4 * h * h)?, 4 * h, h),
         ];
         let b_hh = [
             tensor(&bin, "lstm_fw_b_hh", 4 * h)?.to_vec(),
             tensor(&bin, "lstm_bw_b_hh", 4 * h)?.to_vec(),
         ];
-        let head_w_t = transpose(tensor(&bin, "head_W", c2 * c2)?, c2, c2);
+        let head_w = tensor(&bin, "head_W", c2 * c2)?.to_vec();
         let head_u = tensor(&bin, "head_u", c2)?.to_vec();
         let head_v = tensor(&bin, "head_v", c2)?.to_vec();
         let head_r = tensor(&bin, "head_r", 1)?[0];
-        let rel_u_t = transpose(tensor(&bin, "rel_U", c2 * n_labels)?, c2, n_labels);
-        let rel_v_t = transpose(tensor(&bin, "rel_V", c2 * n_labels)?, c2, n_labels);
+        let rel_u = tensor(&bin, "rel_U", c2 * n_labels)?.to_vec();
+        let rel_v = tensor(&bin, "rel_V", c2 * n_labels)?.to_vec();
         let rel_q = tensor(&bin, "rel_q", c2)?.to_vec();
         let rel_p = tensor(&bin, "rel_p", c2)?.to_vec();
         let rel_r = tensor(&bin, "rel_r", 1)?[0];
@@ -170,12 +175,12 @@ impl SyntaxModel {
             b_ih,
             w_hh,
             b_hh,
-            head_w_t,
+            head_w,
             head_u,
             head_v,
             head_r,
-            rel_u_t,
-            rel_v_t,
+            rel_u,
+            rel_v,
             rel_q,
             rel_p,
             rel_r,
@@ -193,14 +198,13 @@ impl SyntaxModel {
         let mut x: Vec<Vec<f32>> = Vec::with_capacity(tn);
         for t in toks.iter().take(tn) {
             let mut row = vec![0f32; self.d];
-            if let Some(u) = t.upos.and_then(upos_index) {
+            for u in (0..self.upos_dim).filter(|u| t.lexical.upos_mask >> u & 1 == 1) {
                 row[emb + u] = 1.0;
             }
-            let bits = coarse_bits_from_tags(t.tags);
-            for (f, b) in bits.iter().enumerate() {
-                if *b == 1 {
-                    row[emb + self.upos_dim + f] = 1.0;
-                }
+            for f in
+                (0..self.d - emb - self.upos_dim).filter(|f| t.lexical.coarse_mask >> f & 1 == 1)
+            {
+                row[emb + self.upos_dim + f] = 1.0;
             }
             for b in char_buckets(t.surface) {
                 let base = b * emb;
@@ -217,7 +221,6 @@ impl SyntaxModel {
     /// Gate order [i, f, g, o] for both bias blocks (torch 2.16 convention).
     fn lstm_dir<I: AsRef<[f32]>>(&self, x: &[I], dir: usize, out: &mut [Vec<f32>]) {
         let h = self.h;
-        let d = self.d;
         let w_ih = &self.w_ih[dir];
         let b_ih = &self.b_ih[dir];
         let w_hh = &self.w_hh[dir];
@@ -227,18 +230,11 @@ impl SyntaxModel {
         let mut z = vec![0f32; 4 * h];
         for k in 0..x.len() {
             let xk = x[k].as_ref();
-            for g in 0..4 * h {
-                let mut acc = b_ih[g] + b_hh[g];
-                let wrow = &w_ih[g * d..g * d + d];
-                for j in 0..d {
-                    acc += wrow[j] * xk[j];
-                }
-                let wrow = &w_hh[g * h..g * h + h];
-                for j in 0..h {
-                    acc += wrow[j] * hp[j];
-                }
-                z[g] = acc;
+            for (zg, (bi, bh)) in z.iter_mut().zip(b_ih.iter().zip(b_hh)) {
+                *zg = bi + bh;
             }
+            add_vec_mat(&mut z, xk, w_ih);
+            add_vec_mat(&mut z, &hp, w_hh);
             for j in 0..h {
                 let i = sigmoid(z[j]);
                 let f = sigmoid(z[h + j]);
@@ -323,15 +319,17 @@ impl SyntaxModel {
         }
         let h_enc = self.encode(x);
 
-        // A_i = H_i @ head_W (precomputed): A_i[p] = dot(H_i, col_p(head_W))
-        // = dot(H_i, row_p(head_W^T)) — same term order as the reference,
-        // bit-identical, just contiguous memory access.
+        // A_i = H_i @ head_W
         let mut a = vec![0f32; tn * self.c2];
-        for i in 0..tn {
-            let h_i = &h_enc[i];
-            for pidx in 0..self.c2 {
-                a[i * self.c2 + pidx] =
-                    dot(h_i, &self.head_w_t[pidx * self.c2..(pidx + 1) * self.c2]);
+        for (a_i, h_i) in a.chunks_exact_mut(self.c2).zip(&h_enc) {
+            add_vec_mat(a_i, h_i, &self.head_w);
+        }
+        // Column-major copy of H: row p holds H_0[p]..H_{tn-1}[p], so one dependent can be
+        // scored against its whole window at once.
+        let mut h_cols = vec![0f32; self.c2 * tn];
+        for (j, h_j) in h_enc.iter().enumerate() {
+            for (p, value) in h_j.iter().enumerate() {
+                h_cols[p * tn + j] = *value;
             }
         }
         let p: Vec<f32> = h_enc.iter().map(|row| dot(row, &self.head_u)).collect();
@@ -342,12 +340,7 @@ impl SyntaxModel {
         // (i.e. the transposed bilinear — head_W is a free learned matrix,
         // and the trained weights encode this convention).
         let mut v = vec![0f32; self.c2];
-        for pidx in 0..self.c2 {
-            v[pidx] = dot(
-                &self.root_vec,
-                &self.head_w_t[pidx * self.c2..(pidx + 1) * self.c2],
-            );
-        }
+        add_vec_mat(&mut v, &self.root_vec, &self.head_w);
         let root_a: Vec<f32> = h_enc.iter().map(|h| dot(h, &v)).collect();
         let root_p = dot(&self.root_vec, &self.head_u);
         let fill = f32::MIN / 4.0; // same mask fill as the torch/numpy reference
@@ -358,17 +351,21 @@ impl SyntaxModel {
             // Column order [0, +1..+W, -1..-W]; first max wins (argmax parity).
             let mut best = f32::MIN;
             let mut best_cls = 0usize;
+            let lo = i.saturating_sub(self.window);
+            let hi = (i + self.window + 1).min(tn);
+            let mut pair = vec![0f32; hi - lo];
+            for (p, a_ip) in a[i * self.c2..(i + 1) * self.c2].iter().enumerate() {
+                for (s, h_jp) in pair.iter_mut().zip(&h_cols[p * tn + lo..p * tn + hi]) {
+                    *s += a_ip * h_jp;
+                }
+            }
             for c in 0..self.n_offsets {
                 let s = if c == 0 {
-                    root_a[i] + root_p + q[i] + self.head_r
+                    root_a[i] + root_p + q[i] + self.head_r + self.off_bias[0]
                 } else if c <= self.window {
                     let j = i + c;
                     if j < tn {
-                        dot(&a[i * self.c2..(i + 1) * self.c2], &h_enc[j])
-                            + p[j]
-                            + q[i]
-                            + self.head_r
-                            + self.off_bias[c]
+                        pair[j - lo] + p[j] + q[i] + self.head_r + self.off_bias[c]
                     } else {
                         fill
                     }
@@ -376,11 +373,7 @@ impl SyntaxModel {
                     let d_off = c - self.window;
                     if i >= d_off {
                         let j = i - d_off;
-                        dot(&a[i * self.c2..(i + 1) * self.c2], &h_enc[j])
-                            + p[j]
-                            + q[i]
-                            + self.head_r
-                            + self.off_bias[c]
+                        pair[j - lo] + p[j] + q[i] + self.head_r + self.off_bias[c]
                     } else {
                         fill
                     }
@@ -405,12 +398,8 @@ impl SyntaxModel {
         let n_labels = self.n_labels;
         for i in 0..tn {
             let h_i = &h_enc[i];
-            // hu[l] = dot(H_i, col_l(rel_U)) — same term order as the
-            // reference, bit-identical; contiguous access via the transpose.
             let mut hu = vec![0f32; n_labels];
-            for l in 0..n_labels {
-                hu[l] = dot(h_i, &self.rel_u_t[l * self.c2..(l + 1) * self.c2]);
-            }
+            add_vec_mat(&mut hu, h_i, &self.rel_u);
             let hq = dot(h_i, &self.rel_q);
             let head_pos = head[i];
             let hj: &[f32] = if head_pos == 0 {
@@ -419,11 +408,12 @@ impl SyntaxModel {
                 &h_enc[head_pos - 1]
             };
             let hjp = dot(hj, &self.rel_p);
+            let mut hv = vec![0f32; n_labels];
+            add_vec_mat(&mut hv, hj, &self.rel_v);
             let mut best_l = 0usize;
             let mut best_s = f32::MIN;
             for l in 0..n_labels {
-                let hv = dot(hj, &self.rel_v_t[l * self.c2..(l + 1) * self.c2]);
-                let s = hu[l] * hv + hq + hjp + self.rel_r + self.rel_bias[l];
+                let s = hu[l] * hv[l] + hq + hjp + self.rel_r + self.rel_bias[l];
                 if s > best_s {
                     best_s = s;
                     best_l = l;
@@ -545,8 +535,7 @@ mod tests {
             .iter()
             .map(|s| TokenFeatures {
                 surface: s,
-                upos: None,
-                tags: &[],
+                lexical: LexicalFeatures::default(),
             })
             .collect();
 
@@ -585,8 +574,6 @@ mod tests {
     /// (pre-commit checkouts / other languages).
     #[test]
     fn reference_vector_matches_committed_de_artifact_when_present() {
-        use super::super::features::{coarse_bits_from_feats, upos_index};
-
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let models_dir = root.join("../data_pipeline/syntax/models/de");
         let meta_path = models_dir.join("syntax_meta.json");
@@ -631,27 +618,15 @@ mod tests {
         );
         let ref_sent = meta.pms.reference;
 
-        // Reconstruct the feature matrix exactly as export.py::build_features
-        // does (char n-gram sum | UPOS one-hot | coarse bits).
-        let mut x: Vec<Vec<f32>> = Vec::with_capacity(ref_sent.tokens.len());
-        for t in &ref_sent.tokens {
-            let mut row = model.build_features(&[TokenFeatures {
+        let toks: Vec<TokenFeatures> = ref_sent
+            .tokens
+            .iter()
+            .map(|t| TokenFeatures {
                 surface: t.surface.as_str(),
-                upos: None,
-                tags: &[],
-            }])[0]
-                .clone();
-            if let Some(u) = upos_index(&t.upos) {
-                row[model.emb_dim + u] = 1.0;
-            }
-            let bits = coarse_bits_from_feats(&t.feats);
-            for (f, b) in bits.iter().enumerate() {
-                if *b == 1 {
-                    row[model.emb_dim + model.upos_dim + f] = 1.0;
-                }
-            }
-            x.push(row);
-        }
+                lexical: LexicalFeatures::from_text(&t.upos, &t.feats),
+            })
+            .collect();
+        let x = model.build_features(&toks);
 
         let arcs = model.parse_matrix(&x);
         assert_eq!(arcs.len(), ref_sent.tokens.len());

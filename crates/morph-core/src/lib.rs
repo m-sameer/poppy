@@ -11,6 +11,7 @@ pub mod script;
 pub mod syntax;
 pub mod tokenize;
 pub mod transducer;
+pub mod vowels;
 
 use std::collections::HashMap;
 use std::fs;
@@ -25,11 +26,16 @@ use crate::schema::{
     SentenceAnalysisResponse, SentenceSplit, TokenAnalysis, TokenSyntax,
 };
 use crate::script::{detect_script, rank_languages};
+use crate::syntax::features::LexicalFeatures;
 use crate::tokenize::{split_sentences, tokenize_sentence};
+
+/// Readings per word that feed the dependency parser.
+const SYNTAX_READINGS: u8 = 10;
 
 /// Shared offline morphological engine holding memory-mapped language packs.
 pub struct Engine {
     packs: HashMap<Language, LoadedPack>,
+    skipped_packs: Vec<String>,
 }
 
 impl Engine {
@@ -43,6 +49,7 @@ impl Engine {
         }
 
         let mut packs = HashMap::new();
+        let mut skipped_packs = Vec::new();
         let entries = fs::read_dir(root).map_err(|e| MorphError::Internal {
             message: format!("failed reading packs directory {}: {e}", root.display()),
         })?;
@@ -55,7 +62,12 @@ impl Engine {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            if !name.ends_with(".pack") {
+            let Some(code) = name.strip_suffix(".pack") else {
+                continue;
+            };
+            // Left behind by a version that supported more languages: not a broken pack.
+            if Language::parse_code(code).is_none() {
+                skipped_packs.push(name.to_string());
                 continue;
             }
             let loaded = LoadedPack::open(&path)?;
@@ -68,7 +80,16 @@ impl Engine {
             });
         }
 
-        Ok(Self { packs })
+        skipped_packs.sort();
+        Ok(Self {
+            packs,
+            skipped_packs,
+        })
+    }
+
+    /// Names of `<lang>.pack` directories ignored because this version does not support `<lang>`.
+    pub fn skipped_packs(&self) -> &[String] {
+        &self.skipped_packs
     }
 
     /// Return metadata for all loaded language packs.
@@ -106,6 +127,38 @@ impl Engine {
     }
 
     fn analyze_internal(
+        &self,
+        raw_surface: &str,
+        context: Option<&str>,
+        cursor_utf16_offset: Option<u32>,
+        language_hint: Option<Language>,
+        max_parses: u8,
+    ) -> Result<AnalysisResponse, MorphError> {
+        let start = Instant::now();
+        let mut response = self.rank_readings(
+            raw_surface,
+            context,
+            cursor_utf16_offset,
+            language_hint,
+            max_parses,
+        )?;
+        self.attach_details(&mut response.parses);
+        response.elapsed_us = start.elapsed().as_micros() as u64;
+        Ok(response)
+    }
+
+    /// Add etymologies, examples, and source names to the readings that will be shown.
+    fn attach_details(&self, parses: &mut [CandidateParse]) {
+        self.hydrate_parses_by_language(parses, 2);
+        for parse in parses {
+            if let Some(pack) = self.packs.get(&parse.language) {
+                parse.sources = pack.source_names(parse.origin.source_mask);
+            }
+        }
+    }
+
+    /// Ranked readings without their display details.
+    fn rank_readings(
         &self,
         raw_surface: &str,
         context: Option<&str>,
@@ -161,13 +214,15 @@ impl Engine {
             let Some(pack) = self.packs.get(&lang) else {
                 continue;
             };
-            let lang_parses = match lang {
+            let mut lang_parses = match lang {
                 Language::De => analyzers::german::analyze(pack, &cleaned, context)?,
                 Language::En => analyzers::english::analyze(pack, &cleaned, context)?,
                 Language::Ar => analyzers::arabic::analyze(pack, &cleaned, context)?,
                 Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
                 Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
             };
+            vowels::apply_final_ezafe(&cleaned, lang, &mut lang_parses);
+            vowels::apply_vowel_evidence(&cleaned, lang, &mut lang_parses);
             all_parses.extend(lang_parses);
         }
 
@@ -175,8 +230,7 @@ impl Engine {
             .iter()
             .map(|ls| (ls.language, ls.score))
             .collect();
-        let mut parses = rank_and_dedup(all_parses, &lang_priors, limit);
-        self.hydrate_parses_by_language(&mut parses, 2);
+        let parses = rank_and_dedup(all_parses, &lang_priors, limit);
 
         Ok(AnalysisResponse {
             query_surface: raw_surface.to_string(),
@@ -213,6 +267,7 @@ impl Engine {
         let limit = (max_parses_per_token as usize).clamp(1, 10);
         let max_tokens = 128usize;
         let mut tokens = Vec::with_capacity(token_spans.len().min(max_tokens));
+        let mut lexical = Vec::with_capacity(tokens.capacity());
 
         for span in token_spans.into_iter().take(max_tokens) {
             // Only apply sentence-level dominant language if the token shares the same script
@@ -225,13 +280,21 @@ impl Engine {
                     None
                 }
             });
-            let analysis = self.analyze_internal(
+            let mut analysis = self.rank_readings(
                 &span.surface,
                 Some(text),
                 Some(span.span.utf16_start),
                 per_token_hint,
-                limit as u8,
+                SYNTAX_READINGS,
             )?;
+            // Syntax uses every reading, so arcs do not depend on how many are shown.
+            lexical.push(
+                dominant_language.map_or_else(LexicalFeatures::default, |lang| {
+                    LexicalFeatures::from_parses(&analysis.parses, lang)
+                }),
+            );
+            analysis.parses.truncate(limit);
+            self.attach_details(&mut analysis.parses);
             tokens.push(TokenAnalysis {
                 index: span.index,
                 surface: span.surface,
@@ -243,7 +306,7 @@ impl Engine {
             });
         }
 
-        self.attach_syntax(&mut tokens, &sentences, dominant_language);
+        self.attach_syntax(&mut tokens, &lexical, &sentences, dominant_language);
 
         Ok(SentenceAnalysisResponse {
             text: text.to_string(),
@@ -256,6 +319,24 @@ impl Engine {
         })
     }
 
+    /// Parser inputs for an already tokenized sentence, exactly as `analyze_sentence`
+    /// computes them. Used to build training data.
+    pub fn syntax_features(
+        &self,
+        tokens: &[&str],
+        language: Language,
+    ) -> Result<Vec<LexicalFeatures>, MorphError> {
+        let text = tokens.join(" ");
+        tokens
+            .iter()
+            .map(|token| {
+                let ranked =
+                    self.rank_readings(token, Some(&text), None, Some(language), SYNTAX_READINGS)?;
+                Ok(LexicalFeatures::from_parses(&ranked.parses, language))
+            })
+            .collect()
+    }
+
     /// Attach dependency syntax (S1) to the tokens of each sentence whose
     /// dominant language has a syntax component. Sentences need >= 2 tokens;
     /// sentences longer than the model cap are parsed for their first
@@ -264,6 +345,7 @@ impl Engine {
     fn attach_syntax(
         &self,
         tokens: &mut [TokenAnalysis],
+        lexical: &[LexicalFeatures],
         sentences: &[SentenceSplit],
         dominant: Option<Language>,
     ) {
@@ -294,17 +376,9 @@ impl Engine {
             let feats: Vec<crate::syntax::model::TokenFeatures> = idxs
                 .iter()
                 .take(cap)
-                .map(|&ti| {
-                    let top = tokens[ti]
-                        .parses
-                        .iter()
-                        .find(|p| p.language == lang)
-                        .or_else(|| tokens[ti].parses.first());
-                    crate::syntax::model::TokenFeatures {
-                        surface: &tokens[ti].surface,
-                        upos: top.and_then(|p| crate::syntax::features::upos_for_pos(p.pos)),
-                        tags: top.map(|p| p.unimorph_tags.as_slice()).unwrap_or(&[]),
-                    }
+                .map(|&ti| crate::syntax::model::TokenFeatures {
+                    surface: &tokens[ti].surface,
+                    lexical: lexical[ti],
                 })
                 .collect();
             let parse = model.parse_sentence(&feats);

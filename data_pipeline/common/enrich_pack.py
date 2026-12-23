@@ -1,7 +1,7 @@
-"""Enrich compiled language packs with compressed etymologies & literary examples (schema 1.1.0).
+"""Enrich compiled language packs with compressed etymologies & literary examples (schema 1.1.0+).
 
 Streams cached Kaikki.org JSONL.gz dumps line-by-line, attaches `etymologies` and
-`literary_examples` to matching `lemmas.id` rows, bumps `schema_version` to `1.1.0`,
+`literary_examples` to matching `lemmas.id` rows, refreshes `schema_version`,
 runs VACUUM, and refreshes `manifest.json` SHA-256 checksums.
 
 Usage:
@@ -16,6 +16,7 @@ import gzip
 import json
 import sqlite3
 import sys
+from importlib import import_module
 from pathlib import Path
 
 from data_pipeline.common.download import sha256_file
@@ -23,6 +24,9 @@ from data_pipeline.common.etymology import extract_etymology
 from data_pipeline.common.examples import extract_examples_for_entry
 from data_pipeline.common.schema_sql import SCHEMA_VERSION
 from data_pipeline.common.verify_pack import MAX_PACK_SIZE_BYTES, verify_pack
+
+# Enrichment stops here, leaving room under the hard cap for later pack growth.
+TARGET_PACK_SIZE_BYTES = MAX_PACK_SIZE_BYTES - 2 * 1024 * 1024
 
 ALL_LANGS = ("de", "en", "ar", "fa", "ur")
 
@@ -84,13 +88,22 @@ def enrich_pack(
 
     # Build lightweight lookup map: surface -> list[lemma_id]
     lemma_map: dict[str, list[int]] = {}
-    for lemma_id, lemma, lemma_unvoc in conn.execute("SELECT id, lemma, lemma_unvocalized FROM lemmas"):
+    gloss_by_id: dict[int, str] = {}
+    for lemma_id, lemma, lemma_unvoc, gloss in conn.execute(
+        "SELECT id, lemma, lemma_unvocalized, gloss FROM lemmas"
+    ):
+        gloss_by_id[lemma_id] = gloss
         keys = {lemma, lemma.lower()}
         if lemma_unvoc:
             keys.add(lemma_unvoc)
             keys.add(lemma_unvoc.lower())
         for k in keys:
             lemma_map.setdefault(k, []).append(lemma_id)
+
+    # Homographs share a spelling but not a history. An entry whose gloss is the lemma's
+    # own gloss is that lemma's entry and always wins; other entries with the same
+    # spelling are only a fallback for lemmas that never see their own entry.
+    extract_gloss = getattr(import_module(f"data_pipeline.langs.{lang}"), "_extract_gloss", None)
 
     # Check pack headroom so we stay comfortably under 40 MB.
     non_db_bytes = _dir_size_bytes(pack_dir) - db_path.stat().st_size
@@ -100,10 +113,9 @@ def enrich_pack(
         # Compact empty JSON arrays in morph_forms if present.
         conn.execute("UPDATE morph_forms SET morphemes_json = '' WHERE morphemes_json = '[]'")
 
-    seen_etym: set[int] = set()
-    examples_count_by_lemma: dict[int, int] = {}
-    etym_rows: list[tuple[int, str | None, bytes, bytes | None]] = []
-    example_rows: list[tuple[int, str, bytes, bytes | None, str | None, int]] = []
+    own_entry_seen: set[int] = set()
+    etym_by_lemma: dict[int, tuple[str | None, bytes, bytes | None]] = {}
+    examples_by_lemma: dict[int, list[tuple[str, bytes, bytes | None, str | None]]] = {}
 
     with gzip.open(kaikki_path, "rt", encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -120,19 +132,26 @@ def enrich_pack(
             if not target_ids:
                 continue
 
+            entry_gloss = extract_gloss(entry) if extract_gloss else ""
+            own_ids = [lid for lid in target_ids if entry_gloss and gloss_by_id[lid] == entry_gloss]
+            for lid in own_ids:
+                if lid not in own_entry_seen:
+                    own_entry_seen.add(lid)
+                    etym_by_lemma.pop(lid, None)
+                    examples_by_lemma.pop(lid, None)
+            target_ids = own_ids or [lid for lid in target_ids if lid not in own_entry_seen]
+
             # Etymology
-            need_etym = [lid for lid in target_ids if lid not in seen_etym]
+            need_etym = [lid for lid in target_ids if lid not in etym_by_lemma]
             if need_etym:
                 etym = extract_etymology(entry)
                 if etym is not None:
-                    origin_lang, summary_z, steps_json_z = etym
                     for lid in need_etym:
-                        seen_etym.add(lid)
-                        etym_rows.append((lid, origin_lang, summary_z, steps_json_z))
+                        etym_by_lemma[lid] = etym
 
             # Literary examples
             if not (skip_examples_if_tight and is_tight):
-                need_ex = [lid for lid in target_ids if examples_count_by_lemma.get(lid, 0) < max_examples_per_lemma]
+                need_ex = [lid for lid in target_ids if len(examples_by_lemma.get(lid, ())) < max_examples_per_lemma]
                 if need_ex:
                     exs = extract_examples_for_entry(entry, lang=lang, max_per_entry=max_examples_per_lemma)
                     for rank, kind, text_z, tr_z, attribution in exs:
@@ -140,18 +159,21 @@ def enrich_pack(
                         if is_tight and kind == "usage" and tr_z is None:
                             continue
                         for lid in need_ex:
-                            cur = examples_count_by_lemma.get(lid, 0)
-                            if cur < max_examples_per_lemma:
-                                examples_count_by_lemma[lid] = cur + 1
-                                example_rows.append((lid, kind, text_z, tr_z, attribution, cur + 1))
+                            kept = examples_by_lemma.setdefault(lid, [])
+                            if len(kept) < max_examples_per_lemma:
+                                kept.append((kind, text_z, tr_z, attribution))
 
     conn.executemany(
         "INSERT OR IGNORE INTO etymologies (lemma_id, origin_lang, summary_z, steps_json_z) VALUES (?, ?, ?, ?)",
-        etym_rows,
+        [(lid, *etym) for lid, etym in etym_by_lemma.items()],
     )
     conn.executemany(
         "INSERT INTO literary_examples (lemma_id, kind, text_z, translation_z, attribution, rank) VALUES (?, ?, ?, ?, ?, ?)",
-        example_rows,
+        [
+            (lid, *example, rank)
+            for lid, kept in examples_by_lemma.items()
+            for rank, example in enumerate(kept, start=1)
+        ],
     )
     conn.execute(
         "INSERT OR REPLACE INTO pack_meta (key, value) VALUES ('schema_version', ?)",
@@ -162,41 +184,19 @@ def enrich_pack(
     conn.execute("VACUUM")
     conn.commit()
 
-    # Safety valve: if pack still exceeds budget, trim lowest-priority usage rows and re-VACUUM.
-    if _dir_size_bytes(pack_dir) >= MAX_PACK_SIZE_BYTES - 128 * 1024:
-        conn.execute("DELETE FROM literary_examples WHERE kind = 'usage'")
-        conn.commit()
-        conn.execute("VACUUM")
-        conn.commit()
-    if _dir_size_bytes(pack_dir) >= MAX_PACK_SIZE_BYTES - 128 * 1024:
-        conn.execute("DELETE FROM literary_examples WHERE rank > 1")
-        conn.commit()
-        conn.execute("VACUUM")
-        conn.commit()
-    if _dir_size_bytes(pack_dir) >= MAX_PACK_SIZE_BYTES - 128 * 1024:
-        conn.execute("DELETE FROM literary_examples")
-        conn.commit()
-        conn.execute("VACUUM")
-        conn.commit()
-    if _dir_size_bytes(pack_dir) >= MAX_PACK_SIZE_BYTES - 128 * 1024:
-        # Keep etymologies for the highest-frequency lemmas that fit comfortably under 40 MB.
-        conn.execute(
-            """
-            DELETE FROM etymologies
-            WHERE lemma_id NOT IN (
-                SELECT e.lemma_id
-                FROM etymologies e
-                JOIN lemmas l ON l.id = e.lemma_id
-                ORDER BY l.log_freq DESC
-                LIMIT 12000
+    # Trim to the target size, least useful rows first. Etymologies and examples are
+    # both kept for the most frequent lemmas rather than dropping either one outright.
+    trims = ["DELETE FROM literary_examples WHERE kind = 'usage' AND translation_z IS NULL"]
+    for keep in (50_000, 40_000, 30_000, 20_000, 10_000, 0):
+        for table in ("literary_examples", "etymologies"):
+            trims.append(
+                f"DELETE FROM {table} WHERE lemma_id NOT IN "
+                f"(SELECT id FROM lemmas ORDER BY log_freq DESC, id LIMIT {keep})"
             )
-            """
-        )
-        conn.commit()
-        conn.execute("VACUUM")
-        conn.commit()
-    if _dir_size_bytes(pack_dir) >= MAX_PACK_SIZE_BYTES - 128 * 1024:
-        conn.execute("DELETE FROM etymologies")
+    for trim in trims:
+        if _dir_size_bytes(pack_dir) <= TARGET_PACK_SIZE_BYTES:
+            break
+        conn.execute(trim)
         conn.commit()
         conn.execute("VACUUM")
         conn.commit()

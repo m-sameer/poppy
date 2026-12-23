@@ -23,7 +23,9 @@ from data_pipeline.common.download import (
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
+from data_pipeline.common.morph_json import compact_morphemes
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -367,6 +369,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
             candidates[key] = (richness, word, upos, gloss, log_freq, extra_forms)
 
+    bits = source_bits(downloaded)
     MAX_LEMMAS = 90_000
     ranked_cands = sorted(candidates.values(), key=lambda x: (-x[0], x[1], x[2]))[:MAX_LEMMAS]
 
@@ -374,7 +377,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     lemma_map: dict[tuple[str, str], tuple[int, str, float]] = {}
     lemma_by_word: dict[str, list[tuple[int, str, str]]] = {}
     kaikki_forms: list[tuple[str, int, list[str], float]] = []
-    lemma_batch: list[tuple[int, str, None, str, str, None, None, float]] = []
+    lemma_batch: list[tuple] = []
 
     next_lemma_id = 1
     for _richness, word, upos, gloss, log_freq, extra_forms in ranked_cands:
@@ -382,7 +385,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         next_lemma_id += 1
         lemma_map[(word, upos)] = (lid, gloss, log_freq)
         lemma_by_word.setdefault(word, []).append((lid, upos, gloss))
-        lemma_batch.append((lid, word, None, upos, gloss, None, None, log_freq))
+        lemma_batch.append((lid, word, None, upos, gloss, None, None, log_freq, None, None, bits["kaikki-en"]))
         for f_str, f_tags, f_prior in extra_forms:
             kaikki_forms.append((f_str, lid, f_tags, f_prior))
 
@@ -390,8 +393,8 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
     # Insert lemmas
     conn.executemany(
-        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "
+        "vocalized, translit, source_mask) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         lemma_batch,
     )
 
@@ -399,8 +402,17 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # Keyed by (surface_norm, lemma_id, tags_str) -> (morph_json, score_prior)
     best_form: dict[tuple[str, int, str], tuple[str, float]] = {}
 
+    form_sources: dict[tuple[str, int, str], int] = {}
+
     def add_form(
-        surface: str, lid: int, lemma_str: str, upos: str, gloss: str, tags: list[str], prior: float
+        surface: str,
+        lid: int,
+        lemma_str: str,
+        upos: str,
+        gloss: str,
+        tags: list[str],
+        prior: float,
+        source: int,
     ) -> None:
         tags_str = format_unimorph_tags(tags)
         if not tags_str:
@@ -412,13 +424,14 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             else "[]"
         )
         k = (surface, lid, tags_str)
+        form_sources[k] = form_sources.get(k, 0) | source
         prev = best_form.get(k)
         if prev is None or prior > prev[1]:
             best_form[k] = (morph_json, prior)
 
     # Citation forms
     for (word, upos), (lid, gloss, _lf) in lemma_map.items():
-        add_form(word, lid, word, upos, gloss, _default_tags_for_pos(upos), 0.35)
+        add_form(word, lid, word, upos, gloss, _default_tags_for_pos(upos), 0.35, bits["kaikki-en"])
 
     # UniMorph forms
     um_added = 0
@@ -430,26 +443,33 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not cands:
                 continue
             lid, actual_upos, gloss = cands[0]
-            add_form(surface, lid, lemma, actual_upos, gloss, tags, 0.50)
+            add_form(surface, lid, lemma, actual_upos, gloss, tags, 0.50, bits["unimorph-eng"])
         else:
             lid, gloss, _lf = info
-            add_form(surface, lid, lemma, upos, gloss, tags, 0.55)
+            add_form(surface, lid, lemma, upos, gloss, tags, 0.55, bits["unimorph-eng"])
         um_added += 1
 
     # Kaikki forms (comparatives, superlatives, irregular plurals/pasts not in UniMorph)
     lid_to_info = {lid: (word, upos, gloss) for (word, upos), (lid, gloss, _lf) in lemma_map.items()}
     for surface, lid, tags, prior in kaikki_forms:
         word, upos, gloss = lid_to_info[lid]
-        add_form(surface, lid, word, upos, gloss, tags, prior)
+        add_form(surface, lid, word, upos, gloss, tags, prior, bits["kaikki-en"])
 
     form_batch = [
-        (surface, lid, tags_str, morph_json, prior)
+        (
+            surface,
+            lid,
+            tags_str,
+            compact_morphemes(morph_json, lid_to_info[lid][0], lid_to_info[lid][2]),
+            prior,
+            form_sources[(surface, lid, tags_str)],
+        )
         for (surface, lid, tags_str), (morph_json, prior) in best_form.items()
     ]
     print(f"[en] Inserting {len(form_batch)} morph_forms ({um_added} from UniMorph) ...")
     conn.executemany(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         form_batch,
     )
 

@@ -209,3 +209,19 @@ cargo bench -p morph-core
 - All 5 compiled packs pass `verify_pack.py` and are each strictly `< 40 MB`.
 - **51/51** cases in `tests/golden_tests.json` pass across German, English, Arabic, Persian, and Urdu.
 - p99 latency remains `< 20 ms` across all 5 languages (including multi-language disambiguation on ambiguous Perso-Arabic tokens).
+
+---
+
+## Phase 7: Trustworthy Readings (all five languages)
+
+**Goal:** A linguist or advanced learner can see why a reading was offered, how sure it is, and where it comes from.
+
+### Deliverables
+1. Pack schema 1.2.0: per-row sources, vocalization and romanization, separate `fa`/`ur` homographs, compact morphemes ([SPEC §5.2](SPEC.md#52-canonical-sqlite-schema-lexicondb)).
+2. Evidence labels and sources on every reading, in the CLI and all three apps ([SPEC §3.3](SPEC.md#33-evidence-and-sources)).
+3. Typed vowels, hamza and ezafe used in ranking ([SPEC §4.4](SPEC.md#44-typed-vowel-marks-vowelsrs)).
+4. `tests/scholar_tests.json`, run by `cargo test -p morph-core --test scholar_readings`.
+
+### Checkpoint Verification
+- The full check list in `AGENTS.md §5`, with `tests/golden_tests.json` untouched.
+- The maintainer reviews the scholar test suite. Its `review_status` stays `awaiting maintainer review` until then.

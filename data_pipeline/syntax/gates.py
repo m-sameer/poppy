@@ -7,18 +7,15 @@ them against the shipped component so a regressed rebuild fails the build.
 
 from __future__ import annotations
 
-# Dev-set UAS floor per pilot language (AGENTS.md: measured on frozen dev split).
+# Dev-set UAS floor per pilot language, on the frozen dev split, with word classes and
+# features taken from the engine (engine_features.py), never from the treebank columns.
 #
-# `de` was approved at 92.0 in the S1 design. During S1 the h64 architecture
-# (envelope fixed by the <= 1 MB int8 + 10 ms CI-guard latency budgets, which
-# disqualify hidden 96) plateaued at dev UAS 84.26 on GSD-only data; adding the
-# full German-HDT train split (pool 166,849 sentences) measured 85.93 on the
-# frozen GSD dev (seed 20261221, epoch 26/36). The 92.0 floor was reached by
-# SOTA parsers only with much larger models that cannot fit these budgets, so
-# the floor was re-scoped to 85.0 with maintainer approval (2026-12-22),
-# keeping ~1 pt headroom under the measured 85.93 fp32 / ~85.5+ int8 values.
+# `de` history: 92.0 in the S1 design; 85.0 on 2026-12-22, set from 85.78 measured with the
+# treebank's hand-corrected columns, while the app itself scored about 50; 82.0 with
+# maintainer approval on 2026-12-23, set from 83.35 measured with engine inputs.
+# `en` and `ar` date from the S1 design and must be met with engine inputs too.
 UAS_THRESHOLD: dict[str, float] = {
-    "de": 85.0,
+    "de": 82.0,
     "en": 94.0,
     "ar": 85.0,
 }
@@ -38,33 +35,20 @@ SYNTAX_FORMAT_VERSION = 1
 # bilinear scorers, chosen to satisfy the <= 5 ms syntax / 10 ms CI-guard
 # latency gates AND the de.pack size budget).
 #
-# Capacity note (measured during S1): the binding constraint for de is the
-# pack, not the 1 MB file cap — de.pack leaves ~443 KB of headroom under the
-# 40 MB gate, so the int8 model must stay below ~450K params. Configs
-# measured on the frozen dev split (word-only, seed 20261221):
-#   1L hidden 64 / emb 10, no dropout:  dev UAS 82.4 (train 90+) -> overfit
-#   1L hidden 80 / emb 32, no dropout:  dev UAS 82.2 (worse: overfit harder)
-#   64-dim exact word-emb diagnostic:   dev UAS ~80  (identity is NOT the
-#                                       bottleneck; encoder depth/regularity is)
-#   1L hidden 64 / emb 10 + dropout:    dev UAS 84.26 (GSD-only train)
-#   1L hidden 96 / emb 10 + dropout:    dev UAS 84.41, but syntax-only 128-tok
-#                                       latency 12.0 ms (vs 5.6 ms for h64) ->
-#                                       violates the 10 ms CI bench guard, so
-#                                       hidden 96 is disqualified on LATENCY
-#   1L hidden 64 / emb 10 + dropout,   dev UAS 85.93 (SHIPPED; GSD+HDT train
-#   GSD+HDT pool (166,849 sents)       pool, epoch 26/36, MPS, seed 20261221;
-#                                       +1.67 pt over GSD-only, plateau reached)
-# A second LSTM layer (733K params at hidden 64) does not fit the pack.
+# Capacity (engine inputs, GSD+HDT pool, frozen GSD dev, seed 20261221):
+#   hidden 64 / emb 32: UAS 82.88, LAS 76.07 (891K params)
+#   hidden 96 / emb 24: UAS 83.32, LAS 76.64 (767K params)  <- shipped
+# Both had levelled off when training stopped.
 ARCHITECTURE: dict[str, dict[str, float]] = {
     "de": {
         "seq_len_cap": 128,
         "window": 15,
-        "hidden": 64,  # per LSTM direction; arc input = 2 * hidden
-        "emb_dim": 10,
+        "hidden": 96,  # per LSTM direction; arc input = 2 * hidden
+        "emb_dim": 24,
         "char_buckets": 25000,
         "upos_dim": 18,
         "feats_dim": 6,
-        "input_dim": 34,  # emb_dim + upos_dim + feats_dim
+        "input_dim": 48,  # emb_dim + upos_dim + feats_dim
         "n_offsets": 31,  # 0 = root/none, 1..15 = +d, 16..30 = -d
         "dropout": 0.2,  # encoder dropout probability (p)
     },

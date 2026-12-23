@@ -7,7 +7,8 @@
 
 use crate::pack::{LemmaRow, LoadedPack, MorphFormRow, RawMorphemeJson};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, Origin, PartOfSpeech,
+    TextSpan,
 };
 
 const EN_PREFIXES: &[(&str, &str)] = &[
@@ -307,7 +308,8 @@ fn parse_from_morph_row(surface: &str, row: &MorphFormRow) -> Result<CandidatePa
         .map(str::to_string)
         .collect();
 
-    let morphemes = if row.morphemes_json.is_empty() || row.morphemes_json == "[]" {
+    let stored = row.stored_morphemes()?;
+    let morphemes = if stored.is_empty() {
         vec![Morpheme {
             morpheme_type: MorphemeType::Stem,
             surface: surface.to_string(),
@@ -318,33 +320,24 @@ fn parse_from_morph_row(surface: &str, row: &MorphFormRow) -> Result<CandidatePa
             features: tags.clone(),
         }]
     } else {
-        let raw_list: Vec<RawMorphemeJson> =
-            serde_json::from_str(&row.morphemes_json).map_err(|e| MorphError::Internal {
-                message: format!("invalid English morphemes_json: {e}"),
-            })?;
-        materialize_morphemes(surface, &raw_list, &row.lemma)
+        materialize_morphemes(surface, &stored, &row.lemma)
     };
 
     let freq_term = ((row.log_freq + 10.0) / 10.0).clamp(0.05, 1.0);
     let score = (0.55 + 0.25 * freq_term + 0.15 * row.score_prior).clamp(0.1, 0.96);
 
     Ok(CandidateParse {
-        rank: 0,
-        language: Language::En,
         score,
         lemma: row.lemma.clone(),
-        lemma_unvocalized: None,
         pos: row.pos,
         gloss: row.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags: tags,
-        notes: None,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..row.parse_base(Language::En, Evidence::Attested)
     })
 }
+
+const INFLECTIONAL_SUFFIXES: &[&str] = &["s", "es", "ed", "ing"];
 
 struct PeeledChain {
     prefs: Vec<(&'static str, &'static str)>,
@@ -511,6 +504,18 @@ fn peel_affixes(
     // Determine outer POS & UniMorph tags from direct lexicon entry or outermost suffix
     let (derived_pos, derived_tags) = infer_derived_pos_tags(direct_rows, &sufs, base_lemma.pos);
 
+    // Regular inflection of a listed word is a rule; any other chain on an unlisted
+    // word is our own inference.
+    let only_inflection = prefs.is_empty()
+        && sufs
+            .iter()
+            .all(|s| INFLECTIONAL_SUFFIXES.contains(&s.suffix));
+    let stem_evidence = if !direct_rows.is_empty() || only_inflection {
+        Evidence::Derived
+    } else {
+        Evidence::Conjectured
+    };
+
     let mut out = Vec::new();
 
     // Emit parse under the lexicalized lemma (from direct_rows if present), or under
@@ -528,63 +533,46 @@ fn peel_affixes(
             primary_tags
         };
         out.push(CandidateParse {
-            rank: 0,
-            language: Language::En,
             score: 0.94,
             lemma: primary.lemma.clone(),
-            lemma_unvocalized: None,
             pos: primary.pos,
             gloss: primary.gloss.clone(),
-            root: None,
-            pattern: None,
             morphemes: morphemes.clone(),
             unimorph_tags: tags_to_use,
             notes: Some(format!("Derived from {}", base_lemma.lemma)),
-            etymology: None,
-            literary_examples: Vec::new(),
+            ..primary.parse_base(Language::En, Evidence::Attested)
         });
     } else if sufs
         .last()
         .is_some_and(|s| !matches!(s.suffix, "s" | "es" | "ed" | "er" | "est"))
     {
+        // The derived word has no row of its own; only its base names a source.
+        let unlisted = Origin {
+            lemma_id: None,
+            source_mask: base_lemma.source_mask,
+        };
         out.push(CandidateParse {
-            rank: 0,
-            language: Language::En,
             score: 0.91,
             lemma: low.to_string(),
-            lemma_unvocalized: None,
             pos: derived_pos,
-            gloss: format!(
-                "{} (derived from {})",
-                short_gloss(&base_lemma.gloss, &base_lemma.lemma),
-                base_lemma.lemma
-            ),
-            root: None,
-            pattern: None,
+            gloss: format!("formed from {}: {}", base_lemma.lemma, base_lemma.gloss),
             morphemes: morphemes.clone(),
             unimorph_tags: derived_tags.clone(),
             notes: Some(format!("Productive derivation from {}", base_lemma.lemma)),
-            etymology: None,
-            literary_examples: Vec::new(),
+            ..CandidateParse::base(Language::En, Evidence::Conjectured, unlisted)
         });
     }
 
     // Also emit parse under the base stem lemma (e.g. believe, establish, intuit)
     out.push(CandidateParse {
-        rank: 0,
-        language: Language::En,
         score: 0.88,
         lemma: base_lemma.lemma.clone(),
-        lemma_unvocalized: None,
         pos: derived_pos,
         gloss: base_lemma.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes: morphemes.clone(),
         unimorph_tags: derived_tags.clone(),
         notes: Some("Multi-affix derivational analysis".to_string()),
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..base_lemma.parse_base(Language::En, stem_evidence)
     });
 
     // If there is an intermediate lexicalized stem (e.g. `understand` inside `misunderstandings`,
@@ -594,20 +582,14 @@ fn peel_affixes(
         let inner_pref_stem = format!("{}{}", prefs[prefs.len() - 1].0, stem_surf);
         if let Some(inter_lemma) = lookup_restored_stem(pack, &inner_pref_stem)? {
             out.push(CandidateParse {
-                rank: 0,
-                language: Language::En,
                 score: 0.86,
                 lemma: inter_lemma.lemma.clone(),
-                lemma_unvocalized: None,
                 pos: derived_pos,
                 gloss: inter_lemma.gloss.clone(),
-                root: None,
-                pattern: None,
                 morphemes: morphemes.clone(),
                 unimorph_tags: derived_tags.clone(),
                 notes: Some(format!("Intermediate stem {}", inter_lemma.lemma)),
-                etymology: None,
-                literary_examples: Vec::new(),
+                ..inter_lemma.parse_base(Language::En, stem_evidence)
             });
         }
     }
@@ -621,20 +603,14 @@ fn peel_affixes(
         inter.push_str(sufs[0].suffix);
         if let Some(inter_lemma) = lookup_restored_stem(pack, &inter)? {
             out.push(CandidateParse {
-                rank: 0,
-                language: Language::En,
                 score: 0.87,
                 lemma: inter_lemma.lemma.clone(),
-                lemma_unvocalized: None,
                 pos: derived_pos,
                 gloss: inter_lemma.gloss.clone(),
-                root: None,
-                pattern: None,
                 morphemes,
                 unimorph_tags: derived_tags,
                 notes: Some(format!("Intermediate stem {}", inter_lemma.lemma)),
-                etymology: None,
-                literary_examples: Vec::new(),
+                ..inter_lemma.parse_base(Language::En, stem_evidence)
             });
         }
     }

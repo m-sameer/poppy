@@ -76,7 +76,7 @@ def _write_minimal_bin(
     return path
 
 
-def _valid_meta(uas: float = 85.78) -> dict[str, str]:
+def _valid_meta(uas: float = 83.35) -> dict[str, str]:
     ref_tokens = [
         {"surface": "a", "upos": "NOUN", "feats": "Def=art", "head": 0, "relation": "root"},
         {"surface": "b", "upos": "ADJ", "feats": "Degree=pos", "head": 1, "relation": "amod"},
@@ -88,6 +88,7 @@ def _valid_meta(uas: float = 85.78) -> dict[str, str]:
                 "format": sfmt.SYNTAX_FORMAT_VERSION,
                 "language": "de",
                 "uas_dev": uas,
+                "features": "engine",
                 "uas_dev_fp32": uas + 0.1,
                 "quantization": "int8-symmetric",
                 "dataset": "synthetic",
@@ -228,9 +229,9 @@ def test_format_constants_match_across_modules() -> None:
 
 
 def test_uas_thresholds_present_for_pilot_languages() -> None:
-    # de re-scoped 92.0 -> 85.0 during S1 (measured 85.93 fp32 / 85.78 int8;
-    # maintainer-approved, 2026-12-22). See SPEC.md §10.6 / §11 item 7.
-    assert gates.UAS_THRESHOLD["de"] == 85.0
+    # de 82.0: maintainer-approved 2026-12-23, measured with engine inputs.
+    # See SPEC.md §10.6 / §11 item 7.
+    assert gates.UAS_THRESHOLD["de"] == 82.0
     assert gates.UAS_THRESHOLD["en"] == 94.0
     assert gates.UAS_THRESHOLD["ar"] == 85.0
 
@@ -242,7 +243,7 @@ def test_verify_syntax_component_happy_path(tmp_path: Path) -> None:
     p = _write_minimal_bin(tmp_path / "syntax.bin")
     summary = verify_syntax_component(tmp_path, "de", _valid_meta())
     assert summary["syntax_bytes"] == p.stat().st_size
-    assert summary["syntax_uas_dev"] == 85.78
+    assert summary["syntax_uas_dev"] == 83.35
     assert summary["syntax_labels"] == len(LABELS)
 
 
@@ -279,7 +280,25 @@ def test_verify_rejects_missing_pack_meta_syntax(tmp_path: Path) -> None:
 def test_verify_rejects_uas_below_threshold(tmp_path: Path) -> None:
     _write_minimal_bin(tmp_path / "syntax.bin")
     with pytest.raises(ValueError, match="below threshold"):
-        verify_syntax_component(tmp_path, "de", _valid_meta(uas=84.99))
+        verify_syntax_component(tmp_path, "de", _valid_meta(uas=81.99))
+
+
+def test_verify_rejects_accuracy_measured_on_treebank_columns(tmp_path: Path) -> None:
+    _write_minimal_bin(tmp_path / "syntax.bin")
+    meta = json.loads(_valid_meta()["syntax"])
+    del meta["features"]
+    with pytest.raises(ValueError, match="must be 'engine'"):
+        verify_syntax_component(tmp_path, "de", {"syntax": json.dumps(meta)})
+
+
+def test_engine_masks_become_the_text_form_training_reads() -> None:
+    from data_pipeline.syntax.engine_features import feats_text, upos_text
+    from data_pipeline.syntax.features import coarse_bits_from_feats, upos_indices
+
+    for mask in (0, 1, 0b10000001):
+        assert sum(1 << i for i in upos_indices(upos_text(mask))) == mask
+    for mask in range(64):
+        assert sum(1 << i for i, b in enumerate(coarse_bits_from_feats(feats_text(mask))) if b) == mask
 
 
 def test_verify_rejects_reference_structures(tmp_path: Path) -> None:

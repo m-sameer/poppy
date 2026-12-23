@@ -1,0 +1,378 @@
+{
+  "description": "Readings that readers of contemporary scholarly prose rely on. Each case states what the FIRST reading must be. Separate from golden_tests.json.",
+  "review_status": "awaiting maintainer review",
+  "cases": [
+    {
+      "id": "ar-01",
+      "language": "ar",
+      "surface": "عِلْم",
+      "expect": {
+        "lemma": "عِلْم",
+        "gloss_contains": "knowledge",
+        "evidence": "attested"
+      },
+      "why": "typed kasra and sukun rule out ʿalam \"banner\""
+    },
+    {
+      "id": "ar-02",
+      "language": "ar",
+      "surface": "عَلَم",
+      "expect": {
+        "lemma": "عَلَم",
+        "gloss_contains": "banner",
+        "evidence": "attested"
+      },
+      "why": "same letters, other word"
+    },
+    {
+      "id": "ar-03",
+      "language": "ar",
+      "surface": "كُتُب",
+      "expect": {
+        "lemma": "كِتَاب",
+        "gloss_contains": "book",
+        "evidence": "attested"
+      },
+      "why": "vocalized broken plural"
+    },
+    {
+      "id": "ar-04",
+      "language": "ar",
+      "surface": "مُؤَلِّف",
+      "expect": {
+        "lemma": "مُؤَلِّف",
+        "gloss_contains": "author",
+        "evidence": "attested"
+      },
+      "why": "active participle: author"
+    },
+    {
+      "id": "ar-05",
+      "language": "ar",
+      "surface": "مُؤَلَّف",
+      "expect": {
+        "lemma": "مُؤَلَّف",
+        "gloss_contains": "composition",
+        "evidence": "attested"
+      },
+      "why": "passive participle: written work"
+    },
+    {
+      "id": "ar-06",
+      "language": "ar",
+      "surface": "مَدرَسة",
+      "expect": {
+        "lemma": "مَدْرَسَة",
+        "gloss_contains": "school",
+        "evidence": "derived"
+      },
+      "why": "partial vocalization with ta marbuta"
+    },
+    {
+      "id": "ar-07",
+      "language": "ar",
+      "surface": "مُدَرِّسة",
+      "expect": {
+        "lemma": "مُدَرِّس",
+        "gloss_contains": "teacher",
+        "evidence": "derived"
+      },
+      "why": "same letters as \"school\""
+    },
+    {
+      "id": "ar-08",
+      "language": "ar",
+      "surface": "ترجمة",
+      "expect": {
+        "lemma": "تَرْجَمَة",
+        "gloss_contains": "translation",
+        "evidence": "derived"
+      },
+      "why": "unmarked word in ta marbuta"
+    },
+    {
+      "id": "ar-09",
+      "language": "ar",
+      "surface": "النَّصّ",
+      "expect": {
+        "lemma": "نَصّ",
+        "gloss_contains": "text",
+        "evidence": "derived"
+      },
+      "why": "sun-letter shadda after the article is neutral"
+    },
+    {
+      "id": "ar-10",
+      "language": "ar",
+      "surface": "عِقْد",
+      "expect": {
+        "lemma": "عِقْد",
+        "gloss_contains": "necklace",
+        "evidence": "attested"
+      },
+      "why": "against ʿaqd \"contract\""
+    },
+    {
+      "id": "fa-01",
+      "language": "fa",
+      "surface": "گِل",
+      "expect": {
+        "lemma": "گل",
+        "gloss_contains": "clay",
+        "evidence": "attested",
+        "translit": "gel"
+      },
+      "why": "against gol \"flower\""
+    },
+    {
+      "id": "fa-02",
+      "language": "fa",
+      "surface": "گُل",
+      "expect": {
+        "lemma": "گل",
+        "gloss_contains": "flower",
+        "evidence": "attested",
+        "translit": "gol"
+      },
+      "why": "against gel \"clay\""
+    },
+    {
+      "id": "fa-03",
+      "language": "fa",
+      "surface": "عَلَم",
+      "expect": {
+        "lemma": "علم",
+        "gloss_contains": "flag",
+        "evidence": "attested",
+        "translit": "alam"
+      },
+      "why": "against elm \"science\""
+    },
+    {
+      "id": "fa-04",
+      "language": "fa",
+      "surface": "عِلم",
+      "expect": {
+        "lemma": "علم",
+        "gloss_contains": "science",
+        "evidence": "attested",
+        "translit": "elm"
+      },
+      "why": "against alam \"flag\""
+    },
+    {
+      "id": "fa-05",
+      "language": "fa",
+      "surface": "مُهر",
+      "expect": {
+        "lemma": "مهر",
+        "gloss_contains": "seal",
+        "evidence": "attested",
+        "translit": "mohr"
+      },
+      "why": "against mehr and mahr"
+    },
+    {
+      "id": "fa-06",
+      "language": "fa",
+      "surface": "خُلق",
+      "expect": {
+        "lemma": "خلق",
+        "gloss_contains": "temperament",
+        "evidence": "attested",
+        "translit": "xolq"
+      },
+      "why": "against xalq \"creation\""
+    },
+    {
+      "id": "fa-07",
+      "language": "fa",
+      "surface": "کتابِ",
+      "expect": {
+        "lemma": "کتاب",
+        "gloss_contains": "book",
+        "evidence": "attested",
+        "tag": "EZ"
+      },
+      "why": "final kasra marks ezafe"
+    },
+    {
+      "id": "ur-01",
+      "language": "ur",
+      "surface": "عِلْم",
+      "expect": {
+        "lemma": "علم",
+        "gloss_contains": "knowledge",
+        "evidence": "attested",
+        "translit": "'ilm"
+      },
+      "why": "against ʿalam \"mark, sign\""
+    },
+    {
+      "id": "ur-02",
+      "language": "ur",
+      "surface": "عَلَم",
+      "expect": {
+        "lemma": "علم",
+        "gloss_contains": "sign",
+        "evidence": "attested",
+        "translit": "'alam"
+      },
+      "why": "against ʿilm \"knowledge\""
+    },
+    {
+      "id": "ur-03",
+      "language": "ur",
+      "surface": "دَور",
+      "expect": {
+        "lemma": "دور",
+        "gloss_contains": "period",
+        "evidence": "attested",
+        "translit": "daur"
+      },
+      "why": "against dūr \"far\""
+    },
+    {
+      "id": "ur-04",
+      "language": "ur",
+      "surface": "قِدَم",
+      "expect": {
+        "lemma": "قدم",
+        "gloss_contains": "antiquity",
+        "evidence": "attested",
+        "translit": "qidam"
+      },
+      "why": "against qadam \"step\""
+    },
+    {
+      "id": "ur-05",
+      "language": "ur",
+      "surface": "وزیرِ",
+      "expect": {
+        "lemma": "وزیر",
+        "gloss_contains": "minister",
+        "evidence": "attested",
+        "tag": "EZ"
+      },
+      "why": "final kasra marks ezafe"
+    },
+    {
+      "id": "ur-06",
+      "language": "ur",
+      "surface": "کتاب",
+      "expect": {
+        "lemma": "کتاب",
+        "gloss_contains": "book",
+        "evidence": "attested"
+      },
+      "why": "the headword outranks the plural of kātib \"writer\""
+    },
+    {
+      "id": "de-01",
+      "language": "de",
+      "surface": "Quellenkritik",
+      "expect": {
+        "lemma": "Quellenkritik",
+        "gloss_contains": "source criticism",
+        "evidence": "attested"
+      },
+      "why": "listed compound keeps its dictionary gloss"
+    },
+    {
+      "id": "de-02",
+      "language": "de",
+      "surface": "Handschriftenkunde",
+      "expect": {
+        "lemma": "Handschriftenkunde",
+        "gloss_contains": "literally: ",
+        "evidence": "conjectured"
+      },
+      "why": "unlisted compound shows only its parts, marked as such"
+    },
+    {
+      "id": "de-03",
+      "language": "de",
+      "surface": "aufgeschrieben",
+      "expect": {
+        "lemma": "aufschreiben",
+        "gloss_contains": "write down",
+        "evidence": "attested"
+      },
+      "why": "separable participle"
+    },
+    {
+      "id": "en-01",
+      "language": "en",
+      "surface": "intertextuality",
+      "expect": {
+        "lemma": "intertextuality",
+        "gloss_contains": "text",
+        "evidence": "attested"
+      },
+      "why": "listed term"
+    },
+    {
+      "id": "en-02",
+      "language": "en",
+      "surface": "decontextualization",
+      "expect": {
+        "lemma": "decontextualization",
+        "gloss_contains": "formed from contextual",
+        "evidence": "conjectured"
+      },
+      "why": "unlisted derivation is labelled as inferred"
+    }
+  ],
+  "known_gaps": [
+    {
+      "language": "ar",
+      "surface": "إشكالية",
+      "planned_phase": 4
+    },
+    {
+      "language": "ar",
+      "surface": "السيميائية",
+      "planned_phase": 4
+    },
+    {
+      "language": "fa",
+      "surface": "هرمنوتیک",
+      "planned_phase": 4
+    },
+    {
+      "language": "fa",
+      "surface": "پدیدارشناسی",
+      "planned_phase": 4
+    },
+    {
+      "language": "ur",
+      "surface": "مخطوطہ",
+      "planned_phase": 4
+    },
+    {
+      "language": "ur",
+      "surface": "اسلوبیات",
+      "planned_phase": 4
+    },
+    {
+      "language": "de",
+      "surface": "Geschichtlichkeit",
+      "planned_phase": 4
+    },
+    {
+      "language": "en",
+      "surface": "codicological",
+      "planned_phase": 4
+    },
+    {
+      "language": "en",
+      "surface": "performativity",
+      "planned_phase": 4
+    },
+    {
+      "language": "en",
+      "surface": "tafsīr",
+      "planned_phase": 5
+    }
+  ]
+}

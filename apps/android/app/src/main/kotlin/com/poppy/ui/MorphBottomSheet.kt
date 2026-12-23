@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poppy.bridge.generated.AnalysisResponse
 import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.Evidence
 import com.poppy.bridge.generated.SentenceAnalysisResponse
 import java.util.Locale
 
@@ -465,6 +466,20 @@ private fun LoadedAnalysisBody(
         )
     }
 
+    readingLine(active)?.let { reading ->
+        Text(
+            text = reading,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    Text(
+        text = evidenceLine(active),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
     // Offline etymology card (schema 1.1.0)
     active.etymology?.let { etym ->
         EtymologyCard(etymology = etym)
@@ -478,3 +493,19 @@ private fun LoadedAnalysisBody(
         )
     }
 }
+
+/** Plain-language support label plus source datasets (`SPEC.md §3.3`). */
+internal fun evidenceLine(parse: CandidateParse): String {
+    val label = when (parse.evidence) {
+        Evidence.ATTESTED -> "Listed in the source"
+        Evidence.DERIVED -> "Built by rule from a listed word"
+        Evidence.CONJECTURED -> "Guess from the word’s parts"
+    }
+    return (listOf(label) + parse.sources).joinToString(" · ")
+}
+
+/** Vocalized form and romanization, isolated so mixed directions do not reorder. */
+internal fun readingLine(parse: CandidateParse): String? =
+    listOfNotNull(parse.vocalized, parse.translit)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" · ") { "\u2068$it\u2069" }

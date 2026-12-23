@@ -1902,15 +1902,19 @@
         },
         {
           "head": 1,
-          "relation": "xcomp"
+          "relation": "root"
         },
         {
           "head": 1,
           "relation": "obj"
         },
         {
-          "head": 1,
-          "relation": "conj"
+          "head": 5,
+          "relation": "det"
+        },
+        {
+          "head": 5,
+          "relation": "det:poss"
         },
         {
           "head": 7,
@@ -1918,18 +1922,14 @@
         },
         {
           "head": 7,
-          "relation": "nsubj"
-        },
-        {
-          "head": 7,
-          "relation": "advmod"
+          "relation": "mark"
         },
         {
           "head": 2,
-          "relation": "acl"
+          "relation": "xcomp"
         }
       ],
-      "notes": "Pinned end-to-end syntax parse of the reference-vector sentence (SPEC.md §10.6; syntax_meta.json reference). Features come from the live morphology top parse, so this case pins the morphology+syntax cascade; re-pin deliberately if morphology quality changes (known gaps: sein-forms like ist/sind missing; zu top-parsed as Adj). head is 0-based; the root (hatte) points to itself."
+      "notes": "Hand-corrected analysis from the UD German-GSD dev treebank, not parser output (maintainer-approved correction, 2026-12-23; the earlier expectation pinned a parser's mistakes). head is 0-based; the root (hatte) points to itself."
     }
   ]
 }

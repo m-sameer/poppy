@@ -163,8 +163,7 @@ fn bench_syntax_only(c: &mut Criterion) {
         .iter()
         .map(|s| TokenFeatures {
             surface: s,
-            upos: None,
-            tags: &[],
+            lexical: Default::default(),
         })
         .collect();
     let feats = model.build_features(&toks);

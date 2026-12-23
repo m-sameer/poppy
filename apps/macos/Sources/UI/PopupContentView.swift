@@ -501,6 +501,18 @@ public struct PopupContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
 
+        if let reading = readingLine(active) {
+            Text(reading)
+                .font(.callout)
+                .foregroundColor(.secondary)
+                .textSelection(.enabled)
+        }
+
+        Text(evidenceLine(active))
+            .font(.caption2)
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
         // Offline etymology card (schema 1.1.0).
         if let etym = active.etymology {
             EtymologyCard(etymology: etym)
@@ -510,6 +522,24 @@ public struct PopupContentView: View {
         if let ex = active.literaryExamples.first {
             LiteraryExampleCard(example: ex, language: active.language)
         }
+    }
+
+    /// Plain-language support label plus source datasets (`SPEC.md §3.3`).
+    private func evidenceLine(_ parse: CandidateParse) -> String {
+        let label: String
+        switch parse.evidence {
+        case .attested: label = "Listed in the source"
+        case .derived: label = "Built by rule from a listed word"
+        case .conjectured: label = "Guess from the word’s parts"
+        }
+        return ([label] + parse.sources).joined(separator: " · ")
+    }
+
+    /// Vocalized form and romanization, isolated so mixed directions do not reorder.
+    private func readingLine(_ parse: CandidateParse) -> String? {
+        let parts = [parse.vocalized, parse.translit].compactMap { $0 }
+        guard !parts.isEmpty else { return nil }
+        return parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")
     }
 
     /// Invisible keyboard shortcuts (active while the panel is the key

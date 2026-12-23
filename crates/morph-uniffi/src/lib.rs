@@ -355,6 +355,24 @@ impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResp
     }
 }
 
+/// How a reading is supported (`SPEC.md §3.3`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Evidence {
+    Attested,
+    Derived,
+    Conjectured,
+}
+
+impl From<morph_core::schema::Evidence> for Evidence {
+    fn from(value: morph_core::schema::Evidence) -> Self {
+        match value {
+            morph_core::schema::Evidence::Attested => Self::Attested,
+            morph_core::schema::Evidence::Derived => Self::Derived,
+            morph_core::schema::Evidence::Conjectured => Self::Conjectured,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct CandidateParse {
     pub rank: u8,
@@ -371,6 +389,10 @@ pub struct CandidateParse {
     pub notes: Option<String>,
     pub etymology: Option<EtymologyEntry>,
     pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,
+    pub sources: Vec<String>,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
 }
 
 impl From<morph_core::schema::CandidateParse> for CandidateParse {
@@ -394,6 +416,10 @@ impl From<morph_core::schema::CandidateParse> for CandidateParse {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
+            evidence: value.evidence.into(),
+            sources: value.sources,
+            vocalized: value.vocalized,
+            translit: value.translit,
         }
     }
 }

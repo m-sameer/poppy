@@ -28,6 +28,7 @@ from data_pipeline.common.download import (
 )
 from data_pipeline.common.fst_compile import compile_fst_map
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -261,9 +262,10 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     seen_affixes: set[tuple[str, str, int, str]] = set()
 
     # Lemmas keyed by (lemma_vocalized, upos) -> lemma_id
+    bits = source_bits(downloaded)
     lemma_id_map: dict[tuple[str, str], int] = {}
     lemma_by_unvoc: dict[str, int] = {}
-    lemma_batch: list[tuple[int, str, str, str, str, str | None, str | None, float]] = []
+    lemma_batch: list[tuple] = []
     next_lemma_id = 1
 
     stem_batch: list[tuple[str, str, int, int, str | None, str, int, float]] = []
@@ -358,7 +360,13 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                     next_lemma_id += 1
                     lemma_id_map[lkey] = lid
                     lemma_by_unvoc.setdefault(lex_unvoc, lid)
-                    lemma_batch.append((lid, lex, lex_unvoc, upos, gloss, root, pattern, log_freq))
+                    # The gloss comes from Wiktionary only when CAMeL has none.
+                    mask = bits["camel-morph-msa-v1.0"]
+                    if kaikki_hit and not camel_gloss:
+                        mask |= bits["kaikki-ar"]
+                    lemma_batch.append(
+                        (lid, lex, lex_unvoc, upos, gloss, root, pattern, log_freq, None, None, mask)
+                    )
 
                 bw = feat.get("bw", "")
                 num_val = feat.get("num", "na")
@@ -401,8 +409,8 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     )
 
     conn.executemany(
-        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "
+        "vocalized, translit, source_mask) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         lemma_batch,
     )
     conn.executemany(
@@ -455,13 +463,13 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not tags:
                 continue
             seen_um.add((form_norm, lid))
-            um_forms.append((form_norm, lid, format_unimorph_tags(tags), "[]", 0.1))
+            um_forms.append((form_norm, lid, format_unimorph_tags(tags), "", 0.1, bits["unimorph-ara"]))
             if len(um_forms) >= 25_000:
                 break
 
     conn.executemany(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         um_forms,
     )
     print(f"[ar] Inserted {len(um_forms)} cached UniMorph ara forms.")

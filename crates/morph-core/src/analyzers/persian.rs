@@ -12,7 +12,8 @@
 use crate::normalize::{normalize_persian, strip_zwnj};
 use crate::pack::{LemmaRow, LoadedPack, MorphFormRow};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, Origin, PartOfSpeech,
+    TextSpan,
 };
 
 const VERB_ENDINGS: &[(&str, &str, &[&str])] = &[
@@ -100,15 +101,11 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> CandidateParse {
     let score = (0.50 + 0.25 * freq_term + 0.15 * row.score_prior).clamp(0.1, 0.90);
 
     CandidateParse {
-        rank: 0,
-        language: Language::Fa,
         score,
         lemma: row.lemma.clone(),
         lemma_unvocalized: row.lemma_unvocalized.clone(),
         pos: row.pos,
         gloss: row.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes: vec![Morpheme {
             morpheme_type: MorphemeType::Stem,
             surface: norm.to_string(),
@@ -119,9 +116,7 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> CandidateParse {
             features: tags.clone(),
         }],
         unimorph_tags: tags,
-        notes: None,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..row.parse_base(Language::Fa, Evidence::Attested)
     }
 }
 
@@ -185,17 +180,11 @@ fn analyze_verb(
                         cop_tags.iter().map(|s| (*s).to_string()).collect(),
                     ));
                     out.push(CandidateParse {
-                        etymology: None,
-                        literary_examples: Vec::new(),
-                        rank: 0,
-                        language: Language::Fa,
                         score: 0.94,
                         lemma: lemma.lemma.clone(),
                         lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Verb,
                         gloss: lemma.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: tags,
                         notes: if zwnj_restored {
@@ -203,6 +192,7 @@ fn analyze_verb(
                         } else {
                             Some("Present perfect".to_string())
                         },
+                        ..lemma.parse_base(Language::Fa, Evidence::Derived)
                     });
                 }
             }
@@ -329,17 +319,11 @@ fn analyze_verb(
                     0.82
                 };
                 out.push(CandidateParse {
-                    etymology: None,
-                    literary_examples: Vec::new(),
-                    rank: 0,
-                    language: Language::Fa,
                     score,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Verb,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: tags,
                     notes: if is_ipfv && zwnj_restored {
@@ -347,6 +331,7 @@ fn analyze_verb(
                     } else {
                         None
                     },
+                    ..lemma.parse_base(Language::Fa, Evidence::Derived)
                 });
             }
 
@@ -393,17 +378,11 @@ fn analyze_verb(
                 }
 
                 out.push(CandidateParse {
-                    etymology: None,
-                    literary_examples: Vec::new(),
-                    rank: 0,
-                    language: Language::Fa,
                     score: 0.94,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Verb,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: tags,
                     notes: if is_ipfv && zwnj_restored {
@@ -411,6 +390,7 @@ fn analyze_verb(
                     } else {
                         None
                     },
+                    ..lemma.parse_base(Language::Fa, Evidence::Derived)
                 });
             }
         }
@@ -451,17 +431,11 @@ fn analyze_nominal_and_adj(
                         ),
                     ];
                     out.push(CandidateParse {
-                        etymology: None,
-                        literary_examples: Vec::new(),
-                        rank: 0,
-                        language: Language::Fa,
                         score: 0.94,
                         lemma: lemma.lemma.clone(),
                         lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Adj,
                         gloss: lemma.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: vec!["ADJ".into(), tag.into()],
                         notes: if zwnj_restored {
@@ -469,6 +443,7 @@ fn analyze_nominal_and_adj(
                         } else {
                             None
                         },
+                        ..lemma.parse_base(Language::Fa, Evidence::Derived)
                     });
                 }
             }
@@ -509,17 +484,11 @@ fn analyze_nominal_and_adj(
                             vec![enc_tag.into()],
                         ));
                         out.push(CandidateParse {
-                            etymology: None,
-                            literary_examples: Vec::new(),
-                            rank: 0,
-                            language: Language::Fa,
                             score: 0.95,
                             lemma: lemma.lemma.clone(),
                             lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                             pos: PartOfSpeech::Noun,
                             gloss: lemma.gloss.clone(),
-                            root: None,
-                            pattern: None,
                             morphemes,
                             unimorph_tags: vec!["N".into(), "PL".into(), enc_tag.into()],
                             notes: if zwnj_restored {
@@ -527,6 +496,7 @@ fn analyze_nominal_and_adj(
                             } else {
                                 None
                             },
+                            ..lemma.parse_base(Language::Fa, Evidence::Derived)
                         });
                     }
                 }
@@ -554,20 +524,14 @@ fn analyze_nominal_and_adj(
                             vec![enc_tag.into()],
                         ));
                         out.push(CandidateParse {
-                            rank: 0,
-                            language: Language::Fa,
                             score: 0.94,
                             lemma: lemma.lemma.clone(),
                             lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                             pos: PartOfSpeech::Noun,
                             gloss: lemma.gloss.clone(),
-                            root: None,
-                            pattern: None,
                             morphemes,
                             unimorph_tags: vec!["N".into(), "PL".into(), enc_tag.into()],
-                            notes: None,
-                            etymology: None,
-                            literary_examples: Vec::new(),
+                            ..lemma.parse_base(Language::Fa, Evidence::Derived)
                         });
                     }
                 }
@@ -592,20 +556,14 @@ fn analyze_nominal_and_adj(
                             vec![enc_tag.into()],
                         ));
                         out.push(CandidateParse {
-                            rank: 0,
-                            language: Language::Fa,
                             score: 0.93,
                             lemma: lemma.lemma.clone(),
                             lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                             pos: PartOfSpeech::Noun,
                             gloss: lemma.gloss.clone(),
-                            root: None,
-                            pattern: None,
                             morphemes,
                             unimorph_tags: vec!["N".into(), "SG".into(), enc_tag.into()],
-                            notes: None,
-                            etymology: None,
-                            literary_examples: Vec::new(),
+                            ..lemma.parse_base(Language::Fa, Evidence::Derived)
                         });
                     }
                 }
@@ -635,20 +593,14 @@ fn analyze_nominal_and_adj(
                     vec!["EZ".into()],
                 ));
                 out.push(CandidateParse {
-                    rank: 0,
-                    language: Language::Fa,
                     score: 0.95,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Noun,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: vec!["N".into(), "PL".into(), "EZ".into()],
-                    notes: None,
-                    etymology: None,
-                    literary_examples: Vec::new(),
+                    ..lemma.parse_base(Language::Fa, Evidence::Derived)
                 });
             }
         }
@@ -668,17 +620,11 @@ fn analyze_nominal_and_adj(
                     vec!["PL".into()],
                 ));
                 out.push(CandidateParse {
-                    etymology: None,
-                    literary_examples: Vec::new(),
-                    rank: 0,
-                    language: Language::Fa,
                     score: 0.94,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Noun,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: vec!["N".into(), "PL".into()],
                     notes: if zwnj_restored {
@@ -686,6 +632,7 @@ fn analyze_nominal_and_adj(
                     } else {
                         None
                     },
+                    ..lemma.parse_base(Language::Fa, Evidence::Derived)
                 });
             }
         }
@@ -705,20 +652,14 @@ fn analyze_nominal_and_adj(
                     vec!["PL".into()],
                 ));
                 out.push(CandidateParse {
-                    rank: 0,
-                    language: Language::Fa,
                     score: 0.91,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Noun,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: vec!["N".into(), "PL".into()],
-                    notes: None,
-                    etymology: None,
-                    literary_examples: Vec::new(),
+                    ..lemma.parse_base(Language::Fa, Evidence::Derived)
                 });
             }
         }
@@ -830,16 +771,14 @@ fn analyze_light_verb_mwe(
 
     for partner in partner_lemmas {
         if let Some(mwe) = pack.lookup_mwe(no_zwnj, &partner)? {
+            let origin = lookup_stem_lemma(pack, &strip_zwnj(&mwe.combined_lemma))?
+                .map_or_else(Origin::default, |lemma| lemma.origin());
             out.push(CandidateParse {
-                rank: 0,
-                language: Language::Fa,
                 score: 0.92,
                 lemma: mwe.combined_lemma.clone(),
                 lemma_unvocalized: Some(strip_zwnj(&mwe.combined_lemma)),
                 pos: mwe.pos,
                 gloss: mwe.gloss.clone(),
-                root: None,
-                pattern: None,
                 morphemes: vec![Morpheme {
                     morpheme_type: MorphemeType::Stem,
                     surface: norm.to_string(),
@@ -854,8 +793,7 @@ fn analyze_light_verb_mwe(
                 }],
                 unimorph_tags: vec!["N".into(), "SG".into()],
                 notes: Some(format!("Light verb MWE in context: {}", mwe.combined_lemma)),
-                etymology: None,
-                literary_examples: Vec::new(),
+                ..CandidateParse::base(Language::Fa, Evidence::Derived, origin)
             });
         }
     }

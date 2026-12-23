@@ -201,14 +201,14 @@ print(build_performance_table())
 ]]]-->
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| **German** (`de.pack`) | **39.99 MB** | 80,281 | 274,603 | 29.8 – 74.2 µs |
-| **English** (`en.pack`) | **38.06 MB** | 90,000 | 240,622 | 38.9 µs |
-| **Arabic** (`ar.pack`) | **22.73 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
-| **Persian** (`fa.pack`) | **8.46 MB** | 29,472 | 39,655 | 20.7 µs |
-| **Urdu** (`ur.pack`) | **11.92 MB** | 16,441 | 119,086 | 44.0 µs |
+| **German** (`de.pack`) | **37.93 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
+| **English** (`en.pack`) | **37.30 MB** | 90,000 | 240,622 | 38.9 µs |
+| **Arabic** (`ar.pack`) | **23.51 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Persian** (`fa.pack`) | **9.20 MB** | 30,106 | 40,292 | 20.7 µs |
+| **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: hv7LtFDpZ+)-->
+<!--[[[end]]] (sum: PL//c9YK5w)-->
 
 ---
 
@@ -234,14 +234,14 @@ print(build_pack_stats_table())
 ]]]-->
 | Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
-| **German** (`de.pack`) | `1.1.0` | **39.99 MB** | 80,281 | 0 | 0 |
-| **English** (`en.pack`) | `1.1.0` | **38.06 MB** | 90,000 | 0 | 0 |
-| **Arabic** (`ar.pack`) | `1.1.0` | **22.73 MB** | 36,753 | 11,983 | 5,593 |
-| **Persian** (`fa.pack`) | `1.1.0` | **8.46 MB** | 29,472 | 12,256 | 5,001 |
-| **Urdu** (`ur.pack`) | `1.1.0` | **11.92 MB** | 16,441 | 6,813 | 961 |
+| **German** (`de.pack`) | `1.2.0` | **37.93 MB** | 80,356 | 17,065 | 5,658 |
+| **English** (`en.pack`) | `1.2.0` | **37.30 MB** | 90,000 | 19,592 | 16,219 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **23.51 MB** | 36,753 | 9,268 | 5,593 |
+| **Persian** (`fa.pack`) | `1.2.0` | **9.20 MB** | 30,106 | 12,475 | 4,227 |
+| **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: Er1gHemy+E)-->
+<!--[[[end]]] (sum: 68iScdALZ3)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')

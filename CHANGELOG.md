@@ -7,8 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Evidence labels and sources**: every reading says whether it is listed in a source, built by rule, or a guess, and names its datasets (CLI, macOS, Android, iOS).
+- **Typed vowels count**: short vowels, sukun, shadda and Arabic hamza rank the matching reading first (`عِلْم` "knowledge", `عَلَم` "banner"; Persian `گِل` "clay", `گُل` "flower"). Contradicted readings stay visible.
+- **Persian and Urdu homographs** with different etymologies are separate entries, with vocalization and romanization where Wiktionary has them. A final kasra (`کتابِ`) is read as ezafe.
+- **Caution line under sentence diagrams** (macOS, Android): links are automatic and can be wrong.
+- **Scholar test suite** (`tests/scholar_tests.json`), separate from the golden oracle.
+
+### Changed
+- **German sentence links retrained** on the word classes the app really has. Through the app, on held-out sentences, 82% of links are right (75% with the right label). The previous model scored about 50% in the app.
+- German accuracy minimum `85 → 82`, now measured with the engine's inputs; `verify_pack` rejects accuracy measured on treebank word classes.
+- Golden case `de-sent-01` now holds the treebank's hand-corrected analysis; it had pinned a parser's mistakes. The new parser reads `eines` differently, so the case fails.
+- Pack schema `1.1.0 → 1.2.0`; older packs still load. Compact morpheme encoding makes room for etymologies and examples in the `de` and `en` packs.
+- Guessed compounds and derivations no longer show a gloss that looks like a definition.
+
+### Fixed
+- **Crash after updating from 0.2.0**: packs left on the device for removed languages are now skipped.
+- **Common German words returned nothing** (`die`, `im`, `eine`, `zum`, `diese`).
+- **Arabic words ending in `ة` returned nothing** (`لغة`, `كلمة`, `ترجمة`): the lookup key did not match CAMeL's folded key.
+- Urdu words with a vowel kasra (`مِلّت`) are no longer split as ezafe.
+- Etymologies attach to the exact entry instead of the first one with the same spelling.
+
 ### Removed
-- **Seven languages**: `he`, `hi`, `bn`, `pa`, `sd`, `tr` and `az` were removed from the engine, pipeline, packs, apps and CI. Poppy now targets exactly `de`, `en`, `ar`, `fa` and `ur`; the golden oracle holds their 51 cases, unedited.
+- **Seven languages**: `he`, `hi`, `bn`, `pa`, `sd`, `tr` and `az` were removed from the engine, pipeline, packs, apps and CI. Poppy now targets exactly `de`, `en`, `ar`, `fa` and `ur`; the golden oracle holds their 51 cases.
 
 ## [0.2.0] - 2026-12-21
 

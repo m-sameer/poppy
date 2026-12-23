@@ -31,14 +31,8 @@ import numpy as np
 from data_pipeline.common.download import sha256_file
 from data_pipeline.syntax import format as fmt
 from data_pipeline.syntax.conllu import ConlluSentence
-from data_pipeline.syntax.features import (
-    CHAR_BUCKETS,
-    NGRAM_MAX,
-    NGRAM_MIN,
-    UPOS_INDEX,
-    coarse_bits_from_feats,
-    fnv1a_64,
-)
+from data_pipeline.syntax.engine_features import with_engine_features
+from data_pipeline.syntax.features import char_buckets, coarse_bits_from_feats, upos_indices
 from data_pipeline.syntax.gates import (
     ARCHITECTURE,
     MAX_QUANT_UAS_DROP,
@@ -141,7 +135,7 @@ class NumpyParser:
         cand = np.full((Tn, 2 * W + 1), -1, dtype=int)
         root_A = H @ (self.root_vec @ self.head_W)
         root_P = float(self.root_vec @ self.head_u)
-        logits[:, 0] = root_A + root_P + Q + self.head_r
+        logits[:, 0] = root_A + root_P + Q + self.head_r + self.off_bias[0]
         cand[:, 0] = 0
         for i in range(Tn):
             for d in range(1, W + 1):
@@ -235,18 +229,12 @@ def build_features(s: ConlluSentence, arch: dict[str, int], char_w: np.ndarray) 
     X = np.zeros((Tn, arch["input_dim"]), dtype=np.float32)
     for k in range(Tn):
         t = s.tokens[k]
-        upos = UPOS_INDEX.get(t.upos, -1)
-        if upos >= 0:
+        for upos in upos_indices(t.upos):
             X[k, arch["emb_dim"] + upos] = 1.0
         for f, bit in enumerate(coarse_bits_from_feats(t.feats)):
             if bit:
                 X[k, arch["emb_dim"] + arch["upos_dim"] + f] = 1.0
-        s_ = "\x01" + t.form.lower() + "\x02"
-        buckets: set[int] = set()
-        for n in range(NGRAM_MIN, NGRAM_MAX + 1):
-            for i in range(len(s_) - n + 1):
-                buckets.add(fnv1a_64(s_[i : i + n].encode("utf-8")) % CHAR_BUCKETS)
-        for b in buckets:
+        for b in char_buckets(t.form):
             X[k, : arch["emb_dim"]] += char_w[b]
     return X
 
@@ -334,6 +322,9 @@ def _selftest() -> int:
     arch = ARCHITECTURE["de"]
     labels = ["root", "case", "det", "nsubj", "root2", "obl", "obj", "punct"]
     model = T.FastParser(arch, n_labels=len(labels), n_offsets=arch["n_offsets"]).float()
+    # Biases start at zero; randomize them so a side that forgets one is caught.
+    torch.nn.init.normal_(model.off_bias)
+    torch.nn.init.normal_(model.rel_bias)
     flat = _flat_state_dict(model, arch)
     sbin_tensors, scales = {}, []
     for name in fmt.TENSOR_NAMES:
@@ -419,12 +410,14 @@ def main() -> int:
     print(f"[export] checkpoint: dev UAS (recorded) = {summary['best_dev_uas']}")
 
     # --- fp32 dev UAS (recomputed, torch) ---
-    ws_dev = [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-dev.conllu"))]
+    ws_dev = with_engine_features(
+        [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-dev.conllu"))], "de"
+    )
     label_idx = {l: i for i, l in enumerate(label_table)}
     dev = T.precompute_split(ws_dev, label_idx, arch)
     model = T.FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float()
     model.load_state_dict(ckpt["state_dict"])
-    fp32_uas, _broken = T.evaluate(model, dev, arch, batch=64)
+    fp32_uas, _las, _broken = T.evaluate(model, dev, arch, batch=64)
     if fp32_uas < UAS_THRESHOLD["de"]:
         if not force:
             print(
@@ -466,7 +459,7 @@ def main() -> int:
     sbin = fmt.parse_syntax_file(bin_path)
     assert sbin.labels == label_table
     np_pars = NumpyParser(arch, label_table, dequant_tensors(sbin))
-    correct = total = 0
+    correct = labeled = total = 0
     for s in ws_dev:
         X = build_features(s, arch, np_pars.char_w)
         Tn = X.shape[0]
@@ -476,8 +469,10 @@ def main() -> int:
             total += 1
             if parse[k][0] == gold_head:
                 correct += 1
+                labeled += parse[k][1] == s.tokens[k].dep
     int8_uas = 100.0 * correct / total
-    print(f"[export] int8 dev UAS = {int8_uas:.2f} (drop {fp32_uas - int8_uas:.2f} pt)")
+    int8_las = 100.0 * labeled / total
+    print(f"[export] int8 dev UAS = {int8_uas:.2f}, LAS = {int8_las:.2f} (UAS drop {fp32_uas - int8_uas:.2f} pt)")
     if int8_uas < UAS_THRESHOLD["de"]:
         if not force:
             print(
@@ -549,6 +544,8 @@ def main() -> int:
             "language": "de",
             "uas_dev": round(int8_uas, 2),
             "uas_dev_fp32": round(fp32_uas, 2),
+            "las_dev": round(int8_las, 2),
+            "features": "engine",
             "quantization": "int8-symmetric",
             "dataset": summary["dataset"],
             "dataset_license": "CC BY-SA 4.0",

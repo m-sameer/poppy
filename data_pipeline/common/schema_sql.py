@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
 
 REQUIRED_META_KEYS = (
     "lang",
@@ -38,7 +38,10 @@ CREATE TABLE lemmas (
     gloss             TEXT NOT NULL,
     root              TEXT,
     pattern           TEXT,
-    log_freq          REAL NOT NULL DEFAULT -10.0
+    log_freq          REAL NOT NULL DEFAULT -10.0,
+    vocalized         TEXT,
+    translit          TEXT,
+    source_mask       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_lemmas_unvoc ON lemmas(lemma_unvocalized) WHERE lemma_unvocalized IS NOT NULL;
 -- Etymology/example hydration looks lemmas up by exact lemma string;
@@ -53,7 +56,8 @@ CREATE TABLE morph_forms (
     lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
     unimorph_tags     TEXT NOT NULL,
     morphemes_json    TEXT NOT NULL,
-    score_prior       REAL NOT NULL DEFAULT 0.0
+    score_prior       REAL NOT NULL DEFAULT 0.0,
+    source_mask       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_morph_forms_surface ON morph_forms(surface_norm);
 

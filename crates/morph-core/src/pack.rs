@@ -8,14 +8,16 @@ use flate2::read::ZlibDecoder;
 use fst::Map;
 use memmap2::Mmap;
 use rusqlite::{Connection, OpenFlags};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use crate::schema::{
-    CandidateParse, EtymologyEntry, EtymologyStep, ExampleKind, Language, LiteraryExample,
-    MorphError, PackInfo, PartOfSpeech,
+    CandidateParse, EtymologyEntry, EtymologyStep, Evidence, ExampleKind, Language,
+    LiteraryExample, MorphError, Origin, PackInfo, PartOfSpeech,
 };
 
-pub const EXPECTED_SCHEMA_VERSION: &str = "1.1.0";
+pub const EXPECTED_SCHEMA_VERSION: &str = "1.2.0";
+/// Older schemas that still load; their rows simply carry no provenance.
+const LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
 #[derive(Debug, Clone)]
 pub struct LemmaRow {
@@ -27,6 +29,9 @@ pub struct LemmaRow {
     pub root: Option<String>,
     pub pattern: Option<String>,
     pub log_freq: f32,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
+    pub source_mask: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -44,17 +49,128 @@ pub struct MorphFormRow {
     pub unimorph_tags: String,
     pub morphemes_json: String,
     pub score_prior: f32,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
+    /// Datasets behind the lemma or this form.
+    pub source_mask: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct RawMorphemeJson {
-    #[serde(rename = "type")]
     pub mtype: String,
     pub surface: String,
-    #[serde(default)]
     pub citation: Option<String>,
-    #[serde(default)]
     pub gloss: String,
+}
+
+/// Accepts the object encoding and the compact array encoding of schema 1.2.0
+/// (`[code, surface]` or `[code, surface, gloss]`, `SPEC.md §5.2`).
+impl<'de> Deserialize<'de> for RawMorphemeJson {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Encoded {
+            Object {
+                #[serde(rename = "type")]
+                mtype: String,
+                surface: String,
+                #[serde(default)]
+                citation: Option<String>,
+                #[serde(default)]
+                gloss: String,
+            },
+            WithGloss(String, String, String),
+            WithoutGloss(String, String),
+        }
+        let (code, surface, citation, gloss) = match Encoded::deserialize(deserializer)? {
+            Encoded::Object {
+                mtype,
+                surface,
+                citation,
+                gloss,
+            } => (mtype, surface, citation, gloss),
+            Encoded::WithGloss(code, surface, gloss) => (code, surface, None, gloss),
+            Encoded::WithoutGloss(code, surface) => (code, surface, None, String::new()),
+        };
+        let mtype = match code.as_str() {
+            "S" => "Stem".to_string(),
+            "P" => "Prefix".to_string(),
+            "X" => "Suffix".to_string(),
+            _ => code,
+        };
+        Ok(Self {
+            mtype,
+            surface,
+            citation,
+            gloss,
+        })
+    }
+}
+
+impl MorphFormRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.lemma_id),
+            source_mask: self.source_mask,
+        }
+    }
+
+    /// Stored segmentation of this form; empty when the pack stores none.
+    pub fn stored_morphemes(&self) -> Result<Vec<RawMorphemeJson>, MorphError> {
+        if self.morphemes_json.is_empty() || self.morphemes_json == "[]" {
+            return Ok(Vec::new());
+        }
+        let mut morphemes: Vec<RawMorphemeJson> = serde_json::from_str(&self.morphemes_json)
+            .map_err(|e| MorphError::Internal {
+                message: format!("invalid morphemes_json for '{}': {e}", self.surface_norm),
+            })?;
+        for morpheme in &mut morphemes {
+            // Compact rows omit a stem gloss that just repeats the lemma's short gloss.
+            if morpheme.gloss.is_empty() && morpheme.mtype == "Stem" {
+                let clause = self.gloss.split([',', ';']).next().unwrap_or("").trim();
+                morpheme.gloss = if clause.is_empty() {
+                    self.lemma.clone()
+                } else {
+                    clause.chars().take(32).collect()
+                };
+            }
+        }
+        Ok(morphemes)
+    }
+
+    pub fn parse_base(&self, language: Language, evidence: Evidence) -> CandidateParse {
+        CandidateParse {
+            vocalized: self.vocalized.clone(),
+            translit: self.translit.clone(),
+            ..CandidateParse::base(language, evidence, self.origin())
+        }
+    }
+}
+
+impl ArabicStemRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.lemma_id),
+            source_mask: self.source_mask,
+        }
+    }
+}
+
+impl LemmaRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.id),
+            source_mask: self.source_mask,
+        }
+    }
+
+    pub fn parse_base(&self, language: Language, evidence: Evidence) -> CandidateParse {
+        CandidateParse {
+            vocalized: self.vocalized.clone(),
+            translit: self.translit.clone(),
+            ..CandidateParse::base(language, evidence, self.origin())
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -84,6 +200,7 @@ pub struct ArabicStemRow {
     pub unimorph_tags: String,
     pub is_broken_plural: bool,
     pub score_prior: f32,
+    pub source_mask: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -153,6 +270,9 @@ pub struct LoadedPack {
     pub arabic_tables: Option<ArabicTables>,
     pub has_etymologies: bool,
     pub has_literary_examples: bool,
+    /// The schema 1.2.0 columns `vocalized`, `translit` and `source_mask` exist.
+    has_provenance: bool,
+    dataset_names: Vec<String>,
     /// Optional int8 dependency parser (`syntax.bin`, S1). Loaded at pack
     /// open; a corrupt component fails the pack load (never a lookup).
     pub syntax: Option<crate::syntax::model::SyntaxModel>,
@@ -215,7 +335,9 @@ impl LoadedPack {
                 lang: lang_code.clone(),
                 reason: "pack_meta missing 'schema_version'".to_string(),
             })?;
-        if schema_version != EXPECTED_SCHEMA_VERSION && schema_version != "1.0.0" {
+        if schema_version != EXPECTED_SCHEMA_VERSION
+            && !LEGACY_SCHEMA_VERSIONS.contains(&schema_version.as_str())
+        {
             return Err(MorphError::SchemaMismatch {
                 expected: EXPECTED_SCHEMA_VERSION.to_string(),
                 found: schema_version.clone(),
@@ -233,6 +355,12 @@ impl LoadedPack {
                     lang: lang_code.clone(),
                     reason: "pack_meta missing 'licenses_summary'".to_string(),
                 })?;
+
+        let dataset_names =
+            read_dataset_names(&meta).map_err(|reason| MorphError::InvalidPack {
+                lang: lang_code.clone(),
+                reason,
+            })?;
 
         let surface_fst = mmap_fst(&pack_dir.join("surface.fst"), lang_code)?;
         let stems_fst = mmap_fst(&pack_dir.join("stems.fst"), lang_code)?;
@@ -297,8 +425,20 @@ impl LoadedPack {
             arabic_tables,
             has_etymologies,
             has_literary_examples,
+            has_provenance: schema_version == EXPECTED_SCHEMA_VERSION,
+            dataset_names,
             syntax,
         })
+    }
+
+    /// Names of the datasets set in `mask`, in pack order.
+    pub fn source_names(&self, mask: u32) -> Vec<String> {
+        self.dataset_names
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| mask.checked_shr(*bit as u32).unwrap_or(0) & 1 == 1)
+            .map(|(_, name)| name.clone())
+            .collect()
     }
 
     #[inline]
@@ -336,9 +476,10 @@ impl LoadedPack {
         };
 
         for parse in parses {
-            let Some(lid) =
+            // The row the analyzer read is exact; spelling alone cannot tell homographs apart.
+            let Some(lid) = parse.origin.lemma_id.or_else(|| {
                 self.lemma_id_cached(&conn, &parse.lemma, parse.lemma_unvocalized.as_deref())
-            else {
+            }) else {
                 continue;
             };
 
@@ -417,10 +558,15 @@ impl LoadedPack {
             message: "SQLite mutex poisoned".to_string(),
         })?;
         let mut stmt = conn
-            .prepare_cached(
-                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq \
-                 FROM lemmas WHERE id = ?1",
-            )
+            .prepare_cached(if self.has_provenance {
+                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, \
+                            vocalized, translit, source_mask \
+                     FROM lemmas WHERE id = ?1"
+            } else {
+                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, \
+                            NULL, NULL, 0 \
+                     FROM lemmas WHERE id = ?1"
+            })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
@@ -442,6 +588,9 @@ impl LoadedPack {
                 root: row.get(5).unwrap_or(None),
                 pattern: row.get(6).unwrap_or(None),
                 log_freq: row.get::<_, f64>(7).unwrap_or(-10.0) as f32,
+                vocalized: row.get(8).unwrap_or(None),
+                translit: row.get(9).unwrap_or(None),
+                source_mask: row.get(10).unwrap_or(0),
             }))
         } else {
             Ok(None)
@@ -464,14 +613,23 @@ impl LoadedPack {
             message: "SQLite mutex poisoned".to_string(),
         })?;
         let mut stmt = conn
-            .prepare_cached(
+            .prepare_cached(if self.has_provenance {
                 "SELECT mf.id, mf.surface_norm, mf.lemma_id, l.lemma, l.lemma_unvocalized, \
-                        l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                        mf.unimorph_tags, mf.morphemes_json, mf.score_prior \
-                 FROM morph_forms mf \
-                 JOIN lemmas l ON l.id = mf.lemma_id \
-                 WHERE mf.surface_norm = ?1",
-            )
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            mf.unimorph_tags, mf.morphemes_json, mf.score_prior, \
+                            l.vocalized, l.translit, l.source_mask | mf.source_mask \
+                     FROM morph_forms mf \
+                     JOIN lemmas l ON l.id = mf.lemma_id \
+                     WHERE mf.surface_norm = ?1"
+            } else {
+                "SELECT mf.id, mf.surface_norm, mf.lemma_id, l.lemma, l.lemma_unvocalized, \
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            mf.unimorph_tags, mf.morphemes_json, mf.score_prior, \
+                            NULL, NULL, 0 \
+                     FROM morph_forms mf \
+                     JOIN lemmas l ON l.id = mf.lemma_id \
+                     WHERE mf.surface_norm = ?1"
+            })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
@@ -492,6 +650,9 @@ impl LoadedPack {
                     unimorph_tags: row.get(10)?,
                     morphemes_json: row.get(11)?,
                     score_prior: row.get::<_, f64>(12)? as f32,
+                    vocalized: row.get(13)?,
+                    translit: row.get(14)?,
+                    source_mask: row.get(15)?,
                 })
             })
             .map_err(|e| MorphError::Internal {
@@ -518,14 +679,23 @@ impl LoadedPack {
             message: "SQLite mutex poisoned".to_string(),
         })?;
         let mut stmt = conn
-            .prepare_cached(
+            .prepare_cached(if self.has_provenance {
                 "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
-                        l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                        s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, s.score_prior \
-                 FROM arabic_stems s \
-                 JOIN lemmas l ON l.id = s.lemma_id \
-                 WHERE s.surface_norm = ?1",
-            )
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, \
+                            s.score_prior, l.source_mask \
+                     FROM arabic_stems s \
+                     JOIN lemmas l ON l.id = s.lemma_id \
+                     WHERE s.surface_norm = ?1"
+            } else {
+                "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, \
+                            s.score_prior, 0 \
+                     FROM arabic_stems s \
+                     JOIN lemmas l ON l.id = s.lemma_id \
+                     WHERE s.surface_norm = ?1"
+            })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
@@ -548,6 +718,7 @@ impl LoadedPack {
                     unimorph_tags: row.get(12)?,
                     is_broken_plural: row.get::<_, i64>(13)? != 0,
                     score_prior: row.get::<_, f64>(14)? as f32,
+                    source_mask: row.get(15)?,
                 })
             })
             .map_err(|e| MorphError::Internal {
@@ -610,6 +781,25 @@ fn read_pack_meta(conn: &Connection) -> Result<HashMap<String, String>, rusqlite
         map.insert(k, v);
     }
     Ok(map)
+}
+
+fn read_dataset_names(meta: &HashMap<String, String>) -> Result<Vec<String>, String> {
+    #[derive(Deserialize)]
+    struct Dataset {
+        #[serde(default)]
+        id: String,
+        #[serde(default)]
+        name: String,
+    }
+    let raw = meta
+        .get("datasets_json")
+        .ok_or("pack_meta missing 'datasets_json'")?;
+    let datasets: Vec<Dataset> =
+        serde_json::from_str(raw).map_err(|e| format!("invalid datasets_json: {e}"))?;
+    Ok(datasets
+        .into_iter()
+        .map(|d| if d.name.is_empty() { d.id } else { d.name })
+        .collect())
 }
 
 fn mmap_fst(path: &Path, lang_code: &str) -> Result<Map<Mmap>, MorphError> {
