@@ -155,22 +155,14 @@ public struct ReadingView: View {
                 }
                 if let root = parse.root {
                     HStack(spacing: 24) {
-                        labelled("Root", root, parse.language)
+                        LabelledForm(label: "Root", value: root, language: parse.language)
                         if let pattern = parse.pattern {
-                            labelled("Pattern", pattern, parse.language)
+                            LabelledForm(label: "Pattern", value: pattern, language: parse.language)
                         }
                     }
                 }
             }
         }
-    }
-
-    private func labelled(_ label: String, _ value: String, _ language: Language) -> some View {
-        HStack(spacing: 6) {
-            Text(label).foregroundColor(ReadingColor.quiet)
-            ScriptText(value, language, 20, weight: .bold)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -322,7 +314,17 @@ private struct SentencePanel: View {
         VStack(alignment: .leading, spacing: 4) {
             FlowLayout(spacing: 0, isRightToLeft: BiDiFormatting.isRTL(reading.language)) {
                 ForEach(Array(reading.tokens.enumerated()), id: \.offset) { index, token in
-                    word(token, index, size, line: line(under: index, current))
+                    Button { onSelectToken(index) } label: {
+                        SentenceWord(
+                            text: token.surface,
+                            language: reading.language,
+                            size: size,
+                            selected: index == reading.selectedTokenIndex,
+                            link: link(of: index, current)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(index == reading.selectedTokenIndex ? .isSelected : [])
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
@@ -338,42 +340,48 @@ private struct SentencePanel: View {
         .background(ReadingColor.panel)
     }
 
-    private enum Line { case none, solid, dotted }
-
-    /// Solid: the word the current one belongs to. Dotted: words that belong to it.
-    private func line(under index: Int, _ current: DependencyArc?) -> Line {
-        if index == reading.selectedTokenIndex { return .none }
-        if let current, !current.isRoot, current.headIndex == index { return .solid }
+    private func link(of index: Int, _ current: DependencyArc?) -> WordLink? {
+        if index == reading.selectedTokenIndex { return nil }
+        if let current, !current.isRoot, current.headIndex == index { return .head }
         let belongs = reading.arcs.contains {
             $0.dependentIndex == index && !$0.isRoot && $0.headIndex == reading.selectedTokenIndex
         }
-        return belongs ? .dotted : .none
+        return belongs ? .dependent : nil
     }
+}
 
-    private func word(_ token: TokenAnalysis, _ index: Int, _ size: CGFloat, line: Line) -> some View {
-        let selected = index == reading.selectedTokenIndex
-        return Button { onSelectToken(index) } label: {
-            ScriptText(token.surface, reading.language, size)
-                .foregroundColor(selected ? ReadingColor.onCurrent : ReadingColor.text)
-                .padding(.horizontal, 6)
-                .frame(minHeight: ReadingLayout.target)
-                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? ReadingColor.current : .clear))
-                .overlay(alignment: .bottom) {
-                    if line != .none {
-                        Underline()
-                            .stroke(
-                                ReadingColor.link,
-                                style: StrokeStyle(lineWidth: 2, dash: line == .dotted ? [2, 3] : [])
-                            )
-                            .frame(height: 2)
-                            .padding(.horizontal, 6)
-                            .padding(.bottom, 3)
-                    }
+/// How a word is linked to the current one: `head` is what it belongs to,
+/// a `dependent` belongs to it.
+enum WordLink { case head, dependent }
+
+/// A word of the sentence: filled when current, a solid line under its head,
+/// dots under its dependents.
+struct SentenceWord: View {
+    let text: String
+    let language: Language
+    let size: CGFloat
+    var selected = false
+    var link: WordLink?
+
+    var body: some View {
+        ScriptText(text, language, size)
+            .foregroundColor(selected ? ReadingColor.onCurrent : ReadingColor.text)
+            .padding(.horizontal, 6)
+            .frame(minHeight: ReadingLayout.target)
+            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? ReadingColor.current : .clear))
+            .overlay(alignment: .bottom) {
+                if let link {
+                    Underline()
+                        .stroke(
+                            ReadingColor.link,
+                            style: StrokeStyle(lineWidth: 2, dash: link == .dependent ? [2, 3] : [])
+                        )
+                        .frame(height: 2)
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 3)
                 }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            .contentShape(Rectangle())
     }
 }
 
@@ -386,7 +394,21 @@ private struct Underline: Shape {
     }
 }
 
-private struct PartCell: View {
+struct LabelledForm: View {
+    let label: String
+    let value: String
+    let language: Language
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(label).foregroundColor(ReadingColor.quiet)
+            ScriptText(value, language, 20, weight: .bold)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct PartCell: View {
     let part: WordPart
     let language: Language
 

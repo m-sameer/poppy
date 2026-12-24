@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -64,50 +65,50 @@ fun PoppyShell(
     onPage: (AppPage) -> Unit,
     otherPage: @Composable (AppPage) -> Unit = {},
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
-    ) {
-        if (session.page == AppPage.READ) {
-            ReadingTop(session, openness)
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
+    // Surface sets the text colour along with the background. A plain background
+    // leaves text black in the dark theme.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize()) {
             if (session.page == AppPage.READ) {
-                val scroll = rememberScrollState(session.scroll)
-                LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { session.scroll = it } }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scroll),
-                ) {
-                    ReadingView(session, showCodes)
-                }
-            } else {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                ) {
-                    otherPage(session.page)
+                ReadingTop(session, openness)
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (session.page == AppPage.READ) {
+                    val scroll = rememberScrollState(session.scroll)
+                    LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { session.scroll = it } }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll),
+                    ) {
+                        ReadingView(session, showCodes)
+                    }
+                } else {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                    ) {
+                        otherPage(session.page)
+                    }
                 }
             }
-        }
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-            AppPage.entries.forEach { page ->
-                NavigationBarItem(
-                    selected = session.page == page,
-                    onClick = { onPage(page) },
-                    icon = { Icon(painterResource(page.icon()), contentDescription = null) },
-                    label = { Text(page.label) },
-                )
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                AppPage.entries.forEach { page ->
+                    NavigationBarItem(
+                        selected = session.page == page,
+                        onClick = { onPage(page) },
+                        icon = { Icon(painterResource(page.icon()), contentDescription = null) },
+                        label = { Text(page.label) },
+                    )
+                }
             }
         }
     }

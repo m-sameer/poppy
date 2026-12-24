@@ -23,9 +23,10 @@ struct PoppyRootView: View {
             .tabItem { Label("Languages", systemImage: "globe") }
 
             ScrollView {
-                ReadingGuide(lookUp: [
-                    "Type or paste a word or a sentence on the Read page.",
-                    "In other apps, select text, tap Share and choose Poppy.",
+                ReadingGuide(steps: [
+                    "In any app, select a word or a sentence.",
+                    "Tap Share and choose Poppy.",
+                    "Or type or paste it on the Read page.",
                 ])
             }
             .background(ReadingColor.page)

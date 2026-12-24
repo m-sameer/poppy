@@ -183,6 +183,9 @@ fn object(code: &str) -> Option<&'static str> {
 /// Glosses that are already words are returned without their bracketed codes.
 pub fn part_label(gloss: &str) -> String {
     let gloss = gloss.trim();
+    if gloss.is_empty() {
+        return String::new();
+    }
     if let Some(code) = gloss.strip_prefix("poss_pron_") {
         if let Some(word) = possessive(&code.to_uppercase()) {
             return word.to_string();
@@ -375,6 +378,7 @@ mod tests {
     #[test]
     fn part_glosses_lose_their_codes() {
         for (gloss, label) in [
+            ("", ""),
             ("nsuff_fem_sg", "feminine ending"),
             ("nsuff_masc_pl_nom", "masculine plural"),
             ("poss_pron_3mp", "their"),

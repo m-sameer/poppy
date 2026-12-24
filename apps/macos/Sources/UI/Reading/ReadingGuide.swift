@@ -1,34 +1,79 @@
+import PoppyBridge
 import SwiftUI
 
-/// How to use Poppy and how to read what it shows. `lookUp` holds the steps
-/// that differ between the Mac and the phone.
+/// How to use Poppy. The examples are fixed pictures drawn with the reading
+/// view's own components, so the guide always looks like the real thing. Same
+/// text as Android's `QuickGuideScreen.kt`; `steps` differ per platform.
 public struct ReadingGuide: View {
-    private let lookUp: [String]
+    private let steps: [String]
+    private let otherReadings: String
 
-    public init(lookUp: [String]) {
-        self.lookUp = lookUp
+    public init(steps: [String], otherReadings: String = "Tap the one that fits.") {
+        self.steps = steps
+        self.otherReadings = otherReadings
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
+        VStack(alignment: .leading, spacing: 30) {
             topic("Look something up") {
-                ForEach(lookUp, id: \.self) { Text($0) }
-                Text("Select a whole sentence to see how its words belong together.")
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("\(index + 1)").readingFont(16, .bold).foregroundColor(ReadingColor.link)
+                        Text(step)
+                    }
+                }
             }
-            topic("Read the sentence") {
-                Text("Choose a word to read about it. The line under the sentence says what the word does.")
-                mark(ReadingColor.link, "A solid line marks the word it belongs to. Dotted lines mark the words that belong to it.")
-                Text("The Sentence tab puts every word under the one it belongs to. These links are automatic and can be wrong. For now they exist for German only.")
+            topic("See how a sentence fits together") {
+                example {
+                    HStack(spacing: 0) {
+                        SentenceWord(text: "Der", language: .de, size: 23, link: .dependent)
+                        SentenceWord(text: "Autor", language: .de, size: 23, selected: true)
+                        SentenceWord(text: "schreibt", language: .de, size: 23, link: .head)
+                    }
+                    Text("Subject of \(BiDiFormatting.isolate("schreibt"))")
+                        .foregroundColor(ReadingColor.link)
+                        .padding(6)
+                }
+                meaning("Highlighted", "The word you are reading about. Choose another word to switch.")
+                meaning("Solid line", "The word it belongs to.")
+                meaning("Dotted line", "Words that belong to it.")
+                Text("The Sentence tab shows the whole sentence this way. Only German has these links so far, and some are wrong, so check them.")
             }
-            topic("Read the parts of a word") {
-                mark(ReadingColor.current, "The part that carries the meaning.")
-                mark(ReadingColor.link, "Something added before or after it, such as “un-”, “the” or “his”.")
-                mark(ReadingColor.outline, "A sound that only joins two parts, such as the s in \(BiDiFormatting.isolate("Arbeitsvertrag")).")
-                Text("Most Arabic words are built from a root and a pattern. The root \(BiDiFormatting.isolate("ك‑ت‑ب")) is about writing. With the pattern \(BiDiFormatting.isolate("فِعَال")) it gives \(BiDiFormatting.isolate("كِتَاب")), “book”.")
+            topic("See how a word is built") {
+                example {
+                    HStack(alignment: .top, spacing: 6) {
+                        PartCell(part: WordPart(text: "Arbeit", gloss: "work", kind: .core), language: .de)
+                        PartCell(part: WordPart(text: "-s-", gloss: "Fugenlaut", kind: .link), language: .de)
+                        PartCell(part: WordPart(text: "vertrag", gloss: "contract", kind: .core), language: .de)
+                    }
+                }
+                meaning("Red line", "Carries the meaning.")
+                meaning("Blue line", "Is attached to it, like “and” or “their” below.")
+                meaning("Grey line", "Only joins two parts.")
+                example {
+                    HStack(alignment: .top, spacing: 6) {
+                        PartCell(part: WordPart(text: "و", gloss: "and", kind: .affix), language: .ar)
+                        PartCell(part: WordPart(text: "كتاب", gloss: "book", kind: .core), language: .ar)
+                        PartCell(part: WordPart(text: "هم", gloss: "their", kind: .affix), language: .ar)
+                        Spacer(minLength: 0)
+                    }
+                    .environment(\.layoutDirection, .rightToLeft)
+                    HStack(spacing: 24) {
+                        LabelledForm(label: "Root", value: "ك-ت-ب", language: .ar)
+                        LabelledForm(label: "Pattern", value: "فِعَال", language: .ar)
+                    }
+                    .padding(.top, 10)
+                }
+                Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels.")
             }
-            topic("How sure is it?") {
-                Text("Open Source under any word. “Listed” means a dictionary has it. “Built by rule” means Poppy formed it from a listed word. “Guess” means check it before you rely on it.")
-                Text("One spelling can be several words. Poppy shows the likeliest first and the rest under “It could also be”.")
+            topic("If the meaning doesn’t fit") {
+                Text("One spelling can be several words. \(BiDiFormatting.isolate("كتب")) is “books” or “he wrote”. Look under “It could also be”. \(otherReadings)")
+            }
+            topic("Before you cite it") {
+                Text("Open “Source and codes” under a word. It says where the reading comes from:")
+                meaning("Listed", "A dictionary has this form.")
+                meaning("Built by rule", "Poppy formed it from a word in a dictionary.")
+                meaning("Guess", "Check it elsewhere first.")
             }
         }
         .readingFont()
@@ -39,16 +84,24 @@ public struct ReadingGuide: View {
     }
 
     private func topic<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(title).readingFont(22).accessibilityAddTraits(.isHeader)
             content()
         }
     }
 
-    private func mark(_ color: Color, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Rectangle().fill(color).frame(width: 32, height: 3).padding(.top, 9)
-            Text(text)
+    private func example<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ReadingColor.panel, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// What a sign stands for, on its own line so it can be found at a glance.
+    private func meaning(_ sign: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(sign).readingFont(16, .semibold)
+            Text(text).foregroundColor(ReadingColor.quiet)
         }
     }
 }

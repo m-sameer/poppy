@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -160,44 +161,18 @@ private fun SentencePanel(
             FlowRow(Modifier.fillMaxWidth()) {
                 sentence.tokens.forEachIndexed { index, token ->
                     val selected = index == state.selectedTokenIndex
-                    // Solid line: the word this one belongs to. Dotted: words that belong to it.
                     val isHead = !selected && current?.isRoot == false && current.headIndex == index
                     val isChild = !selected && state.arcs.any {
                         it.dependentIndex == index && !it.isRoot && it.headIndex == state.selectedTokenIndex
                     }
-                    Box(
-                        Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) colors.tertiary else Color.Transparent)
-                            .selectable(selected, role = Role.Tab) { session.selectToken(index) }
-                            .drawBehind {
-                                if (isHead || isChild) {
-                                    val y = this.size.height - 5.dp.toPx()
-                                    val inset = 6.dp.toPx()
-                                    drawLine(
-                                        color = colors.primary,
-                                        start = Offset(inset, y),
-                                        end = Offset(this.size.width - inset, y),
-                                        strokeWidth = 2.dp.toPx(),
-                                        pathEffect = if (isChild) {
-                                            PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
-                                        } else {
-                                            null
-                                        },
-                                    )
-                                }
-                            }
-                            .padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ScriptText(
-                            token.surface,
-                            language,
-                            size,
-                            color = if (selected) colors.onTertiary else colors.onSurface,
-                        )
-                    }
+                    SentenceWord(
+                        token.surface,
+                        language,
+                        size,
+                        selected,
+                        link = if (isHead) WordLink.HEAD else if (isChild) WordLink.DEPENDENT else null,
+                        modifier = Modifier.selectable(selected, role = Role.Tab) { session.selectToken(index) },
+                    )
                 }
             }
         }
@@ -213,6 +188,45 @@ private fun SentencePanel(
         )
     }
 }
+
+/** How a word is linked to the current one: [HEAD] is what it belongs to, [DEPENDENT] belongs to it. */
+internal enum class WordLink { HEAD, DEPENDENT }
+
+/** A word of the sentence: filled when current, a solid line under its head, dots under its dependents. */
+@Composable
+internal fun SentenceWord(
+    text: String,
+    language: Language,
+    size: Float,
+    selected: Boolean,
+    link: WordLink?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) colors.tertiary else Color.Transparent)
+            .then(modifier)
+            .drawBehind { link?.let { linkLine(it, colors.primary, this.size.height - 5.dp.toPx(), 6.dp.toPx()) } }
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        ScriptText(text, language, size, color = if (selected) colors.onTertiary else colors.onSurface)
+    }
+}
+
+internal fun DrawScope.linkLine(link: WordLink, color: Color, y: Float, inset: Float) = drawLine(
+    color = color,
+    start = Offset(inset, y),
+    end = Offset(size.width - inset, y),
+    strokeWidth = 2.dp.toPx(),
+    pathEffect = when (link) {
+        WordLink.HEAD -> null
+        WordLink.DEPENDENT -> PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
+    },
+)
 
 private fun roleLine(arc: DependencyArc, sentence: SentenceAnalysisResponse): String =
     if (arc.isRoot) {
@@ -391,7 +405,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PartCell(part: WordPart, language: Language) {
+internal fun PartCell(part: WordPart, language: Language) {
     val colors = MaterialTheme.colorScheme
     val line = when (part.kind) {
         WordPart.Kind.CORE -> colors.tertiary
@@ -419,7 +433,7 @@ private fun PartCell(part: WordPart, language: Language) {
 }
 
 @Composable
-private fun Labelled(label: String, value: String, language: Language) {
+internal fun Labelled(label: String, value: String, language: Language) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScriptText(value, language, 20f, weight = FontWeight.Bold)
@@ -522,7 +536,7 @@ private fun SentenceTab(
 }
 
 @Composable
-private fun InDirectionOf(language: Language, content: @Composable () -> Unit) {
+internal fun InDirectionOf(language: Language, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalLayoutDirection provides BiDiFormatting.layoutDirectionFor(language),
         content = content,
@@ -531,7 +545,7 @@ private fun InDirectionOf(language: Language, content: @Composable () -> Unit) {
 
 /** Text in the studied language: right font and line height, isolated from its surroundings. */
 @Composable
-private fun ScriptText(
+internal fun ScriptText(
     text: String,
     language: Language,
     size: Float,

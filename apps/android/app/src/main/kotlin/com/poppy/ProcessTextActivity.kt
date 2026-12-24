@@ -43,7 +43,6 @@ import com.poppy.ui.PoppyShell
 import com.poppy.ui.PoppyTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -76,7 +75,6 @@ class ProcessTextActivity : ComponentActivity() {
                 PopupSheet(
                     session = app.session,
                     showCodes = settings.showUniMorphTags,
-                    delayMs = settings.popupDelayMs,
                     onOpenApp = ::openApp,
                     onDismissed = ::finish,
                 )
@@ -115,7 +113,6 @@ private const val SCRIM_ALPHA = 0.4f
 private fun PopupSheet(
     session: ReadingSession,
     showCodes: Boolean,
-    delayMs: Int,
     onOpenApp: () -> Unit,
     onDismissed: () -> Unit,
 ) {
@@ -149,7 +146,6 @@ private fun PopupSheet(
         }
 
         LaunchedEffect(sheet) {
-            if (delayMs > 0) delay(delayMs.toLong())
             // A finger that catches the sheet on its way up interrupts the opening. Until
             // it has arrived once it still counts as hidden, so finish opening it.
             while (sheet.currentValue == SheetValue.Hidden && !closing) {
