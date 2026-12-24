@@ -1,6 +1,7 @@
 package com.poppy.bridge
 
 import com.poppy.bridge.generated.AnalysisResponse
+import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.MorphEngine
 import com.poppy.bridge.generated.PackInfo
@@ -40,6 +41,8 @@ class MorphEngineBridge(packsDir: String) : AutoCloseable {
         languageHint: Language? = null,
         maxParsesPerToken: UByte = 5u,
     ): SentenceAnalysisResponse = engine.analyzeSentence(text, languageHint, maxParsesPerToken)
+
+    fun classicalArticles(root: String): List<ClassicalArticle> = engine.classicalArticles(root)
 
     override fun close() {
         engine.close()

@@ -203,12 +203,12 @@ print(build_performance_table())
 | :--- | :---: | ---: | ---: | :---: |
 | **German** (`de.pack`) | **37.93 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
 | **English** (`en.pack`) | **37.30 MB** | 90,000 | 240,622 | 38.9 µs |
-| **Arabic** (`ar.pack`) | **23.08 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Arabic** (`ar.pack`) | **29.08 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **9.20 MB** | 30,106 | 40,292 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: cKuKgU2qn+)-->
+<!--[[[end]]] (sum: FEeCpljNnz)-->
 
 ---
 
@@ -236,12 +236,12 @@ print(build_pack_stats_table())
 | :--- | :---: | :---: | ---: | ---: | ---: |
 | **German** (`de.pack`) | `1.2.0` | **37.93 MB** | 80,356 | 17,065 | 5,658 |
 | **English** (`en.pack`) | `1.2.0` | **37.30 MB** | 90,000 | 19,592 | 16,219 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **23.08 MB** | 36,753 | 9,268 | 5,593 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **29.08 MB** | 36,753 | 9,268 | 5,593 |
 | **Persian** (`fa.pack`) | `1.2.0` | **9.20 MB** | 30,106 | 12,475 | 4,227 |
 | **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: iIupXodtUi)-->
+<!--[[[end]]] (sum: D3n51tknG7)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')
@@ -252,7 +252,7 @@ print(build_licenses_table())
 | :--- | :--- | :--- |
 | **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model, Universal Dependencies v2.14 German-GSD (train), Universal Dependencies v2.14 German-GSD (dev), Universal Dependencies v2.14 German-GSD (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
 | **English (`en`)** | UniMorph English (eng), Kaikki.org English Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
-| **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
+| **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract), Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
 | **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
 | **Urdu (`ur`)** | Kaikki.org Urdu Wiktionary (wiktextract), UniMorph Urdu (urd), Apertium Urdu Monodix (apertium-urd) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
-<!--[[[end]]] (sum: Mks2N7f6py)-->
+<!--[[[end]]] (sum: Qf03HTM23M)-->

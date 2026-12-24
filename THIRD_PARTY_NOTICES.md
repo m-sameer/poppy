@@ -18,6 +18,7 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | Arabic (`ar`) | Apertium `apertium-ara` | GPL-3.0 | Apertium Project (`apertium/apertium-ara`) |
 | Arabic (`ar`) | UniMorph `ara` | CC BY-SA 3.0 | UniMorph Project (`unimorph/ara`) |
 | Arabic (`ar`) | Kaikki.org Arabic Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Arabic (`ar`) | Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān | Public domain texts; digital copy GPL-3.0 | Ibn Fāris, al-Jawharī, al-Rāghib al-Iṣfahānī; copy from `wizsk/arabic_lexicons` |
 | Persian (`fa`) | Hazm (`verbs.dat`, `words.dat`) | MIT | Roshan Research / Sobhe (`roshan-research/hazm`) |
 | Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |
 | Persian (`fa`) | UniMorph `fas` | CC BY-SA 3.0 | UniMorph Project (`unimorph/fas`) |

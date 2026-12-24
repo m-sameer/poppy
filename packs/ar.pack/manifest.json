@@ -2,8 +2,8 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-23T23:14:08Z",
-  "total_bytes": 24204580,
+  "built_at": "2026-12-24T01:27:40Z",
+  "total_bytes": 30496560,
   "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
   "datasets": [
     {
@@ -45,16 +45,26 @@
       "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
       "sha256": "b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3",
       "size_bytes": 72370936
+    },
+    {
+      "id": "classical-arabic",
+      "name": "Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
+      "url": "https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+      "pinned_ref": "c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
+      "license": "GPL-3.0",
+      "attribution": "Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
+      "sha256": "cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
+      "size_bytes": 47673651
     }
   ],
   "files": {
     "LICENSE-ar.txt": {
-      "size_bytes": 2006,
-      "sha256": "972526cc8e87528168e244b36d37db0cc3abb7e076360f02c4b2c84e49b99e41"
+      "size_bytes": 2530,
+      "sha256": "62fcbb0ce0523c9517e30f67c308f097db259873052a43f54f7d46cdc5b4c404"
     },
     "lexicon.db": {
-      "size_bytes": 23851008,
-      "sha256": "455fa384b56b4ea213af938bb2f39ffa31eb1d06ebce18431ce3bc140fbefa76"
+      "size_bytes": 30142464,
+      "sha256": "470284c72ee9e16833dc6d0762758135f84dcef1df65bf40c934ee1dfa7245bc"
     },
     "stems.fst": {
       "size_bytes": 285020,

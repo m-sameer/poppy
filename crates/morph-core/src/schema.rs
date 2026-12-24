@@ -252,6 +252,16 @@ impl ExampleKind {
     }
 }
 
+/// What a medieval Arabic dictionary says about a root (`SPEC.md §5.2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassicalArticle {
+    pub title: String,
+    /// Author and year of death.
+    pub author: String,
+    /// Arabic text; lines are separated by `\n`.
+    pub text: String,
+}
+
 /// Offline literary example / couplet / idiom hydrated from `literary_examples` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiteraryExample {

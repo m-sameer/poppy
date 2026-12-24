@@ -11,8 +11,8 @@ use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Deserializer};
 
 use crate::schema::{
-    CandidateParse, EtymologyEntry, EtymologyStep, Evidence, ExampleKind, Language,
-    LiteraryExample, MorphError, Origin, PackInfo, PartOfSpeech,
+    CandidateParse, ClassicalArticle, EtymologyEntry, EtymologyStep, Evidence, ExampleKind,
+    Language, LiteraryExample, MorphError, Origin, PackInfo, PartOfSpeech,
 };
 
 pub const EXPECTED_SCHEMA_VERSION: &str = "1.2.0";
@@ -270,6 +270,7 @@ pub struct LoadedPack {
     pub arabic_tables: Option<ArabicTables>,
     pub has_etymologies: bool,
     pub has_literary_examples: bool,
+    has_classical: bool,
     /// The schema 1.2.0 columns `vocalized`, `translit` and `source_mask` exist.
     has_provenance: bool,
     dataset_names: Vec<String>,
@@ -380,6 +381,7 @@ impl LoadedPack {
 
         let has_etymologies = table_exists(&conn, "etymologies");
         let has_literary_examples = table_exists(&conn, "literary_examples");
+        let has_classical = table_exists(&conn, "classical_articles");
 
         // Optional int8 dependency parser (S1). A present-but-corrupt
         // component fails the pack load; a missing one simply disables syntax.
@@ -425,6 +427,7 @@ impl LoadedPack {
             arabic_tables,
             has_etymologies,
             has_literary_examples,
+            has_classical,
             has_provenance: schema_version == EXPECTED_SCHEMA_VERSION,
             dataset_names,
             syntax,
@@ -551,6 +554,47 @@ impl LoadedPack {
             cache.insert(key, resolved.clone());
         }
         resolved
+    }
+
+    /// Medieval dictionary articles on `root` (`ك-ت-ب`), in pack order.
+    pub fn classical_articles(&self, root: &str) -> Result<Vec<ClassicalArticle>, MorphError> {
+        if !self.has_classical {
+            return Ok(Vec::new());
+        }
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("classical_articles lookup failed for '{root}': {e}"),
+        };
+        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
+            message: "SQLite mutex poisoned".to_string(),
+        })?;
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT a.title, a.author, a.text_z FROM classical_roots r \
+                 JOIN classical_articles a ON a.id = r.article_id \
+                 WHERE r.root = ?1 ORDER BY a.id",
+            )
+            .map_err(failed)?;
+        let rows = stmt
+            .query_map([root], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Vec<u8>>(2)?,
+                ))
+            })
+            .map_err(failed)?;
+        rows.map(|row| {
+            let (title, author, text_z) = row.map_err(failed)?;
+            let text = inflate_zlib(&text_z).ok_or_else(|| MorphError::Internal {
+                message: format!("corrupt article on '{root}' in {title}"),
+            })?;
+            Ok(ClassicalArticle {
+                title,
+                author,
+                text,
+            })
+        })
+        .collect()
     }
 
     pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {

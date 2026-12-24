@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Classical dictionaries for Arabic**: under each word, what Maqāyīs al-Lugha, al-Ṣiḥāḥ and Mufradāt Alfāẓ al-Qurʾān say about its root. Covers 93% of the Arabic words that have a root. CLI: `morph-cli root ك-ت-ب`.
 - **Evidence labels and sources**: every reading says whether it is listed in a source, built by rule, or a guess, and names its datasets (CLI, macOS, Android, iOS).
 - **Typed vowels count**: short vowels, sukun, shadda and Arabic hamza rank the matching reading first (`عِلْم` "knowledge", `عَلَم` "banner"; Persian `گِل` "clay", `گُل` "flower"). Contradicted readings stay visible.
 - **Persian and Urdu homographs** with different etymologies are separate entries, with vocalization and romanization where Wiktionary has them. A final kasra (`کتابِ`) is read as ezafe.

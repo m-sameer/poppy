@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -26,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,25 +39,27 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.poppy.ReadingSession
 import com.poppy.ReadingTab
 import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.SentenceAnalysisResponse
@@ -375,6 +380,8 @@ private fun WordTab(
             }
         }
 
+        parse.root?.takeIf { parse.language == Language.AR }?.let { ClassicalSection(session, it) }
+
         Column {
             Box(
                 Modifier
@@ -399,6 +406,56 @@ private fun WordTab(
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Medieval dictionaries on the word's root. The articles are long, so each opens on tap. */
+@Composable
+private fun ClassicalSection(session: ReadingSession, root: String) {
+    val colors = MaterialTheme.colorScheme
+    val result by produceState<Result<List<ClassicalArticle>>?>(null, root) {
+        value = session.classicalArticles(root)
+    }
+    val articles = result?.getOrNull().orEmpty()
+    val error = result?.exceptionOrNull()
+    if (articles.isEmpty() && error == null) return
+    Section("Classical dictionaries") {
+        if (error != null) {
+            Text("These couldn’t be opened: ${error.message ?: error}", color = colors.onSurfaceVariant)
+            return@Section
+        }
+        Text(withScript("In Arabic, on the root ", root, Language.AR), color = colors.onSurfaceVariant)
+        Column {
+            articles.forEach { article ->
+                val open = session.openArticle == article.title
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { session.openArticle = if (open) null else article.title }
+                        .semantics { stateDescription = if (open) "Open" else "Closed" }
+                        .heightIn(min = 52.dp)
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(article.title, color = colors.primary, fontWeight = FontWeight.SemiBold)
+                        Text(article.author, fontSize = 14.sp, color = colors.onSurfaceVariant)
+                    }
+                    Text(if (open) "Hide" else "Read", color = colors.primary)
+                }
+                if (open) {
+                    InDirectionOf(Language.AR) {
+                        SelectionContainer {
+                            Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                                article.text.lines().forEach { ScriptText(it, Language.AR, 19f) }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
             }
         }
     }

@@ -32,3 +32,10 @@ open-source linguistic resources:
   Pinned Ref:  kaikki.org-rolling-2026
   SHA-256:     b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3
   Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān (classical-arabic)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip
+  Pinned Ref:  c716f2230283cd0ce5d8ecd8f0ccee3015c10733
+  SHA-256:     cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d
+  Attribution: Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons

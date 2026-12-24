@@ -214,3 +214,23 @@ fn german_parts_are_real_words() {
         assert_eq!(got, parts, "{word}");
     }
 }
+
+#[test]
+fn classical_dictionaries_explain_the_root_of_an_arabic_word() {
+    let engine = open_test_engine();
+    let response = engine
+        .analyze("وبكتابهم", Some(Language::Ar), 5)
+        .expect("analyze ar");
+    let root = response.parses[0].root.as_deref().expect("root");
+    let articles = engine.classical_articles(root).expect("articles");
+    let titles: Vec<&str> = articles.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Maqāyīs al-Lugha", "al-Ṣiḥāḥ", "Mufradāt Alfāẓ al-Qurʾān"]
+    );
+    for article in &articles {
+        assert!(article.text.chars().count() > 200, "{}", article.title);
+        assert!(!article.text.contains("[["), "{}", article.title);
+    }
+    assert!(engine.classical_articles("ء-ء-ء").expect("none").is_empty());
+}

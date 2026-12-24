@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.MorphException
 import com.poppy.capture.CapturedText
 import com.poppy.storage.PackStorageException
@@ -44,6 +45,9 @@ class ReadingSession(
     var page by mutableStateOf(AppPage.READ)
     var tab by mutableStateOf(ReadingTab.WORD)
     var showSources by mutableStateOf(false)
+
+    /** Title of the classical dictionary that is open; stays open from word to word. */
+    var openArticle by mutableStateOf<String?>(null)
     var scroll by mutableIntStateOf(0)
 
     private var job: Job? = null
@@ -54,6 +58,7 @@ class ReadingSession(
         page = AppPage.READ
         tab = ReadingTab.WORD
         showSources = false
+        openArticle = null
         scroll = 0
         state = ReadingState.Loading(captured.surface)
         job = scope.launch {
@@ -81,6 +86,16 @@ class ReadingSession(
 
     fun selectToken(index: Int) {
         (state as? ReadingState.Loaded)?.let { state = it.selectToken(index) }
+    }
+
+    /** What the medieval dictionaries say about an Arabic [root]. */
+    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> = try {
+        val engine = app.getOrOpenEngine()
+        Result.success(withContext(Dispatchers.Default) { engine.classicalArticles(root) })
+    } catch (e: MorphException) {
+        Result.failure(e)
+    } catch (e: PackStorageException) {
+        Result.failure(e)
     }
 
     private suspend fun analyzeWord(captured: CapturedText): ReadingState = try {

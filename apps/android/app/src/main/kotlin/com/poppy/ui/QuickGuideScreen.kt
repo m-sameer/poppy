@@ -80,7 +80,7 @@ fun QuickGuideContent(modifier: Modifier = Modifier) {
                     Labelled("Pattern", "فِعَال", Language.AR)
                 }
             }
-            Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels.")
+            Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
         }
 
         Topic("If the meaning doesn’t fit") {

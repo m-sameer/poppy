@@ -30,6 +30,9 @@ public final class PopupViewModel: ObservableObject {
     /// Which side of the reading is open; a new lookup starts on the word.
     @Published public var tab: ReadingTab = .word { didSet { if tab != oldValue { onResize?() } } }
     @Published public var showSources: Bool = false { didSet { if showSources != oldValue { onResize?() } } }
+    @Published public var openArticle: String? { didSet { if openArticle != oldValue { onResize?() } } }
+    /// Set by the app, which owns the engine.
+    public var classicalArticles: (String) throws -> [ClassicalArticle] = { _ in [] }
 
     private var baseLanguageCandidates: [LanguageScore] = []
     private var baseElapsedUs: UInt64 = 0
@@ -58,6 +61,7 @@ public final class PopupViewModel: ObservableObject {
         self.sentenceError = nil
         self.tab = .word
         self.showSources = false
+        self.openArticle = nil
         self.baseLanguageCandidates = response.languageCandidates
         self.baseElapsedUs = response.elapsedUs
         self.status = .loaded(response)
@@ -246,8 +250,10 @@ public struct PopupContentView: View {
                     ),
                     tab: $viewModel.tab,
                     showSources: $viewModel.showSources,
+                    openArticle: $viewModel.openArticle,
                     showCodes: settings.showUniMorphTags,
                     showDiagnostics: settings.debugMode,
+                    classicalArticles: viewModel.classicalArticles,
                     onSelectParse: { viewModel.selectParse(at: $0) },
                     onSelectToken: { viewModel.selectToken(at: $0) }
                 )

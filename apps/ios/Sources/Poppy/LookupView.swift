@@ -86,6 +86,8 @@ struct LookupView: View {
                 reading: reading,
                 tab: $viewModel.tab,
                 showSources: $viewModel.showSources,
+                openArticle: $viewModel.openArticle,
+                classicalArticles: viewModel.classicalArticles(root:),
                 onSelectParse: viewModel.selectParse,
                 onSelectToken: viewModel.selectToken
             )

@@ -54,4 +54,9 @@ public final class MorphEngineBridge: @unchecked Sendable {
             maxParses: maxParses
         )
     }
+
+    /// What the medieval dictionaries say about an Arabic root.
+    public func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try engine.classicalArticles(root: root)
+    }
 }

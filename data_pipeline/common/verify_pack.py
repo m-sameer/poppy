@@ -9,6 +9,7 @@ import struct
 import sys
 from pathlib import Path
 
+from data_pipeline.common.classical import CLASSICAL_SOURCES
 from data_pipeline.common.download import PROHIBITED_PATTERNS, sha256_file
 from data_pipeline.common.schema_sql import REQUIRED_META_KEYS, SCHEMA_VERSION
 
@@ -247,6 +248,10 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             for mat in ("AB", "BC", "AC"):
                 if mat not in ar_compat or ar_compat[mat][2] == 0:
                     raise ValueError(f"{lang.upper()} pack missing compatibility matrix '{mat}'")
+            articles = dict(conn.execute("SELECT title, COUNT(*) FROM classical_articles GROUP BY title"))
+            if set(articles) != {source.title for source in CLASSICAL_SOURCES}:
+                raise ValueError(f"ar pack must hold exactly the approved classical dictionaries, got {sorted(articles)}")
+            extra["classical_articles"] = sum(articles.values())
             extra["arabic_affixes"] = ar_affixes
             extra["arabic_stems"] = ar_stems
         else:

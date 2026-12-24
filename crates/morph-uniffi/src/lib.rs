@@ -270,6 +270,23 @@ impl From<morph_core::schema::LiteraryExample> for LiteraryExample {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ClassicalArticle {
+    pub title: String,
+    pub author: String,
+    pub text: String,
+}
+
+impl From<morph_core::schema::ClassicalArticle> for ClassicalArticle {
+    fn from(value: morph_core::schema::ClassicalArticle) -> Self {
+        Self {
+            title: value.title,
+            author: value.author,
+            text: value.text,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SentenceSplit {
     pub text: String,
     pub span: TextSpan,
@@ -626,6 +643,11 @@ impl MorphEngine {
             max_parses_per_token,
         )?;
         Ok(res.into())
+    }
+
+    pub fn classical_articles(&self, root: String) -> Result<Vec<ClassicalArticle>, MorphError> {
+        let articles = self.inner.classical_articles(&root)?;
+        Ok(articles.into_iter().map(Into::into).collect())
     }
 
     pub fn tokenize_sentence(

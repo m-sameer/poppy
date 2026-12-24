@@ -23,8 +23,8 @@ use crate::normalize::{clean_query_token, normalize_for_language};
 use crate::pack::LoadedPack;
 use crate::ranker::rank_and_dedup;
 use crate::schema::{
-    AnalysisResponse, CandidateParse, Language, MorphError, PackInfo, PartOfSpeech,
-    SentenceAnalysisResponse, SentenceSplit, TokenAnalysis, TokenSyntax,
+    AnalysisResponse, CandidateParse, ClassicalArticle, Language, MorphError, PackInfo,
+    PartOfSpeech, SentenceAnalysisResponse, SentenceSplit, TokenAnalysis, TokenSyntax,
 };
 use crate::script::{detect_script, rank_languages};
 use crate::syntax::features::LexicalFeatures;
@@ -109,6 +109,15 @@ impl Engine {
         let mut infos: Vec<PackInfo> = self.packs.values().map(|p| p.info.clone()).collect();
         infos.sort_by_key(|i| i.language.as_code());
         infos
+    }
+
+    /// Medieval dictionary articles on an Arabic root, as given in `CandidateParse::root`.
+    /// Fetched on request: they are long and most lookups never open them.
+    pub fn classical_articles(&self, root: &str) -> Result<Vec<ClassicalArticle>, MorphError> {
+        match self.packs.get(&Language::Ar) {
+            Some(pack) => pack.classical_articles(root),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// Analyze a surface token without surrounding sentence context.

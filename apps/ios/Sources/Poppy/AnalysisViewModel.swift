@@ -17,6 +17,7 @@ public final class AnalysisViewModel: ObservableObject {
     @Published public var status: Status = .idle
     @Published public var tab: ReadingTab = .word
     @Published public var showSources = false
+    @Published public var openArticle: String?
 
     /// Holds the coordinator (not a captured bridge) so the view model always uses the engine the
     /// coordinator currently has open — the engine may be re-opened from the Languages tab.
@@ -41,6 +42,7 @@ public final class AnalysisViewModel: ObservableObject {
         lookupID = lookup
         tab = .word
         showSources = false
+        openArticle = nil
         status = .loading(surface: text)
         queue.async {
             let result = Result { try Reading.lookUp(text, in: bridge, languageHint: languageHint) }
@@ -53,6 +55,10 @@ public final class AnalysisViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    public func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try coordinator.engineBridge?.classicalArticles(root: root) ?? []
     }
 
     public func selectParse(_ index: Int) {

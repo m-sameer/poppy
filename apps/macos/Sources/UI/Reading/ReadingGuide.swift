@@ -64,7 +64,7 @@ public struct ReadingGuide: View {
                     }
                     .padding(.top, 10)
                 }
-                Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels.")
+                Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
             }
             topic("If the meaning doesn’t fit") {
                 Text("One spelling can be several words. ") + .script("كتب", .ar)

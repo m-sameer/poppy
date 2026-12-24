@@ -5,6 +5,7 @@ Ingests:
 - Apertium apertium-ara (GPL-3.0)
 - UniMorph ara (CC BY-SA 3.0)
 - Kaikki.org Arabic Wiktionary (CC BY-SA 4.0 / GFDL)
+- Three medieval dictionaries (public-domain texts; digital copy GPL-3.0)
 
 Outputs packs/ar.pack/ (< 40 MB) with 3-part analyzer tables (`arabic_affixes`,
 `arabic_stems`, `arabic_compat` AB/BC/AC bitsets), `surface.fst`, and `stems.fst`.
@@ -20,6 +21,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
+from data_pipeline.common.classical import add_classical_articles
 from data_pipeline.common.download import (
     DatasetSpec,
     DownloadedDataset,
@@ -79,6 +81,18 @@ AR_DATASETS = [
         license="CC BY-SA 4.0 / GFDL",
         attribution="Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
         pinned_ref="kaikki.org-rolling-2026",
+    ),
+    # Only three medieval dictionaries are read from this file (common/classical.py).
+    DatasetSpec(
+        id="classical-arabic",
+        name="Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
+        lang="ar",
+        url="https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+        filename="arabic_lexicons_db.sqlite.zip",
+        license="GPL-3.0",
+        attribution="Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
+        pinned_ref="c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
+        sha256="cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
     ),
 ]
 
@@ -485,6 +499,10 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         stem_batch,
     )
+
+    # 3b. Medieval dictionary articles, by root
+    for title, count in add_classical_articles(conn, downloaded["classical-arabic"].path).items():
+        print(f"[ar] {title}: {count} roots")
 
     # 4. Pack AB, BC, AC compatibility bitsets
     ab_blob = _pack_bitset(len(p_cat_id), len(x_cat_id), ab_pairs)

@@ -67,6 +67,12 @@ final class ExtensionLookupViewModel: ObservableObject {
     @Published private(set) var status: Status = .idle
     @Published var tab: ReadingTab = .word
     @Published var showSources = false
+    @Published var openArticle: String?
+    private var bridge: MorphEngineBridge?
+
+    func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try bridge?.classicalArticles(root: root) ?? []
+    }
 
     func selectParse(_ index: Int) {
         guard case .loaded(var reading) = status else { return }
@@ -128,17 +134,18 @@ final class ExtensionLookupViewModel: ObservableObject {
         let surface = text.trimmingCharacters(in: .whitespacesAndNewlines)
         status = .loading
         queue.async { [weak self] in
-            let result: Result<Reading, Error>
+            let result: Result<(Reading, MorphEngineBridge), Error>
             do {
                 let bridge = try MorphEngineBridge(packsDir: PoppyPaths.resolvedPacksRoot().path)
-                result = .success(try Reading.lookUp(surface, in: bridge))
+                result = .success((try Reading.lookUp(surface, in: bridge), bridge))
             } catch {
                 result = .failure(error)
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 switch result {
-                case let .success(reading):
+                case let .success((reading, bridge)):
+                    self.bridge = bridge
                     if let top = reading.active {
                         recentLookups.record(
                             surface: reading.response.querySurface,
@@ -201,6 +208,8 @@ struct LookupExtensionRootView: View {
                         reading: reading,
                         tab: $viewModel.tab,
                         showSources: $viewModel.showSources,
+                        openArticle: $viewModel.openArticle,
+                        classicalArticles: viewModel.classicalArticles(root:),
                         onSelectParse: viewModel.selectParse,
                         onSelectToken: viewModel.selectToken
                     )

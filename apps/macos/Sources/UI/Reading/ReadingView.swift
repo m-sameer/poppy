@@ -7,9 +7,13 @@ public struct ReadingView: View {
     public let reading: Reading
     @Binding public var tab: ReadingTab
     @Binding public var showSources: Bool
+    /// Title of the classical dictionary that is open.
+    @Binding public var openArticle: String?
     public var showCodes: Bool
     /// Rank, score and lookup time, listed with the source (macOS Debug Mode).
     public var showDiagnostics: Bool
+    /// Medieval dictionary articles on an Arabic root, from morph-core.
+    public let classicalArticles: (String) throws -> [ClassicalArticle]
     public let onSelectParse: (Int) -> Void
     public let onSelectToken: (Int) -> Void
 
@@ -17,16 +21,20 @@ public struct ReadingView: View {
         reading: Reading,
         tab: Binding<ReadingTab>,
         showSources: Binding<Bool>,
+        openArticle: Binding<String?>,
         showCodes: Bool = true,
         showDiagnostics: Bool = false,
+        classicalArticles: @escaping (String) throws -> [ClassicalArticle],
         onSelectParse: @escaping (Int) -> Void,
         onSelectToken: @escaping (Int) -> Void
     ) {
         self.reading = reading
         _tab = tab
         _showSources = showSources
+        _openArticle = openArticle
         self.showCodes = showCodes
         self.showDiagnostics = showDiagnostics
+        self.classicalArticles = classicalArticles
         self.onSelectParse = onSelectParse
         self.onSelectToken = onSelectToken
     }
@@ -109,6 +117,9 @@ public struct ReadingView: View {
             }
             if let example = parse.literaryExamples.first {
                 ReadingSection(Self.title(of: example.kind)) { quotation(example, parse.language) }
+            }
+            if parse.language == .ar, let root = parse.root {
+                ClassicalSection(root: root, articles: Result { try classicalArticles(root) }, open: $openArticle)
             }
             source(parse)
         }
@@ -433,6 +444,67 @@ struct PartCell: View {
         case .affix: return ReadingColor.link
         case .link: return ReadingColor.outline
         }
+    }
+}
+
+/// Medieval dictionaries on the word's root. The articles are long, so each opens on demand.
+private struct ClassicalSection: View {
+    let root: String
+    let articles: Result<[ClassicalArticle], Error>
+    @Binding var open: String?
+
+    var body: some View {
+        switch articles {
+        case .failure(let error):
+            ReadingSection("Classical dictionaries") {
+                Text("These couldn’t be opened: \(String(describing: error))").foregroundColor(ReadingColor.quiet)
+            }
+        case .success(let articles) where !articles.isEmpty:
+            ReadingSection("Classical dictionaries") {
+                (Text("In Arabic, on the root ") + .script(root, .ar)).foregroundColor(ReadingColor.quiet)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(articles, id: \.title) { article in
+                        row(article)
+                        if open == article.title { text(of: article) }
+                        ReadingRule()
+                    }
+                }
+            }
+        case .success:
+            EmptyView()
+        }
+    }
+
+    private func row(_ article: ClassicalArticle) -> some View {
+        let isOpen = open == article.title
+        return Button { open = isOpen ? nil : article.title } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(article.title).readingFont(16, .semibold).foregroundColor(ReadingColor.link)
+                    Text(article.author).readingFont(14).foregroundColor(ReadingColor.quiet)
+                }
+                Spacer(minLength: 0)
+                Text(isOpen ? "Hide" : "Read").foregroundColor(ReadingColor.link)
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: ReadingLayout.target)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? "Open" : "Closed")
+    }
+
+    private func text(of article: ClassicalArticle) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(article.text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
+                ScriptText(String(line), .ar, 19)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+        .padding(.bottom, 14)
     }
 }
 

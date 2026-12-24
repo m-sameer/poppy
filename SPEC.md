@@ -453,6 +453,19 @@ CREATE TABLE arabic_compat (
     bitset_blob       BLOB NOT NULL
 ) WITHOUT ROWID;
 
+-- Medieval dictionary articles, by root (Arabic only; optional, schema stays 1.2.0)
+CREATE TABLE classical_articles (
+    id                INTEGER PRIMARY KEY,
+    title             TEXT NOT NULL,
+    author            TEXT NOT NULL,          -- Name and year of death
+    text_z            BLOB NOT NULL           -- zlib UTF-8; lines separated by \n
+);
+CREATE TABLE classical_roots (
+    root              TEXT NOT NULL,          -- As in lemmas.root ('ك-ت-ب')
+    article_id        INTEGER NOT NULL REFERENCES classical_articles(id),
+    PRIMARY KEY (root, article_id)
+) WITHOUT ROWID;
+
 -- Light-verb / multi-word expression patterns (Persian, Urdu, German separable verbs)
 CREATE TABLE mwe_patterns (
     id                INTEGER PRIMARY KEY,
@@ -467,6 +480,7 @@ CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
 
 **Schema 1.2.0** (the engine still loads 1.0.0 and 1.1.0 packs, without sources or vowel data):
 - `source_mask` lets every reading name its datasets. `verify_pack.py` rejects rows without a valid mask.
+- `classical_roots` is computed when the pack is built. The dictionaries spell doubled, hollow and weak roots their own way (`عد`, `دار`, `علا`); where such a spelling could belong to another root, the link is made only if the article itself uses the root's letters (`data_pipeline/common/classical.py`).
 - `morph_forms.morphemes_json` holds arrays, `[code, surface]` or `[code, surface, gloss]`, with `S` = Stem, `P` = Prefix, `X` = Suffix and any other type spelled out. A stem gloss is left out when it equals the lemma's short gloss (its first clause, at most 32 characters). An empty string means no stored segmentation. This is lossless and makes room for etymologies in the `de` and `en` packs. `arabic_affixes.morphemes_json` keeps the object form.
 - In `fa` and `ur`, words that share a spelling and POS but not an etymology (`گل` *gol* "flower", *gel* "clay") have separate `lemmas` rows. Only their citation forms are listed for each; inflected forms stay with the first.
 
@@ -642,6 +656,9 @@ impl MorphEngine {
         language_hint: Option<Language>,
         max_parses: u8,
     ) -> Result<AnalysisResponse, MorphError>;
+
+    /// Medieval dictionary articles (title, author, text) on an Arabic root.
+    pub fn classical_articles(&self, root: String) -> Result<Vec<ClassicalArticle>, MorphError>;
 }
 ```
 
@@ -708,11 +725,12 @@ One layout serves every language and both the popup and the app. Android draws i
 2. **No bare numbers or codes**: match percentages and lookup times are not shown. Evidence (§3.3), notes and UniMorph codes sit under "Source and codes".
 3. **Word parts**: each part is its written letters over a short meaning, with a coloured line on top: red for the part that carries the meaning, blue for what is attached to it, grey for linking sounds. An Arabic root and pattern share the same letters, so they form **one** part; the root and pattern are named below the row. (This replaces the stacked chip pair: the pair hid the letters actually written.) The root has no `√` prefix (maintainer feedback, 2026-12-21).
 4. **Other readings** that would look identical to one already listed are left out; readings with the same word and meaning are told apart by their form.
-5. **Origin** lists ancestors only. Cognates are relatives, not ancestors, and stay in the prose.
-6. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
-7. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
-8. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
-9. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
+5. **Classical dictionaries** (Arabic, before "Source and codes"): what medieval dictionaries say about the word's root, one closed row per dictionary with author and date. Fetched on request with `classical_articles(root)`, never with a parse, because articles run to thousands of words.
+6. **Origin** lists ancestors only. Cognates are relatives, not ancestors, and stay in the prose.
+7. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
+8. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
+9. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
+10. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
 
 ### 8.4 Sentence Links (all platforms)
 
@@ -746,6 +764,7 @@ The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed 
 | **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
 | **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
 | **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
+| **Arabic (`ar`)** | **Maqāyīs al-Lugha** (Ibn Fāris, d. 1004), **al-Ṣiḥāḥ** (al-Jawharī, d. c. 1003), **Mufradāt Alfāẓ al-Qurʾān** (al-Rāghib al-Iṣfahānī, d. c. 1108), read from `wizsk/arabic_lexicons` | Articles by root, shown as "Classical dictionaries" | Texts: **public domain**; digital copy: **GPL-3.0** | Approved by the maintainer 2026-12-24. Modern editors' notes are removed. **The same file also holds modern, copyrighted dictionaries (Hans Wehr, al-Muʿāṣira, al-Ghanī, al-Wasīṭ, "al-Muḥīṭ"): these must never be ingested**; `verify_pack.py` rejects any other title |
 | **Persian (`fa`)** | **Hazm** (`roshan-research/hazm`) | Persian verb/noun lexicons & ZWNJ normalization lists | **MIT** | Permissive |
 | **Persian (`fa`)** | **Apertium `apertium-pes`** | Persian inflectional/clitic FST | **GPL-3.0** | Copyleft; isolated inside `fa.pack` |
 | **Persian (`fa`)** | **UniMorph `fas`** + **Kaikki.org `fa`** | UniMorph tags, English glosses, light verb MWEs | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack` |

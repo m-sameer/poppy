@@ -60,6 +60,7 @@ fn main() -> ExitCode {
         "analyze" => cmd_analyze(&args[1..]),
         "sentence" => cmd_sentence(&args[1..]),
         "info" => cmd_info(&args[1..]),
+        "root" => cmd_root(&args[1..]),
         "syntax-features" => cmd_syntax_features(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
@@ -80,9 +81,38 @@ fn print_usage() {
          morph-cli info --packs <DIR>\n  \
          morph-cli analyze --packs <DIR> [--lang <CODE>] [--context <TEXT>] [--max <K>] [--json] <SURFACE>\n  \
          morph-cli sentence --packs <DIR> [--lang <CODE>] [--max <K>] [--json] <TEXT>\n  \
+         morph-cli root --packs <DIR> <ARABIC ROOT, e.g. ك-ت-ب>\n  \
          morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>
   morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
+}
+
+/// Print what the medieval dictionaries say about an Arabic root.
+fn cmd_root(args: &[String]) -> ExitCode {
+    let (packs_dir, root) = match args {
+        [flag, dir, root] if flag == "--packs" => (PathBuf::from(dir), root),
+        [root] => (PathBuf::from("packs"), root),
+        _ => {
+            print_usage();
+            return ExitCode::from(2);
+        }
+    };
+    match Engine::open(&packs_dir).and_then(|engine| engine.classical_articles(root)) {
+        Ok(articles) if articles.is_empty() => {
+            println!("No article on {root}.");
+            ExitCode::SUCCESS
+        }
+        Ok(articles) => {
+            for article in articles {
+                println!("{} ({})\n{}\n", article.title, article.author, article.text);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("root failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// Read tab-separated tokens from stdin, one sentence per line, and print
