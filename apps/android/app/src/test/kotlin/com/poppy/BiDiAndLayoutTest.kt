@@ -38,9 +38,9 @@ class BiDiAndLayoutTest {
         assertEquals(LayoutDirection.Rtl, BiDiFormatting.layoutDirectionFor(Language.FA))
         assertEquals(LayoutDirection.Rtl, BiDiFormatting.layoutDirectionFor(Language.UR))
 
-        assertEquals(1.6f, BiDiFormatting.lineHeightMultiplierFor(Language.UR), 0.001f)
-        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.AR), 0.001f)
-        assertEquals(1.4f, BiDiFormatting.lineHeightMultiplierFor(Language.FA), 0.001f)
+        assertEquals(2.7f, BiDiFormatting.lineHeightMultiplierFor(Language.UR), 0.001f)
+        assertEquals(1.76f, BiDiFormatting.lineHeightMultiplierFor(Language.AR), 0.001f)
+        assertEquals(2.4f, BiDiFormatting.lineHeightMultiplierFor(Language.FA), 0.001f)
         assertEquals(1.2f, BiDiFormatting.lineHeightMultiplierFor(Language.DE), 0.001f)
         assertEquals(1.2f, BiDiFormatting.lineHeightMultiplierFor(Language.EN), 0.001f)
     }

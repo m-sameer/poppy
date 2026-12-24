@@ -712,7 +712,7 @@ One layout serves every language and both the popup and the app. Android draws i
 6. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
 7. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
 8. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
-9. **Typography**: German and English use a serif. Arabic prefers Amiri, Persian IranNastaliq, Urdu Mehr Nastaliq, each falling back to `Noto Nastaliq Urdu` (`ur`) / `Geeza Pro` / `Noto Naskh Arabic`. Line height: Urdu `1.6x`, Arabic and Persian `1.4x`, German and English `1.2x`.
+9. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
 
 ### 8.4 Sentence Links (all platforms)
 

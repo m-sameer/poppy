@@ -66,6 +66,7 @@ extension View {
 /// surroundings (`AGENTS.md §6.2`).
 struct ScriptText: View {
     @ScaledMetric private var unit: CGFloat = 1
+    @Environment(\.layoutDirection) private var layoutDirection
     let text: String
     let language: Language
     let size: CGFloat
@@ -79,12 +80,19 @@ struct ScriptText: View {
     }
 
     var body: some View {
-        let points = size * unit * ReadingType.platformScale
+        let points = size * unit * ReadingType.platformScale * ScriptSpacing.sizeScale(language)
+        // Only for the system serif: the Arabic-script fonts carry their full line height.
         let extra = points * (BiDiFormatting.lineHeightMultiplier(for: language) - 1)
-        Text(text.hasPrefix(BiDiFormatting.fsi) ? text : BiDiFormatting.isolate(text))
+        let letters = Text(ScriptSpacing.spaced(text.hasPrefix(BiDiFormatting.fsi) ? text : BiDiFormatting.isolate(text), language, points))
             .font(font(points))
-            .lineSpacing(extra)
-            .padding(.vertical, BiDiFormatting.isRTL(language) ? extra / 3 : 0)
+        if BiDiFormatting.isRTL(language) {
+            letters
+                .foregroundColor(.clear)
+                .overlay { Unclipped(letters: letters, room: points) }
+                .padding(layoutDirection == .rightToLeft ? .leading : .trailing, points * ScriptSpacing.strokeRoom(language))
+        } else {
+            letters.lineSpacing(extra)
+        }
     }
 
     private func font(_ points: CGFloat) -> Font {
@@ -93,5 +101,58 @@ struct ScriptText: View {
         case .ar, .fa, .ur:
             return BiDiFormatting.surfaceFont(for: language, size: points, weight: weight).weight(weight)
         }
+    }
+}
+
+/// Draws `letters` over the invisible text they belong to, with room around it.
+/// SwiftUI cuts off strokes that leave a text's box, which turns گ into ک. The
+/// text underneath still does the layout, selection and accessibility.
+private struct Unclipped: View {
+    let letters: Text
+    let room: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            context.draw(letters, in: CGRect(origin: .zero, size: size).insetBy(dx: room - 1, dy: room - 1))
+        }
+        .padding(-room)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Corrections for the Nastaliq fonts, the same as Android's `ScriptTypography`.
+enum ScriptSpacing {
+    /// IranNastaliq draws its letters about a fifth smaller than the other fonts.
+    static func sizeScale(_ language: Language) -> CGFloat { language == .fa ? 1.2 : 1 }
+
+    /// Room, in ems, for the stroke of a first ک or گ, which reaches past the word's right edge.
+    static func strokeRoom(_ language: Language) -> CGFloat {
+        switch language {
+        case .fa: return 0.5
+        case .ur: return 0.25
+        default: return 0
+        }
+    }
+
+    /// IranNastaliq's space is so narrow that words run together, so Persian
+    /// takes Amiri's. (Kerning the spaces makes SwiftUI cut off strokes.)
+    static func spaced(_ text: String, _ language: Language, _ points: CGFloat) -> AttributedString {
+        var result = AttributedString(text)
+        guard language == .fa else { return result }
+        let space = BiDiFormatting.surfaceFont(for: .ar, size: points, weight: .regular)
+        for index in result.characters.indices where result.characters[index] == " " {
+            result[index..<result.characters.index(after: index)].font = space
+        }
+        return result
+    }
+}
+
+extension Text {
+    /// One word of the studied language inside English text, in its own font.
+    static func script(_ word: String, _ language: Language) -> Text {
+        let points = 17 * ReadingType.platformScale * ScriptSpacing.sizeScale(language)
+        return Text(ScriptSpacing.spaced(BiDiFormatting.isolate(word), language, points))
+            .font(BiDiFormatting.surfaceFont(for: language, size: points, weight: .regular))
     }
 }

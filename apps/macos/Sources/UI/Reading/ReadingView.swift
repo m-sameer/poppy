@@ -132,7 +132,7 @@ public struct ReadingView: View {
             }
             Text(ReadingRules.form(parse)).foregroundColor(ReadingColor.quiet)
             if let form = ReadingRules.dictionaryForm(parse) {
-                Text("Dictionary form: \(BiDiFormatting.isolate(form))")
+                (Text("Dictionary form: ") + .script(form, parse.language))
                     .foregroundColor(ReadingColor.quiet)
             }
         }

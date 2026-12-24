@@ -1,7 +1,6 @@
 package com.poppy.ui
 
 import android.app.Activity
-import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -11,8 +10,15 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.em
+import com.poppy.R
 import com.poppy.bridge.generated.Language
 
 // Blue marks what can be tapped and how words are linked; red marks the current word.
@@ -91,45 +97,39 @@ fun PoppyTheme(
 }
 
 /**
- * Resolves script-appropriate font families per `SPEC.md §8.3.5`:
- * - Arabic prefers `Amiri`, Persian prefers `IranNastaliq`, Urdu prefers
- *   `Mehr Nastaliq` (Web) — each with present-on-device fallbacks
- *   (`Noto Naskh Arabic` / `Noto Nastaliq Urdu`), then the default font.
+ * Fonts of the studied languages (`SPEC.md §8.3`): Amiri for Arabic, IranNastaliq for
+ * Persian, Gulzar for Urdu. They ship with the app, from `assets/fonts/`.
  */
 object ScriptTypography {
-    /**
-     * First family in [names] actually installed on this device.
-     * `Typeface.create` silently returns `Typeface.DEFAULT` for unknown
-     * families (and the public API exposes no family-name getter), so
-     * reject that singleton — a preferred-but-absent font must never
-     * shadow an available fallback.
-     */
-    private fun typefaceFamily(vararg names: String): FontFamily {
-        for (name in names) {
-            val created = runCatching { Typeface.create(name, Typeface.NORMAL) }.getOrNull() ?: continue
-            if (created !== Typeface.DEFAULT) {
-                return FontFamily(created)
-            }
+    private val arabic = FontFamily(
+        Font(R.font.amiri_regular, FontWeight.Normal),
+        Font(R.font.amiri_bold, FontWeight.Bold),
+    )
+    private val persian = FontFamily(Font(R.font.iran_nastaliq))
+    private val urdu = FontFamily(Font(R.font.gulzar_regular))
+
+    /** IranNastaliq draws its letters about a fifth smaller than the other fonts. */
+    fun sizeScaleFor(language: Language): Float = if (language == Language.FA) 1.2f else 1f
+
+    /** Room, in ems, for the stroke of a first ک or گ, which reaches past the word's right edge. */
+    fun strokeRoomFor(language: Language): Float = when (language) {
+        Language.FA -> 0.5f
+        Language.UR -> 0.25f
+        else -> 0f
+    }
+
+    /** IranNastaliq's space is so narrow that words run together, so it gets extra width. */
+    fun spaced(text: String, language: Language): AnnotatedString = buildAnnotatedString {
+        append(text)
+        if (language == Language.FA) {
+            text.forEachIndexed { i, c -> if (c == ' ') addStyle(SpanStyle(letterSpacing = 0.2.em), i, i + 1) }
         }
-        return FontFamily.Default
-    }
-
-    private val urduFontFamily: FontFamily by lazy {
-        typefaceFamily("Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu")
-    }
-
-    private val arabicFontFamily: FontFamily by lazy {
-        typefaceFamily("Amiri", "Noto Naskh Arabic")
-    }
-
-    private val persianFontFamily: FontFamily by lazy {
-        typefaceFamily("IranNastaliq", "Noto Naskh Arabic")
     }
 
     fun fontFamilyFor(language: Language): FontFamily = when (language) {
-        Language.UR -> urduFontFamily
-        Language.AR -> arabicFontFamily
-        Language.FA -> persianFontFamily
+        Language.UR -> urdu
+        Language.AR -> arabic
+        Language.FA -> persian
         Language.DE, Language.EN -> FontFamily.Serif
     }
 }

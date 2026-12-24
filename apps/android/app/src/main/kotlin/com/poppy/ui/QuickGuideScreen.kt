@@ -84,7 +84,14 @@ fun QuickGuideContent(modifier: Modifier = Modifier) {
         }
 
         Topic("If the meaning doesn’t fit") {
-            Text("One spelling can be several words. ${BiDiFormatting.isolate("كتب")} is “books” or “he wrote”. Look under “It could also be” and tap the one that fits.")
+            Text(
+                withScript(
+                    "One spelling can be several words. ",
+                    "كتب",
+                    Language.AR,
+                    " is “books” or “he wrote”. Look under “It could also be” and tap the one that fits.",
+                ),
+            )
         }
 
         Topic("Before you cite it") {

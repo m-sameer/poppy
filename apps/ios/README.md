@@ -64,13 +64,12 @@ is the single source of truth:
 
 | Group | Languages | Layout | Line-height |
 | :--- | :--- | :--- | :--- |
-| Arabic-family (RTL) | `ar`, `fa` | right-to-left | `1.35` |
-| Urdu (RTL, Nastaliq) | `ur` | right-to-left | `1.60` |
-| Latin-family (LTR) | `de`, `en` | left-to-right | `1.15` |
+| Arabic (Amiri) | `ar` | right-to-left | `1.76` |
+| Persian (IranNastaliq) | `fa` | right-to-left | `2.4` |
+| Urdu (Gulzar) | `ur` | right-to-left | `2.7` |
+| Latin-family (LTR) | `de`, `en` | left-to-right | `1.2` |
 
-* Optional fonts fall back to the system font when absent on the device.
-
-All fonts fall back to the system font automatically; no font files are bundled.
+The three fonts are bundled from [`assets/fonts/`](../../assets/fonts/) into the app and its Share and Action extensions.
 
 ---
 

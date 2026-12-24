@@ -10,19 +10,15 @@ final class PoppyCoreTests: XCTestCase {
 
     // MARK: - Line-height hard mapping (AGENTS.md §6.2)
 
-    func testLineHeightUrduIs16() {
-        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 1.6)
+    func testLineHeightFollowsTheScriptFont() {
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 2.7)
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .fa), 2.4)
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ar), 1.76)
     }
 
-    func testLineHeightArabicPersianIs135() {
-        for lang in [Language.ar, .fa] {
-            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.35, "line-height for \(lang)")
-        }
-    }
-
-    func testLineHeightRestIs115() {
+    func testLineHeightRestIs12() {
         for lang in [Language.de, .en] {
-            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.15, "line-height for \(lang)")
+            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.2, "line-height for \(lang)")
         }
     }
 

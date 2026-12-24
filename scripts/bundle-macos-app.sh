@@ -20,6 +20,8 @@ cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.i
 cp "$MACOS_DIR/Resources/StatusBarIcon.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon.png"
 cp "$MACOS_DIR/Resources/StatusBarIcon@2x.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon@2x.png"
 
+cp -R "$REPO_ROOT/assets/fonts" "$APP_BUNDLE/Contents/Resources/fonts"
+
 # Copy compiled offline language packs as external data resources (never embedded in binary).
 for pack in "$REPO_ROOT"/packs/*.pack; do
   if [[ -d "$pack" ]]; then

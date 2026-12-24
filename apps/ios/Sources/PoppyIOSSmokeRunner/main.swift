@@ -138,13 +138,12 @@ func runAllTests() throws {
     }
     assertCheck(gotPackNotFound, "Expected MorphError.PackNotFound for invalid packsDir")
 
-    // 3. Hard-rule line-height mapping (AGENTS.md §6.2): ur 1.6; ar fa 1.35; rest 1.15.
-    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ur) == 1.6, "ur line-height must be 1.6")
-    for rtlLang in [Language.ar, .fa] {
-        assertCheck(BiDiFormatting.lineHeightMultiplier(for: rtlLang) == 1.35, "\(LanguageMapper.code(for: rtlLang)) line-height must be 1.35")
-    }
+    // 3. Hard-rule line-height mapping (SPEC.md §8.3): ur 2.7; fa 2.4; ar 1.76; rest 1.2.
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ur) == 2.7, "ur line-height must be 2.7")
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .fa) == 2.4, "fa line-height must be 2.4")
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ar) == 1.76, "ar line-height must be 1.76")
     for restLang in [Language.de, .en] {
-        assertCheck(BiDiFormatting.lineHeightMultiplier(for: restLang) == 1.15, "\(LanguageMapper.code(for: restLang)) line-height must be 1.15")
+        assertCheck(BiDiFormatting.lineHeightMultiplier(for: restLang) == 1.2, "\(LanguageMapper.code(for: restLang)) line-height must be 1.2")
     }
 
     // 4. Layout direction + mandatory U+2068..U+2069 isolation on every chip surface.
@@ -169,7 +168,7 @@ func runAllTests() throws {
     }
 
     print("[PASS] Poppy iOS smoke suite: 5/5 languages analyzed offline (lemmas matched oracle), "
-        + "typed MorphError.PackNotFound, line-height 1.6/1.35/1.15, LTR/RTL, "
+        + "typed MorphError.PackNotFound, line-height 2.7/2.4/1.76/1.2, LTR/RTL, "
         + "FSI/PDI isolation OK")
 }
 

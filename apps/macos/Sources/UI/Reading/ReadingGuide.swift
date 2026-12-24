@@ -67,7 +67,8 @@ public struct ReadingGuide: View {
                 Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels.")
             }
             topic("If the meaning doesn’t fit") {
-                Text("One spelling can be several words. \(BiDiFormatting.isolate("كتب")) is “books” or “he wrote”. Look under “It could also be”. \(otherReadings)")
+                Text("One spelling can be several words. ") + .script("كتب", .ar)
+                    + Text(" is “books” or “he wrote”. Look under “It could also be”. \(otherReadings)")
             }
             topic("Before you cite it") {
                 Text("Open “Source and codes” under a word. It says where the reading comes from:")

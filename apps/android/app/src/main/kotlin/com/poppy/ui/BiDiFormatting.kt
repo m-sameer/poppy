@@ -28,10 +28,11 @@ object BiDiFormatting {
     fun isRtl(language: Language, surface: String? = null): Boolean =
         layoutDirectionFor(language, surface) == LayoutDirection.Rtl
 
-    /** Line-height multiplier per `SPEC.md §8.3.5` (prevents Nastaliq/Arabic clipping). */
+    /** Line height the script's font is drawn for (`SPEC.md §8.3`); less makes Nastaliq lines collide. */
     fun lineHeightMultiplierFor(language: Language, surface: String? = null): Float = when (language) {
-        Language.UR -> 1.6f
-        Language.AR, Language.FA -> 1.4f
+        Language.UR -> 2.7f
+        Language.FA -> 2.4f
+        Language.AR -> 1.76f
         Language.DE, Language.EN -> 1.2f
     }
 

@@ -60,18 +60,19 @@ public enum BiDiFormatting {
         }
     }
 
-    /// Line-height multiplier per `AGENTS.md` Hard Rules (prevents Nastaliq/Arabic
-    /// clipping inside rounded chips). Exactly: `ur` 1.6; `ar fa` 1.35; everything else 1.15.
+    /// Line height the script's font is drawn for (`SPEC.md §8.3`); less makes
+    /// Nastaliq lines collide.
     public static func lineHeightMultiplier(for language: Language, surface: String? = nil) -> CGFloat {
         switch language {
-        case .ur: return 1.6
-        case .ar, .fa: return 1.35
-        case .de, .en: return 1.15
+        case .ur: return 2.7
+        case .fa: return 2.4
+        case .ar: return 1.76
+        case .de, .en: return 1.2
         }
     }
 
-    /// Resolves the best available font for the language and script (`SPEC.md §8.3.5`). Falls back
-    /// to the system font when a bundled/optional font is absent on the device.
+    /// Amiri, IranNastaliq and Gulzar ship with the app (`assets/fonts/`); the
+    /// rest are system fonts for tools that run outside the app bundle.
     public static func surfaceFont(
         for language: Language,
         size: CGFloat,
@@ -81,11 +82,11 @@ public enum BiDiFormatting {
         let candidates: [String]
         switch language {
         case .ur:
-            candidates = ["Mehr Nastaliq Web", "Mehr Nastaliq", "Noto Nastaliq Urdu", "Geeza Pro"]
+            candidates = ["Gulzar", "Noto Nastaliq Urdu", "Geeza Pro"]
         case .ar:
-            candidates = ["Amiri", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
+            candidates = ["Amiri", "Geeza Pro"]
         case .fa:
-            candidates = ["IranNastaliq", "Geeza Pro", "Noto Naskh Arabic", "Vazirmatn"]
+            candidates = ["IranNastaliq", "Geeza Pro"]
         case .de, .en:
             return .system(size: size, weight: weight, design: .default)
         }

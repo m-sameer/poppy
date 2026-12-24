@@ -26,6 +26,16 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | Urdu (`ur`) | UniMorph `urd` | CC BY-SA 3.0 | UniMorph Project (`unimorph/urd`) |
 | Urdu (`ur`) | Kaikki.org Urdu Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
 
+## Fonts
+
+Bundled unmodified in the apps under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`):
+
+| Font | Used for | Copyright |
+| :--- | :--- | :--- |
+| Amiri 1.003 | Arabic | The Amiri Project Authors |
+| IranNastaliq 1.5 | Persian | Information Technology Organization of Iran |
+| Gulzar 1.002 | Urdu | The Gulzar Project Authors |
+
 ## Explicitly Excluded Datasets
 
 To ensure Poppy remains 100% open-source and redistributable, the following non-open datasets are **strictly prohibited** and enforced via automated blocklists in `data_pipeline/common/download.py` and `data_pipeline/common/verify_pack.py`:

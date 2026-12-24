@@ -199,6 +199,7 @@ mkdir -p "$APP_DIR"
 cp "$SIM_BIN" "$APP_DIR/Poppy"
 cp "$REPO_ROOT/apps/ios/Resources/Info.plist" "$APP_DIR/Info.plist"
 printf 'APPL????' > "$APP_DIR/PkgInfo"
+cp -R "$REPO_ROOT/assets/fonts" "$APP_DIR/fonts"
 ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" \
   "$REPO_ROOT/apps/ios/Resources/LaunchScreen.storyboard"
 
@@ -216,6 +217,10 @@ for ext in PoppyShareExtension PoppyActionExtension PoppyWidgetExtension; do
   cp "$EXT_BIN" "$EXT_DIR/$ext"
   cp "$REPO_ROOT/apps/ios/Resources/$ext-Info.plist" "$EXT_DIR/Info.plist"
   printf 'APPL????' > "$EXT_DIR/PkgInfo"
+  # An extension cannot use the app's fonts; the widget shows none of them.
+  if [[ "$ext" != PoppyWidgetExtension ]]; then
+    cp -R "$REPO_ROOT/assets/fonts" "$EXT_DIR/fonts"
+  fi
   codesign --force --sign - \
     --entitlements "$REPO_ROOT/apps/ios/Resources/Poppy.entitlements" \
     "$EXT_DIR"

@@ -43,5 +43,12 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>fonts/Amiri-Regular.ttf</string>
+		<string>fonts/Amiri-Bold.ttf</string>
+		<string>fonts/IranNastaliq.ttf</string>
+		<string>fonts/Gulzar-Regular.ttf</string>
+	</array>
 </dict>
 </plist>

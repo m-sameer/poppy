@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scholar test suite** (`tests/scholar_tests.json`), separate from the golden oracle.
 
 ### Changed
+- **Fonts ship with the apps**: Amiri for Arabic, IranNastaliq for Persian, Gulzar for Urdu, with line heights that fit them.
 - **Arabic readings are ranked by real word frequency** (CAMeL's corpus counts) instead of the number of Wiktionary senses. On held-out sentences the first reading is right 80% of the time, up from 53%; German scores 71% on the same sentences.
 - **German sentence links retrained** on the word classes the app really has. Through the app, on held-out sentences, 82% of links are right (75% with the right label). The previous model scored about 50% in the app.
 - German accuracy minimum `85 → 82`, now measured with the engine's inputs; `verify_pack` rejects accuracy measured on treebank word classes.

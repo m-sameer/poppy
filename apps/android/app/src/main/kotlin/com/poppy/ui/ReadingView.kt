@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,14 +37,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.poppy.ReadingSession
 import com.poppy.ReadingTab
@@ -302,7 +310,7 @@ private fun WordTab(
                 color = colors.onSurfaceVariant,
             )
             dictionaryForm(parse)?.let {
-                Text("Dictionary form: ${BiDiFormatting.isolate(it)}", color = colors.onSurfaceVariant)
+                Text(withScript("Dictionary form: ", it, parse.language), color = colors.onSurfaceVariant)
             }
         }
 
@@ -554,13 +562,28 @@ internal fun ScriptText(
     modifier: Modifier = Modifier,
 ) {
     val isolated = if (text.startsWith(BiDiFormatting.FSI)) text else BiDiFormatting.isolate(text)
+    val points = size * ScriptTypography.sizeScaleFor(language)
     Text(
-        isolated,
-        modifier,
+        ScriptTypography.spaced(isolated, language),
+        modifier.absolutePadding(right = with(LocalDensity.current) { (points * ScriptTypography.strokeRoomFor(language)).sp.toDp() }),
         fontFamily = ScriptTypography.fontFamilyFor(language),
-        fontSize = size.sp,
-        lineHeight = (size * BiDiFormatting.lineHeightMultiplierFor(language)).sp,
+        // Nastaliq fonts have one weight; a simulated bold smears the strokes.
+        style = LocalTextStyle.current.copy(fontSynthesis = FontSynthesis.None),
+        fontSize = points.sp,
+        lineHeight = (points * BiDiFormatting.lineHeightMultiplierFor(language)).sp,
         fontWeight = weight,
         color = color,
     )
+}
+
+/** English text around one word of the studied language, which keeps its own font. */
+internal fun withScript(before: String, word: String, language: Language, after: String = "") = buildAnnotatedString {
+    append(before)
+    withStyle(
+        SpanStyle(
+            fontFamily = ScriptTypography.fontFamilyFor(language),
+            fontSize = ScriptTypography.sizeScaleFor(language).em,
+        ),
+    ) { append(ScriptTypography.spaced(BiDiFormatting.isolate(word), language)) }
+    append(after)
 }
