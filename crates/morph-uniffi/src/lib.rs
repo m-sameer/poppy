@@ -76,6 +76,27 @@ pub enum PartOfSpeech {
     Unknown,
 }
 
+impl From<PartOfSpeech> for morph_core::schema::PartOfSpeech {
+    fn from(value: PartOfSpeech) -> Self {
+        match value {
+            PartOfSpeech::Noun => Self::Noun,
+            PartOfSpeech::Verb => Self::Verb,
+            PartOfSpeech::Adj => Self::Adj,
+            PartOfSpeech::Adv => Self::Adv,
+            PartOfSpeech::Pron => Self::Pron,
+            PartOfSpeech::Adp => Self::Adp,
+            PartOfSpeech::Conj => Self::Conj,
+            PartOfSpeech::Part => Self::Part,
+            PartOfSpeech::Det => Self::Det,
+            PartOfSpeech::Num => Self::Num,
+            PartOfSpeech::Propn => Self::Propn,
+            PartOfSpeech::Intj => Self::Intj,
+            PartOfSpeech::Aux => Self::Aux,
+            PartOfSpeech::Unknown => Self::Unknown,
+        }
+    }
+}
+
 impl From<morph_core::schema::PartOfSpeech> for PartOfSpeech {
     fn from(value: morph_core::schema::PartOfSpeech) -> Self {
         match value {
@@ -514,6 +535,30 @@ impl From<morph_core::schema::MorphError> for MorphError {
             }
         }
     }
+}
+
+/// Plain words for a part of speech (`SPEC.md §8.3`).
+#[uniffi::export]
+pub fn word_class(pos: PartOfSpeech) -> String {
+    morph_core::labels::word_class(pos.into()).to_string()
+}
+
+/// Plain one-line description of a reading's form.
+#[uniffi::export]
+pub fn form_label(language: Language, pos: PartOfSpeech, tags: Vec<String>) -> String {
+    morph_core::labels::form_label(language.into(), pos.into(), &tags)
+}
+
+/// Plain wording for a morpheme gloss.
+#[uniffi::export]
+pub fn part_label(gloss: String) -> String {
+    morph_core::labels::part_label(&gloss)
+}
+
+/// Plain wording that goes before the head of a dependency link.
+#[uniffi::export]
+pub fn relation_label(relation: String) -> String {
+    morph_core::labels::relation_label(&relation)
 }
 
 #[derive(uniffi::Object)]

@@ -62,7 +62,7 @@ struct PacksManagerView: View {
             .padding(16)
         }
         .background(Color.primary.opacity(0.05))
-        .navigationTitle("Packs")
+        .navigationTitle("Languages")
         #if !os(iOS)
         .fileImporter(
             isPresented: $showDirectoryImporter,

@@ -1,261 +1,72 @@
 package com.poppy.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.poppy.bridge.generated.MorphemeType
 
-/**
- * Beginner-friendly guide explaining how to use Poppy and how to read morphological
- * breakdowns without prior linguistics training.
- */
+/** How to use Poppy and how to read what it shows. */
 @Composable
-fun QuickGuideContent(
-    modifier: Modifier = Modifier,
-) {
-    val darkTheme = isSystemInDarkTheme()
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // 1. How to use Poppy
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "How to Use Poppy",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                GuideStepRow(
-                    number = "1",
-                    text = "Highlight any word in Chrome, Notes, PDFs, or messaging apps.",
-                )
-                GuideStepRow(
-                    number = "2",
-                    text = "Tap \"Poppy\" in Android's text-selection bar (you may need to tap ⋮ first).",
-                )
-                GuideStepRow(
-                    number = "3",
-                    text = "Poppy opens a quick bottom sheet with the word's building blocks and meaning—100% offline.",
-                )
-                Text(
-                    text = "Tip: You can adjust how soon the popup appears in the Settings tab.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+fun QuickGuideContent(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        Topic("Look something up") {
+            Text("Select a word or a sentence in any app and tap Poppy. You may need to tap ⋮ first.")
+            Text("Swipe the popup up to continue in the app. Swipe it down to close it.")
+            Text("Select a whole sentence to see how its words belong together.")
         }
-
-        // 2. Color-coded word pieces
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Reading the Color-Coded Word Pieces",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "Long words are built like LEGO bricks. Poppy splits a word into its meaningful pieces (called morphemes) and color-codes what each piece does:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                LegendRow(
-                    type = MorphemeType.PREFIX,
-                    sampleSurface = "un- / و",
-                    title = "Prefix / Attached Starter",
-                    description = "Added to the front of a word to change meaning or join clauses (e.g., un- \"not\", Arabic ${BiDiFormatting.isolate("و")} \"and\").",
-                    darkTheme = darkTheme,
-                )
-                LegendRow(
-                    type = MorphemeType.STEM,
-                    sampleSurface = "Arbeit",
-                    title = "Stem (Core Word)",
-                    description = "The main dictionary piece carrying the core meaning (e.g., ${BiDiFormatting.isolate("Arbeit")} \"work\", ${BiDiFormatting.isolate("کتاب")} \"book\").",
-                    darkTheme = darkTheme,
-                )
-                LegendRow(
-                    type = MorphemeType.LINKING_ELEMENT,
-                    sampleSurface = "-s-",
-                    title = "Linking Glue",
-                    description = "A small connector letter between joined compound words (like German ${BiDiFormatting.isolate("-s-")} in Arbeitsvertrag).",
-                    darkTheme = darkTheme,
-                )
-                LegendRow(
-                    type = MorphemeType.ROOT,
-                    sampleSurface = "ك-ت-ب",
-                    title = "Root (Semitic: Arabic)",
-                    description = "A 3-letter core idea woven through Arabic words (e.g., ${BiDiFormatting.isolate("ك-ت-ب")} relates to writing).",
-                    darkTheme = darkTheme,
-                )
-                LegendRow(
-                    type = MorphemeType.PATTERN,
-                    sampleSurface = "فِعَال",
-                    title = "Pattern / Template (Semitic)",
-                    description = "The vowel mold or binyan combined with a Root to form a specific word—shown stacked right below the Root.",
-                    darkTheme = darkTheme,
-                )
-                LegendRow(
-                    type = MorphemeType.SUFFIX,
-                    sampleSurface = "-ly / ها / هم",
-                    title = "Suffix / Ending",
-                    description = "Added to the end for plural, tense, or case: e.g., -ly (English), Persian ${BiDiFormatting.isolate("ها")}, and Arabic ${BiDiFormatting.isolate("هم")}.",
-                    darkTheme = darkTheme,
-                )
-            }
+        Topic("Read the sentence") {
+            Text("Tap a word to read about it. The line under the sentence says what the word does.")
+            Mark(colors.primary, "A solid line marks the word it belongs to. Dotted lines mark the words that belong to it.")
+            Text("The Sentence tab puts every word under the one it belongs to. These links are automatic and can be wrong. For now they exist for German only.")
         }
-
-        // 3. Plain-English glossary
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Quick Glossary (No Linguistics Degree Needed)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                GlossaryItem(
-                    term = "Base Word (Lemma)",
-                    explanation = "The dictionary form you would look up—for example, \"went\" maps to \"go\", and German \"aufgemacht\" maps to \"aufmachen\".",
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                GlossaryItem(
-                    term = "Ranked Parses (#1, #2, …)",
-                    explanation = "Some words have more than one valid reading—especially unvocalized Arabic like ${BiDiFormatting.isolate("كتب")} (\"books\" or \"he wrote\"). Tap #1, #2, etc. to compare them.",
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                GlossaryItem(
-                    term = "Grammar Tags (UniMorph)",
-                    explanation = "Short labels summarizing grammar: N (Noun), V (Verb), SG/PL (Singular/Plural), PST/PRS (Past/Present), GEN/DAT (Case). You can hide these in Settings if you prefer a simpler view.",
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                GlossaryItem(
-                    term = "Reading Direction",
-                    explanation = "German and English flow left-to-right; Arabic, Persian, and Urdu flow right-to-left.",
-                )
-            }
+        Topic("Read the parts of a word") {
+            Mark(colors.tertiary, "The part that carries the meaning.")
+            Mark(colors.primary, "Something added before or after it, such as “un-”, “the” or “his”.")
+            Mark(colors.outline, "A sound that only joins two parts, such as the s in ${BiDiFormatting.isolate("Arbeitsvertrag")}.")
+            Text("Most Arabic words are built from a root and a pattern. The root ${BiDiFormatting.isolate("ك‑ت‑ب")} is about writing. With the pattern ${BiDiFormatting.isolate("فِعَال")} it gives ${BiDiFormatting.isolate("كِتَاب")}, “book”.")
+        }
+        Topic("How sure is it?") {
+            Text("Open Source under any word. “Listed” means a dictionary has it. “Built by rule” means Poppy formed it from a listed word. “Guess” means check it before you rely on it.")
+            Text("One spelling can be several words. Poppy shows the likeliest first and the rest under “It could also be”.")
         }
     }
 }
 
 @Composable
-private fun GuideStepRow(
-    number: String,
-    text: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
-            Text(
-                text = number,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
+private fun Topic(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
         )
+        content()
     }
 }
 
 @Composable
-private fun LegendRow(
-    type: MorphemeType,
-    sampleSurface: String,
-    title: String,
-    description: String,
-    darkTheme: Boolean,
-) {
-    val style = MorphemeChipPalette.styleFor(type, darkTheme)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = style.background,
-            border = BorderStroke(1.dp, style.border),
-        ) {
-            Text(
-                text = BiDiFormatting.isolate(sampleSurface),
-                color = style.foreground,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.SansSerif,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GlossaryItem(
-    term: String,
-    explanation: String,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = term,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+private fun Mark(color: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(
+            Modifier
+                .padding(top = 11.dp)
+                .width(32.dp)
+                .height(3.dp)
+                .background(color),
         )
-        Text(
-            text = explanation,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(text)
     }
 }

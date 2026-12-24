@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use morph_core::schema::{Language, MorphError, MorphemeType, Script};
+use morph_core::schema::{Language, MorphError, MorphemeType, PartOfSpeech, Script};
 use morph_core::Engine;
 
 fn open_test_engine() -> Engine {
@@ -172,4 +172,45 @@ fn packs_for_unsupported_languages_are_skipped_not_fatal() {
 
     assert_eq!(opened.unwrap(), (1, vec!["he.pack".to_string()]));
     assert!(broken);
+}
+
+#[test]
+fn linked_articles_read_as_articles() {
+    let engine = open_test_engine();
+    let sentence = engine
+        .analyze_sentence(
+            "Die Autorin erklärt die moderne Sprachwissenschaft",
+            Some(Language::De),
+            5,
+        )
+        .expect("analyze");
+    for token in sentence
+        .tokens
+        .iter()
+        .filter(|t| t.syntax.as_ref().is_some_and(|s| s.relation == "det"))
+    {
+        assert_eq!(token.parses[0].pos, PartOfSpeech::Det, "{}", token.surface);
+        assert_eq!(token.parses[0].rank, 1);
+    }
+}
+
+#[test]
+fn german_parts_are_real_words() {
+    let engine = open_test_engine();
+    for (word, parts) in [
+        ("Sprachwissenschaft", vec!["Sprach", "wissen", "schaft"]),
+        ("Leidenschaft", vec!["Leiden", "schaft"]),
+        ("gingen", vec!["gingen"]),
+        ("Mitternacht", vec!["Mitternacht"]),
+    ] {
+        let response = engine
+            .analyze(word, Some(Language::De), 5)
+            .expect("analyze");
+        let got: Vec<&str> = response.parses[0]
+            .morphemes
+            .iter()
+            .map(|m| m.surface.as_str())
+            .collect();
+        assert_eq!(got, parts, "{word}");
+    }
 }

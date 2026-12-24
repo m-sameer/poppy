@@ -52,7 +52,7 @@ fun SettingsContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Popup Window Delay",
+                        text = "Popup delay",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -65,7 +65,7 @@ fun SettingsContent(
                 }
 
                 Text(
-                    text = "Controls how soon Poppy's bottom sheet appears after you tap \"Poppy\" in Android's text-selection menu. Analysis runs in the background while waiting.",
+                    text = "How soon the popup appears after you tap Poppy in the text menu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -113,12 +113,12 @@ fun SettingsContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Default Language",
+                        text = "Language",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Leave on Auto-detect for automatic script and context recognition, or pin a specific language.",
+                        text = "Auto-detect works from the script and the words around it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -150,7 +150,7 @@ fun SettingsContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Maximum Ranked Parses",
+                        text = "Readings to show per word",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -185,19 +185,10 @@ fun SettingsContent(
                 )
 
                 ToggleSettingRow(
-                    title = "Show Grammar Tags (UniMorph)",
-                    subtitle = "Turn off for a simpler view without technical tags like N;MASC;SG;GEN.",
+                    title = "Show grammar codes",
+                    subtitle = "Adds UniMorph codes such as N MASC SG GEN under Source, for citing.",
                     checked = settings.showUniMorphTags,
                     onCheckedChange = { onUpdateSettings(settings.copy(showUniMorphTags = it)) },
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-                ToggleSettingRow(
-                    title = "Show Lookup Speed",
-                    subtitle = "Display the offline engine timing badge (e.g., 42 µs) in the popup header.",
-                    checked = settings.showLatency,
-                    onCheckedChange = { onUpdateSettings(settings.copy(showLatency = it)) },
                 )
             }
         }
@@ -206,7 +197,7 @@ fun SettingsContent(
             onClick = onResetDefaults,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Reset Settings to Defaults")
+            Text("Reset settings")
         }
     }
 }

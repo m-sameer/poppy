@@ -3,6 +3,7 @@
 //! Zero network I/O, zero OS/UI dependencies, zero embedded pack data.
 
 pub mod analyzers;
+pub mod labels;
 pub mod normalize;
 pub mod pack;
 pub mod ranker;
@@ -28,6 +29,17 @@ use crate::schema::{
 use crate::script::{detect_script, rank_languages};
 use crate::syntax::features::LexicalFeatures;
 use crate::tokenize::{split_sentences, tokenize_sentence};
+
+/// Moves the article reading to the front for a word the parser links as one:
+/// alone, German `die` ranks as a pronoun ("who") before the article ("the").
+fn prefer_determiner(parses: &mut [CandidateParse]) {
+    if let Some(at) = parses.iter().position(|p| p.pos == PartOfSpeech::Det) {
+        parses[..=at].rotate_right(1);
+        for (i, parse) in parses[..=at].iter_mut().enumerate() {
+            parse.rank = i as u8 + 1;
+        }
+    }
+}
 
 /// Readings per word that feed the dependency parser.
 const SYNTAX_READINGS: u8 = 10;
@@ -390,6 +402,9 @@ impl Engine {
                     0 => k as u32,
                     h => (h - 1) as u32,
                 };
+                if parse[k].relation == "det" {
+                    prefer_determiner(&mut tokens[ti].parses);
+                }
                 let (pos, pos_score) = tokens[ti]
                     .parses
                     .first()

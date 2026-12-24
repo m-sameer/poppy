@@ -40,4 +40,16 @@ public final class MorphEngineBridge: @unchecked Sendable {
             maxParses: maxParses
         )
     }
+
+    public func analyzeSentence(
+        text: String,
+        languageHint: Language? = nil,
+        maxParsesPerToken: UInt8 = 5
+    ) throws -> SentenceAnalysisResponse {
+        try engine.analyzeSentence(
+            text: text,
+            languageHint: languageHint,
+            maxParsesPerToken: maxParsesPerToken
+        )
+    }
 }

@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Poppy" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- No preview window when the popup opens the app, so nothing flashes in between.
+         Android still shows its own launch screen from the home screen. -->
+    <style name="Theme.Poppy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 
-    <!-- Translucent overlay theme so the underlying app stays visible behind ModalBottomSheet -->
+    <!-- Translucent overlay theme so the underlying app stays visible behind the popup sheet -->
     <style name="Theme.Poppy.Translucent" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

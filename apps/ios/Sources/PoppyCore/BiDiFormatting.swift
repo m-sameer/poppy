@@ -8,7 +8,7 @@ import PoppyBridge
 /// are the Swift half of the UniFFI bindings), so `PoppyCore` depends on `PoppyBridge` purely to
 /// reference their types — it still contains zero morphological analysis logic.
 ///
-/// This is a faithful, platform-neutral port of `apps/macos/Sources/UI/MorphemeChipBar.swift`'s
+/// This is a faithful, platform-neutral port of `apps/macos/Sources/UI/BiDiFormatting.swift`'s
 /// `BiDiFormatting`. It deliberately contains **no** morphological analysis — only rendering rules.
 /// `CGFloat`, `Font`, `Color` etc. come from SwiftUI, which is available on every supported
 /// platform (UIKit is the only OS API that is gated behind `#if os(iOS)` elsewhere).
@@ -91,7 +91,7 @@ public enum BiDiFormatting {
         }
 
         for name in candidates where fontIsAvailable(name) {
-            return .custom(name, size: size)
+            return .custom(name, fixedSize: size)
         }
         return .system(size: size, weight: weight, design: .default)
     }

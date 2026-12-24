@@ -119,13 +119,15 @@ final class PoppyCoreTests: XCTestCase {
         XCTAssertEqual(pattern.surface, "فِعَال")
     }
 
-    // MARK: - Color palette roles
+    // MARK: - Sentence outline (shared with macOS)
 
-    func testPaletteRoles() {
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .root).roleLabel, "ROOT")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .pattern).roleLabel, "PAT")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .proclitic).roleLabel, "PROCL")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .linkingElement).roleLabel, "LNK")
+    func testOutlinePutsEveryWordUnderItsHeadOnce() {
+        func arc(_ word: Int, _ head: Int) -> DependencyArc {
+            DependencyArc(dependentIndex: word, headIndex: head, label: "dep", isRoot: word == head)
+        }
+        let rows = ReadingRules.outline(tokenCount: 4, arcs: [arc(0, 1), arc(1, 2), arc(2, 2), arc(3, 2)])
+        XCTAssertEqual(rows.map(\.tokenIndex), [2, 1, 0, 3])
+        XCTAssertEqual(rows.map(\.depth), [0, 1, 2, 1])
     }
 
     // MARK: - Language names / badges

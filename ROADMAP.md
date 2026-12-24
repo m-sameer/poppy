@@ -154,7 +154,7 @@ swift test --package-path apps/macos
 
 ## Phase 5.2: Dependency Ribbon UI — S1 Arcs in the Sentence Ribbon (macOS & Android)
 
-**Status:** Complete (2026-12-23).
+**Status:** Complete (2026-12-23). The arc band was replaced on 2026-12-24 by the sentence outline (`SPEC.md §8.3`–`§8.4`, `docs/superpowers/specs/2026-12-24-reading-sheet-design.md`).
 
 **Goal:** Visualize the shipped S1 dependency parse in both native apps: the sentence ribbon draws a dependency arc band (head + UD relation per token), with the selected token's arc highlighted and labeled. Closes the Android ribbon parity gap (the Android ribbon previously had no call sites).
 

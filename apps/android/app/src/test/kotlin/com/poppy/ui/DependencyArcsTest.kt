@@ -224,7 +224,7 @@ class DependencyArcsTest {
             tokens = tokens,
             elapsedUs = 42u,
         )
-        val base = MorphLookupUiState.Loaded(
+        val base = ReadingState.Loaded(
             response = DependencyArcs.responseForToken(sentence, tokens[2], baseElapsedUs = 42u),
             selectedParseIndex = 3,
             sentence = sentence,
@@ -248,7 +248,7 @@ class DependencyArcsTest {
 
     @Test
     fun selectTokenIsNoOpWithoutSentence() {
-        val base = MorphLookupUiState.Loaded(
+        val base = ReadingState.Loaded(
             response = DependencyArcs.responseForToken(
                 SentenceAnalysisResponse(
                     text = "x",
@@ -268,7 +268,7 @@ class DependencyArcsTest {
 
     @Test
     fun cautionSaysLinksAreAutomaticAndFallible() {
-        assertTrue(ARC_CAUTION.contains("automatic"))
-        assertTrue(ARC_CAUTION.contains("can be wrong"))
+        assertTrue(LINK_CAUTION.contains("automatic"))
+        assertTrue(LINK_CAUTION.contains("can be wrong"))
     }
 }

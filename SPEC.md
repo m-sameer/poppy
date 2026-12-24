@@ -70,6 +70,7 @@ poppy/
 │   │       ├── schema.rs            # OntoLex-Morph–inspired AST & UniMorph types
 │   │       ├── pack.rs              # Pack loader (SQLite mmap + FST mmap)
 │   │       ├── script.rs            # Unicode script detection & AR/FA/UR disambiguation
+│   │       ├── labels.rs            # Plain-language wording shared by all shells
 │   │       ├── normalize.rs         # Per-language orthographic & ZWNJ normalization
 │   │       ├── transducer.rs        # TransducerBackend trait (rustfst / hfst-rs)
 │   │       ├── ranker.rs            # Frequency + context + morphological plausibility ranker
@@ -122,8 +123,9 @@ poppy/
 │   │   │   │   └── HotkeyManager.swift         # Global hotkey registration
 │   │   │   ├── UI/
 │   │   │   │   ├── FloatingPanel.swift         # Non-activating NSPanel positioning
-│   │   │   │   ├── PopupContentView.swift      # Ranked parses, lemma, gloss, tags
-│   │   │   │   └── MorphemeChipBar.swift       # BiDi-isolated RTL/LTR morpheme chips
+│   │   │   │   ├── PopupContentView.swift      # Popup header, shortcuts and states
+│   │   │   │   ├── BiDiFormatting.swift        # Isolation, direction, fonts
+│   │   │   │   └── Reading/                    # Shared reading view (linked into apps/ios)
 │   │   │   └── Bridge/
 │   │   │       └── MorphEngineBridge.swift     # Thin wrapper over UniFFI generated Swift
 │   │   └── Tests/
@@ -133,12 +135,13 @@ poppy/
 │       ├── app/src/main/
 │       │   ├── AndroidManifest.xml  # ACTION_PROCESS_TEXT intent filter
 │       │   └── kotlin/com/poppy/
-│       │       ├── ProcessTextActivity.kt      # Translucent dialog/bottom-sheet host
+│       │       ├── ProcessTextActivity.kt      # Popup sheet that becomes the app
+│       │       ├── ReadingSession.kt           # Lookup state shared by popup and app
 │       │       ├── capture/
 │       │       │   └── TextCaptureProvider.kt  # Interface + future AccessibilityService hook
 │       │       ├── ui/
-│       │       │   ├── MorphBottomSheet.kt     # Compose ModalBottomSheet
-│       │       │   └── MorphemeChipRow.kt      # BiDi-isolated RTL/LTR Compose chips
+│       │       │   ├── PoppyShell.kt           # Search field, pages, navigation
+│       │       │   └── ReadingView.kt          # Sentence, word and outline
 │       │       └── bridge/
 │       │           └── MorphEngineBridge.kt    # Thin wrapper over UniFFI generated Kotlin
 │       └── app/src/test/
@@ -306,6 +309,9 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
   1. **Direct Inflection Lookup**: Exact surface lookup in `surface.fst` → `morph_forms` table (built from DEMorphy + UniMorph `deu` + Kaikki `de`). Handles umlaut alternations (`Haus→Häuser`, `groß→größeren`) and strong verb ablaut (`schreiben→geschrieben`) directly without lossy stemming.
   2. **Separable Verb Prefix Resolution**: Detects `ge-` and `-zu-` infixation after known separable prefixes (`ab-`, `an-`, `auf-`, `aus-`, `ein-`, `mit-`, `nach-`, `vor-`, `weg-`, `zu-`, `zurück-`, `zusammen-`, etc.), reconstructing `<prefix> + <base_verb>` (e.g., `aufgemacht → auf- + ge- + mach + -t`, lemma `aufmachen`; `zurückzukommen → zurück- + zu- + komm + -en`, lemma `zurückkommen`).
   3. **Recursive Compound Splitting with *Fugenlaute***: Uses a Rust port of **CharSplit**'s character n-gram boundary probability scorer (`charsplit.fst`) combined with `stems.fst` lexical validation. Tests split points with candidate linking elements (`∅`, `s`, `es`, `n`, `en`, `er`, `e`) recursively down to minimum stem length 3, validating that the right-most head determines POS, gender, and inflectional case/number.
+     - Derivational endings (`-schaft`, `-heit`, `-ung`) are suffixes, never compound heads: `Sprachwissenschaft` is Sprach + wissen + schaft.
+     - A first part that lost its final `-e` (`Sprach-` from `Sprache`) is accepted only when no other split exists, and only at the outermost level. Applied more widely it over-splits (`Mitt+elb+ein`).
+     - Verb forms are never split as noun compounds.
   4. **Derivational Decomposition**: Strips productive prefixes (`un-`, `ver-`, `be-`, `ent-`, `er-`, `miss-`, `zer-`) and suffixes (`-heit`, `-keit`, `-ung`, `-schaft`, `-lich`, `-bar`, `-ig`, `-isch`) when the inner stem is verified in `stems.fst`.
 - **English (`analyzers/english.rs`)**:
   1. **Direct Inflection & Irregulars**: Exact lookup in `surface.fst` → `morph_forms` (UniMorph `eng` + Kaikki `en`) for irregular verbs/plurals (`went`, `brought`, `children`) and orthographic allomorphy (`running`, `happiest`).
@@ -643,6 +649,19 @@ impl MorphEngine {
 - **Swift (macOS)**: `let engine = try MorphEngine(packsDir: packsURL.path)` → `let res = try engine.analyzeWithContext(surface: word, contextSentence: sentence, cursorUtf16Offset: offset, languageHint: nil, maxParses: 5)`. Called on a background `Task.detached` so the main UI thread never blocks (even though `< 5 ms`).
 - **Kotlin (Android)**: `val engine = MorphEngine(packsDir)` (singleton in `Application`) → `engine.analyze(surface = selectedText, languageHint = null, maxParses = 5u)` called on `Dispatchers.Default`.
 
+### 7.3 Plain-Language Labels
+
+Interface wording lives once, in `morph-core/src/labels.rs`, so every shell says the same thing. UniFFI exports it as free functions:
+
+| Function | Example |
+| :--- | :--- |
+| `word_class(pos)` | `Noun` → "noun" |
+| `form_label(language, pos, tags)` | `N MASC SG` → "noun, masculine singular" |
+| `part_label(gloss)` | a long dictionary gloss → the short label under a word part |
+| `relation_label(relation)` | `nsubj` → "Subject of" (the shell appends the head word) |
+
+These are wording only. They never change a parse; raw codes stay available under "Source and codes".
+
 ---
 
 ## 8. Native OS Capture & Popup UI Specification
@@ -655,106 +674,57 @@ impl MorphEngine {
   2. Read `kAXSelectedTextAttribute` (the selected word).
   3. Attempt to read `kAXValueAttribute` + `kAXSelectedTextRangeAttribute` to extract the surrounding sentence (±120 chars bounded by sentence punctuation `. ! ? ؟ \n`) and compute `cursor_utf16_offset`.
   4. **Pasteboard Fallback (`PasteboardFallback.swift`)**: If the focused app does not expose `AXSelectedText` (e.g., certain Electron/PDF/browser canvas views) or returns empty, snapshot the current `NSPasteboard.general` items, synthesize `⌘C` via `CGEvent`, wait up to `80 ms` for `changeCount` increment, read the string, and restore the original pasteboard contents. Never trigger on password fields (`kAXSubroleAttribute == kAXSecureTextFieldSubrole`).
-  5. **Multi-word Selection Interpretation**: A selection containing ≥ 2 whitespace-separated words is **never** analyzed as a single surface. `AccessibilityCapture.lookupTarget(from:)` rewrites it: the lookup surface becomes the **first word**, the context becomes the extracted surrounding sentence (which always contains the full selection) or, when none was available, the selection itself anchored at UTF-16 offset 0. Every selected word is listed individually in the sentence ribbon, which is attached for multi-word selections regardless of the "Show Sentence Ribbon" setting (and without its 600-char incidental-context bound); the ribbon preselects the first word and clicking any word swaps the popup to that word's parses.
+  5. **Multi-word Selection Interpretation**: A selection containing ≥ 2 whitespace-separated words is **never** analyzed as a single surface. `AccessibilityCapture.lookupTarget(from:)` rewrites it: the lookup surface becomes the **first word**, the context becomes the extracted surrounding sentence (which always contains the full selection) or, when none was available, the selection itself anchored at UTF-16 offset 0. Every selected word is listed individually in the sentence ribbon, which is attached for multi-word selections regardless of the "Show Sentence Ribbon" setting (and without its 600-char incidental-context bound); the sentence preselects the first word and clicking any word swaps the popup to that word's parses.
 - **Floating Popup (`FloatingPanel.swift`)**:
   - `NSPanel` subclass with style mask `[.nonactivatingPanel, .titled, .fullSizeContentView]` (titlebar hidden), `level = .floating`, `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`.
   - Positioned near the selection bounding box (`kAXBoundsForRangeParameterizedAttribute`), falling back to `NSEvent.mouseLocation`, clamped to the active `NSScreen.visibleFrame`.
   - Dismisses on `Esc`, outside click, or focus loss (unless pinned by user).
+  - Header: language read, Guide, Settings, Pin, Close. `←`/`→` step through the readings and `⌘1`–`⌘9` pick one. Below it is the shared reading view (§8.3).
+  - "Show lookup details" (off by default) adds rank, score and lookup time under Source; they appear nowhere else.
 
 ### 8.2 Android Shell (`apps/android/`)
 - **Zero-Permission Entry Point (`ProcessTextActivity.kt`)**:
   - Registers `<intent-filter>` for `android.intent.action.PROCESS_TEXT` with `mimeType="text/plain"`.
   - Uses `@style/Theme.Poppy.Translucent` (`windowIsTranslucent = true`, no title bar) so the underlying app remains visible behind the scrim.
-  - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)`, trims surrounding punctuation, invokes `MorphEngine.analyze()`, and renders a Jetpack Compose `ModalBottomSheet`.
-  - Finishes immediately (`finish()`) when the bottom sheet is dismissed.
-   - **Sentence ribbon with dependency arcs (S1, §8.4)**: after the single-word result, if `CapturedText.context` is non-null (multi-word selection per `SelectionTrimmer`), `ProcessTextActivity` runs `MorphEngine.analyzeSentence(context)` on `Dispatchers.Default` (with an `isFinishing` guard) and attaches the word ribbon with drawn dependency arcs. A typed `MorphException` surfaces as a caption in the ribbon slot — never swallowed (`AGENTS.md §6.3`) — and the single-word result stays visible either way.
+  - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)` and trims surrounding punctuation.
+- **Popup and app are one surface**:
+  - `ReadingSession` (held by `PoppyApplication`) owns the lookup, the open tab and the selected word. Popup and app both draw it with `PoppyShell`, so nothing is recomputed or reset between them.
+  - The popup is an in-window `BottomSheetScaffold` with three rests: hidden, 60 % and full height. As it rises past 60 % its handle turns into the app's search field and the bottom navigation comes in.
+  - At full height with no finger down, `ProcessTextActivity` starts `MainActivity` without an animation (`NEW_TASK | CLEAR_TOP | SINGLE_TOP | NO_ANIMATION`) and finishes in `onStop`, once the app covers it. The two frames are identical, so no hand-over is visible. `Theme.Poppy` sets `windowDisablePreview` to keep a starting window from flashing in between.
+  - Back from the app returns to the app the text came from. Swiping the popup down, tapping outside or pressing Back closes it.
+- **Two-phase lookup**: the single word first, then `analyzeSentence(context)` when several words were selected. A typed `MorphException` from the second phase is shown above the word, which stays (`AGENTS.md §6.3`).
 - **Future `AccessibilityService` Hook (`TextCaptureProvider.kt`)**:
   - All capture sources implement `interface TextCaptureProvider { fun capture(): CapturedText? }` (where `CapturedText(val surface: String, val context: String?)`).
-  - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `MorphBottomSheet` or `MorphEngineBridge`.
+  - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `ReadingView` or `MorphEngineBridge`.
 
-### 8.3 RTL / BiDi Morpheme Chip Rendering Rules (macOS & Android)
+### 8.3 The Reading View (all platforms)
 
-Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips with English glosses and Latin UniMorph tags) will break visually unless strict BiDi isolation is enforced:
+One layout serves every language and both the popup and the app. Android draws it in `ui/ReadingView.kt`; macOS and iOS share `apps/macos/Sources/UI/Reading/`, which `apps/ios/Sources/PoppyCore/Reading/` links to.
 
-1. **Flow Direction Follows Target Language**:
-   - For `de` and `en`: Morpheme chip row flows **Left-to-Right (LTR)** (`Environment(\.layoutDirection, .leftToRight)` in SwiftUI; `LayoutDirection.Ltr` in Compose).
-   - For `ar`, `fa`, and `ur`: Morpheme chip row flows **Right-to-Left (RTL)** (`LayoutDirection.rightToLeft` / `LayoutDirection.Rtl`) so the first proclitic (`وـ`) appears on the **right** and the final enclitic (`ـهم`) appears on the **left**, matching natural reading order of the surface word.
-2. **Per-Chip Unicode BiDi Isolation**:
-   - Every chip's surface text MUST be wrapped in Unicode First-Strong Isolate characters: `"\u{2068}\(morpheme.surface)\u{2069}"` (`FSI` ... `PDI`) so punctuation, hyphens (`-s-`, `ك-ت-ب`), or mixed-script glosses never reorder adjacent chips.
-3. **Color-Coded Morpheme Roles** (consistent across macOS & Android, accessible WCAG AA contrast):
-   - `Proclitic` / `Prefix`: Blue tint
-   - `Stem`: Neutral/Primary surface highlight
-   - `Root` (non-concatenative): Amber/Gold badge (e.g., `ك-ت-ب`) — no `√` prefix: maintainer feedback (2026-12-21) that the square-root glyph reads as a math symbol and confuses users; the amber ROOT role badge already identifies the morpheme type
-   - `Pattern` (non-concatenative): Purple/Indigo badge (e.g., `فِعَال`)
-   - `LinkingElement`: Muted Slate/Gray (`-s-`)
-   - `Suffix` / `Enclitic`: Teal/Green tint
-4. **Non-Concatenative Root + Pattern Layout (Arabic)**:
-   - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
-5. **Typography**:
-   - Urdu (`ur`) chips and lemmas prefer Mehr Nastaliq (`Mehr Nastaliq Web` / `Mehr Nastaliq`), falling back to `Noto Nastaliq Urdu`, then `Geeza Pro`, with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
-   - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Urdu (`ur`) prefers Mehr Nastaliq (fallbacks `Noto Nastaliq Urdu` / `Geeza Pro`). Line heights: Urdu `1.6x`, Arabic/Persian `1.4x`, German/English `1.2x`.
+1. **Order**: the sentence with tappable words and one line saying what the current word does; then two tabs.
+   - **Word**: headword, meaning, form in plain words, how it is built, other readings ("It could also be"), origin, one quotation, then "Source and codes".
+   - **Sentence**: the outline of §8.4.
+   - A single-word lookup shows the Word content without tabs.
+2. **No bare numbers or codes**: match percentages and lookup times are not shown. Evidence (§3.3), notes and UniMorph codes sit under "Source and codes".
+3. **Word parts**: each part is its written letters over a short meaning, with a coloured line on top: red for the part that carries the meaning, blue for what is attached to it, grey for linking sounds. An Arabic root and pattern share the same letters, so they form **one** part; the root and pattern are named below the row. (This replaces the stacked chip pair: the pair hid the letters actually written.) The root has no `√` prefix (maintainer feedback, 2026-12-21).
+4. **Other readings** that would look identical to one already listed are left out; readings with the same word and meaning are told apart by their form.
+5. **Origin** lists ancestors only. Cognates are relatives, not ancestors, and stay in the prose.
+6. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
+7. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
+8. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
+9. **Typography**: German and English use a serif. Arabic prefers Amiri, Persian IranNastaliq, Urdu Mehr Nastaliq, each falling back to `Noto Nastaliq Urdu` (`ur`) / `Geeza Pro` / `Noto Naskh Arabic`. Line height: Urdu `1.6x`, Arabic and Persian `1.4x`, German and English `1.2x`.
 
-### 8.4 Dependency Ribbon Rendering (macOS & Android)
+### 8.4 Sentence Links (all platforms)
 
-When a multi-word selection is analyzed, the sentence ribbon (a row of BiDi-isolated
-word chips, §8.3) is rendered **with the S1 dependency arc band** drawn above it.
-The arc mapping is pure UI-side index arithmetic — the native shells never
-re-parse or store linguistic rules (`AGENTS.md §2`):
+The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed each other, needed UD codes as labels, and left languages without a model looking like a different app.
 
-1. **Arc model** — `DependencyArcs.build(tokens, sentences)` (Android
-   `com.poppy.ui.DependencyArcs`; macOS `DependencyArcs` in `UI/DependencyArcs.swift`)
-   maps the engine's `SentenceAnalysisResponse` to drawable edges.
-   `TokenSyntax.head` is a 0-based index **within the token's own sentence**
-   (root tokens point at themselves, and the root's relation label is not
-   guaranteed to be `"root"`); the builder resolves it to a **global** token
-   index using the sentence UTF-16 spans, mirroring `morph-core`'s token/sentence
-   overlap test in `attach_syntax`. A token is structurally a root when `head`
-   equals its position within the sentence. Sentences with < 2 tokens, tokens
-   with `syntax == null` (e.g. beyond the model `seq_len_cap`), and out-of-range
-   heads produce no arc.
-2. **Arc band** — reserved above the chips **only when at least one arc
-   exists** (Android 52 dp over a horizontally scrollable chip row; macOS 48 pt
-   over the existing wrapping `FlowLayout` — no horizontal scrolling). Zero arcs
-   → the ribbon renders exactly as before.
-   Whenever the band is shown, a caution line sits directly under the ribbon:
-   "Sentence links are automatic and can be wrong. Check them before citing."
-   Evidence labels (§3.1) describe word readings only; without this line a reader
-   could take the arcs to be equally well sourced. It is not dismissible.
-3. **Strokes**:
-   - All arcs: quadratic Bézier from dependent chip top-center to head chip
-     top-center, 1.2 dp/pt, outline/primary at 40% opacity; the control point
-     sits at mid-X with a height proportional to the horizontal span, clamped
-     to the band.
-   - **Selected token's arc** (the token currently swapped into the parse
-     panel): 2 dp/pt, theme primary/accent, and the UD relation label at the
-     Bézier midpoint (t = 0.5) in monospace 10 sp/pt on a small pill background.
-   - **Root**: no curve — a short tick at the chip top-center; the `"root"`
-     label appears only when the root is the selected token.
-   - The head chip of the selected arc gets a 1.5 dp/pt primary border.
-   - macOS wrapped rows: arc endpoints clamp to the band bottom; the control
-     point lifts above the higher endpoint, plus a fixed lift per row of
-     vertical separation.
-4. **Measurement** — chip centers are measured, not assumed: Android
-   `onGloballyPositioned` (chip position in the band's coordinate space), macOS
-   `onGeometryChange(for: CGRect.self)` in the ribbon's named coordinate space.
-   State writes are guarded (< 0.5 px delta is a no-op). Arc geometry is
-   physical-coordinate based → direction-agnostic (RTL ribbons need no
-   special-casing); relation labels are ASCII (drawn LTR, no isolates); chip
-   surfaces keep their `FSI`/`PDI` isolation (§8.3).
-5. **Interaction** — tapping/clicking a chip swaps the parse panel to that
-   token's `AnalysisResponse` (`token.surface`/`normalizedSurface`/`detectedScript`
-   + `sentence.languageCandidates` + `token.parses` + the original single-word
-   lookup's `elapsedUs`), resets the ranked-parse selection to 0, and updates
-   `selectedTokenIndex`. Preselection on attach: the first token whose surface
-   or normalized surface equals the originally looked-up word, else token 0.
-6. **Android two-phase attach** — phase 1 = single-word
-   `analyzeWithContext`/`analyze` (sheet useful immediately); phase 2 =
-   `analyzeSentence(context)` only when `captured.context != null` (multi-word
-   selections per `SelectionTrimmer`), on `Dispatchers.Default`, with an
-   `isFinishing` guard.
-7. **macOS attach** — `PopupViewModel.attachSentence` additionally stores
-   `sentenceArcs` (reset in `present`/`presentError`); the ribbon's `onResize`
-   already refits the panel, so no extra plumbing.
+1. **Links**: `DependencyArcs.build(tokens, sentences)` turns `TokenSyntax.head`, a 0-based index **within the token's own sentence**, into a global token index using the sentence UTF-16 spans, like `attach_syntax` in `morph-core`. A token is a root when `head` equals its own position, whatever its label. Sentences with fewer than two tokens, tokens without `syntax` and out-of-range heads give no link.
+2. **Outline**: each word sits indented under the word it belongs to, siblings in sentence order. Words without a link stay at the margin. Links that form a loop are cut, so every word appears exactly once.
+3. **In the sentence**: a solid line marks the word the current one belongs to; dotted lines mark the words that belong to it. The line below says it in words ("Subject of verlangt").
+4. **Caution**: whenever links are shown, the outline ends with "Links are automatic and can be wrong. Check them before citing." It is not dismissible. Evidence labels describe word readings only; without this a reader could take links to be equally well sourced.
+5. **Languages without a model** (§10) get the same layout, with "Sentence links are not available for <language> yet." and a flat outline showing each word's form.
+6. **Selecting** a word shows that token's parses and returns to its first reading. When the sentence arrives, the looked-up word is shown as read in the sentence, unless the reader already picked another reading: looked up alone, German "Die" can win as English "die". macOS uses the cursor offset to tell repeated words apart.
+7. **Articles**: when the parser links a word as `det`, `attach_syntax` moves its first determiner reading to the front, so a linked article is not glossed as a pronoun.
 
 ---
 

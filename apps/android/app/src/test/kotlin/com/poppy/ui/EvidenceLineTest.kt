@@ -42,11 +42,12 @@ class EvidenceLineTest {
     }
 
     @Test
-    fun isolatesEachScriptInTheReading() {
-        assertNull(readingLine(parse(Evidence.ATTESTED)))
-        assertEquals(
-            "\u2068عِلْم\u2069 · \u2068\u02bfilm\u2069",
-            readingLine(parse(Evidence.ATTESTED, vocalized = "عِلْم", translit = "\u02bfilm")),
-        )
+    fun arabicShowsTheWordAsReadAndItsDictionaryForm() {
+        val arabic = parse(Evidence.DERIVED, vocalized = "كِتَابُهُ").copy(language = Language.AR, lemma = "كِتَاب")
+        assertEquals("كِتَابُهُ", headword(arabic))
+        assertEquals("كِتَاب", dictionaryForm(arabic))
+        val urdu = parse(Evidence.ATTESTED, vocalized = "عِلْم")
+        assertEquals("عِلْم", headword(urdu))
+        assertNull(dictionaryForm(urdu))
     }
 }

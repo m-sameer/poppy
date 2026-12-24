@@ -12,7 +12,6 @@ data class PoppySettings(
     val maxParses: Int = DEFAULT_MAX_PARSES,
     val defaultLanguage: Language? = null,
     val showUniMorphTags: Boolean = true,
-    val showLatency: Boolean = true,
 ) {
     fun normalized(): PoppySettings = copy(
         popupDelayMs = popupDelayMs.coerceIn(MIN_POPUP_DELAY_MS, MAX_POPUP_DELAY_MS),
@@ -41,14 +40,12 @@ class PoppyPreferences(
         val maxParses = prefs.getInt(KEY_MAX_PARSES, PoppySettings.DEFAULT_MAX_PARSES)
         val langCode = prefs.getString(KEY_DEFAULT_LANGUAGE, null)
         val showTags = prefs.getBoolean(KEY_SHOW_UNIMORPH_TAGS, true)
-        val showLatency = prefs.getBoolean(KEY_SHOW_LATENCY, true)
 
         return PoppySettings(
             popupDelayMs = delayMs,
             maxParses = maxParses,
             defaultLanguage = decodeLanguage(langCode),
             showUniMorphTags = showTags,
-            showLatency = showLatency,
         ).normalized()
     }
 
@@ -59,7 +56,6 @@ class PoppyPreferences(
             .putInt(KEY_MAX_PARSES, clean.maxParses)
             .putString(KEY_DEFAULT_LANGUAGE, encodeLanguage(clean.defaultLanguage))
             .putBoolean(KEY_SHOW_UNIMORPH_TAGS, clean.showUniMorphTags)
-            .putBoolean(KEY_SHOW_LATENCY, clean.showLatency)
             .apply()
         return clean
     }
@@ -72,7 +68,6 @@ class PoppyPreferences(
         private const val KEY_MAX_PARSES = "max_parses"
         private const val KEY_DEFAULT_LANGUAGE = "default_language"
         private const val KEY_SHOW_UNIMORPH_TAGS = "show_unimorph_tags"
-        private const val KEY_SHOW_LATENCY = "show_latency"
 
         fun forContext(context: Context): PoppyPreferences {
             val shared = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

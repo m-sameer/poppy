@@ -1,0 +1,552 @@
+package com.poppy.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.poppy.ReadingSession
+import com.poppy.ReadingTab
+import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.ExampleKind
+import com.poppy.bridge.generated.Language
+import com.poppy.bridge.generated.SentenceAnalysisResponse
+import com.poppy.bridge.generated.formLabel
+import com.poppy.bridge.generated.partLabel
+import com.poppy.bridge.generated.relationLabel
+import com.poppy.capture.SelectionTrimmer
+
+/** The reading screen for every language, in the popup and in the app (`SPEC.md §8.3`). */
+@Composable
+fun ReadingView(session: ReadingSession, showCodes: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        when (val state = session.state) {
+            ReadingState.Empty -> Start(session)
+            is ReadingState.Loading -> {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Message(BiDiFormatting.isolate(state.surface), "Looking it up…")
+            }
+            is ReadingState.Error -> Message(state.title, state.detail)
+            is ReadingState.Loaded -> Loaded(session, state, showCodes)
+        }
+    }
+}
+
+@Composable
+private fun Start(session: ReadingSession) {
+    Message(
+        "Look up a word or a sentence",
+        "Type or paste it above. In other apps, select text and tap Poppy.",
+    )
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Text("Or try one of these", fontWeight = FontWeight.SemiBold)
+        LiteraryDemos.all.forEach { demo ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) {
+                        SelectionTrimmer.fromRawSelection(demo.text)?.let(session::lookUp)
+                    }
+                    .padding(vertical = 10.dp),
+            ) {
+                InDirectionOf(demo.language) {
+                    ScriptText(demo.text, demo.language, 19f, modifier = Modifier.fillMaxWidth())
+                }
+                Text(demo.author, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun Message(title: String, detail: String) {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Loaded(session: ReadingSession, state: ReadingState.Loaded, showCodes: Boolean) {
+    val parses = state.response.parses
+    val active = parses.getOrNull(state.selectedParseIndex) ?: parses.firstOrNull()
+    val language = state.sentence?.dominantLanguage
+        ?: active?.language
+        ?: state.response.languageCandidates.firstOrNull()?.language
+        ?: Language.EN
+    val sentence = state.sentence?.takeIf { it.tokens.size > 1 }
+
+    if (sentence != null) {
+        SentencePanel(session, state, sentence, language)
+        TabRow(session)
+    }
+    state.sentenceError?.let {
+        Text(
+            "The sentence couldn’t be analyzed: $it",
+            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (sentence != null && session.tab == ReadingTab.SENTENCE) {
+        SentenceTab(session, state, sentence, language)
+    } else if (active == null) {
+        Message(
+            BiDiFormatting.isolate(state.response.querySurface),
+            "Poppy has no entry for this word.",
+        )
+    } else {
+        WordTab(session, state, active, showCodes)
+    }
+}
+
+/** The selected text, word by word, with the current word's role under it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SentencePanel(
+    session: ReadingSession,
+    state: ReadingState.Loaded,
+    sentence: SentenceAnalysisResponse,
+    language: Language,
+) {
+    val colors = MaterialTheme.colorScheme
+    val current = state.arcs.firstOrNull { it.dependentIndex == state.selectedTokenIndex }
+    val size = if (sentence.tokens.size > 24) 19f else 23f
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceVariant)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        InDirectionOf(language) {
+            FlowRow(Modifier.fillMaxWidth()) {
+                sentence.tokens.forEachIndexed { index, token ->
+                    val selected = index == state.selectedTokenIndex
+                    // Solid line: the word this one belongs to. Dotted: words that belong to it.
+                    val isHead = !selected && current?.isRoot == false && current.headIndex == index
+                    val isChild = !selected && state.arcs.any {
+                        it.dependentIndex == index && !it.isRoot && it.headIndex == state.selectedTokenIndex
+                    }
+                    Box(
+                        Modifier
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (selected) colors.tertiary else Color.Transparent)
+                            .selectable(selected, role = Role.Tab) { session.selectToken(index) }
+                            .drawBehind {
+                                if (isHead || isChild) {
+                                    val y = this.size.height - 5.dp.toPx()
+                                    val inset = 6.dp.toPx()
+                                    drawLine(
+                                        color = colors.primary,
+                                        start = Offset(inset, y),
+                                        end = Offset(this.size.width - inset, y),
+                                        strokeWidth = 2.dp.toPx(),
+                                        pathEffect = if (isChild) {
+                                            PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ScriptText(
+                            token.surface,
+                            language,
+                            size,
+                            color = if (selected) colors.onTertiary else colors.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            text = when {
+                state.arcs.isEmpty() ->
+                    "Sentence links are not available for ${BiDiFormatting.languageDisplayName(language)} yet."
+                current == null -> "This word has no link."
+                else -> roleLine(current, sentence)
+            },
+            color = colors.primary,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+        )
+    }
+}
+
+private fun roleLine(arc: DependencyArc, sentence: SentenceAnalysisResponse): String =
+    if (arc.isRoot) {
+        "Main word of the sentence"
+    } else {
+        "${relationLabel(arc.label)} ${BiDiFormatting.isolate(sentence.tokens[arc.headIndex].surface)}"
+    }
+
+@Composable
+private fun TabRow(session: ReadingSession) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        for ((tab, label) in listOf(ReadingTab.WORD to "Word", ReadingTab.SENTENCE to "Sentence")) {
+            val selected = session.tab == tab
+            Box(
+                Modifier
+                    .height(48.dp)
+                    .selectable(selected, role = Role.Tab) { session.tab = tab }
+                    .drawBehind {
+                        if (selected) {
+                            val thickness = 3.dp.toPx()
+                            drawRect(
+                                colors.tertiary,
+                                topLeft = Offset(0f, size.height - thickness),
+                                size = Size(size.width, thickness),
+                            )
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    HorizontalDivider()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordTab(
+    session: ReadingSession,
+    state: ReadingState.Loaded,
+    parse: CandidateParse,
+    showCodes: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ScriptText(headword(parse), parse.language, 34f, weight = FontWeight.Bold)
+                parse.translit?.let {
+                    Text(
+                        BiDiFormatting.isolate(it),
+                        fontFamily = FontFamily.Serif,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 18.sp,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+            }
+            if (parse.gloss.isNotBlank()) {
+                Text(BiDiFormatting.isolate(parse.gloss), fontSize = 21.sp, lineHeight = 27.sp)
+            }
+            Text(
+                remember(parse) { formLabel(parse.language, parse.pos, parse.unimorphTags) },
+                color = colors.onSurfaceVariant,
+            )
+            dictionaryForm(parse)?.let {
+                Text("Dictionary form: ${BiDiFormatting.isolate(it)}", color = colors.onSurfaceVariant)
+            }
+        }
+
+        val parts = remember(parse, state.response) { wordParts(parse, state.response.normalizedSurface) }
+        if (parts.size > 1 || parse.root != null) {
+            Section("How it is built") {
+                if (parts.size > 1) {
+                    InDirectionOf(parse.language) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            parts.forEach { PartCell(it, parse.language) }
+                        }
+                    }
+                }
+                parse.root?.let { root ->
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Labelled("Root", root, parse.language)
+                        parse.pattern?.let { Labelled("Pattern", it, parse.language) }
+                    }
+                }
+            }
+        }
+
+        val others = remember(parse, state.response) {
+            otherReadings(state.response.parses, state.response.parses.indexOf(parse))
+        }
+        if (others.isNotEmpty()) {
+            Section("It could also be") {
+                Column { others.forEach { OtherReadingRow(it) { session.selectParse(it.index) } } }
+            }
+        }
+
+        parse.etymology?.let { etymology ->
+            Section("Where it comes from") {
+                // Cognates are relatives, not ancestors, so they stay out of the chain.
+                val ancestors = etymology.steps.filter { it.rel != "cog" }
+                if (ancestors.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ancestors.forEachIndexed { index, step ->
+                            val term = step.term?.let { " ${BiDiFormatting.isolate(it)}" }.orEmpty()
+                            Text(if (index == 0) "${step.lang}$term" else "← ${step.lang}$term")
+                        }
+                    }
+                }
+                Text(BiDiFormatting.isolate(etymology.summary), color = colors.onSurfaceVariant)
+            }
+        }
+
+        parse.literaryExamples.firstOrNull()?.let { example ->
+            Section(if (example.kind == ExampleKind.USAGE) "In use" else example.kind.name.lowercase().replaceFirstChar(Char::uppercase)) {
+                InDirectionOf(parse.language) {
+                    Column(Modifier.fillMaxWidth()) {
+                        example.text.lines().filter { it.isNotBlank() }.forEach {
+                            ScriptText(it, parse.language, 19f)
+                        }
+                    }
+                }
+                example.translation?.takeIf { it.isNotBlank() }?.let { Text(it, fontStyle = FontStyle.Italic) }
+                example.attribution?.takeIf { it.isNotBlank() }?.let { Text(it, color = colors.onSurfaceVariant) }
+            }
+        }
+
+        Column {
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { session.showSources = !session.showSources },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    if (session.showSources) "Hide source" else if (showCodes) "Source and codes" else "Source",
+                    color = colors.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (session.showSources) {
+                Text(evidenceLine(parse))
+                parse.notes?.takeIf { it.isNotBlank() }?.let { Text(BiDiFormatting.isolate(it)) }
+                if (showCodes && parse.unimorphTags.isNotEmpty()) {
+                    Text(
+                        parse.unimorphTags.joinToString(" "),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        content()
+    }
+}
+
+@Composable
+private fun PartCell(part: WordPart, language: Language) {
+    val colors = MaterialTheme.colorScheme
+    val line = when (part.kind) {
+        WordPart.Kind.CORE -> colors.tertiary
+        WordPart.Kind.AFFIX -> colors.primary
+        WordPart.Kind.LINK -> colors.outline
+    }
+    Column(
+        Modifier
+            .width(IntrinsicSize.Max)
+            .widthIn(min = 60.dp, max = 150.dp)
+            .drawBehind { drawRect(line, size = Size(size.width, 3.dp.toPx())) }
+            .padding(start = 6.dp, end = 6.dp, top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ScriptText(part.text, language, 23f)
+        Text(
+            remember(part) { partLabel(part.gloss) },
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            color = colors.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun Labelled(label: String, value: String, language: Language) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScriptText(value, language, 20f, weight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun OtherReadingRow(other: OtherReading, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ScriptText(headword(other.parse), other.parse.language, 19f)
+        Column(Modifier.weight(1f)) {
+            Text(
+                BiDiFormatting.isolate(other.parse.gloss),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(other.detail, fontSize = 14.sp, color = colors.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider()
+}
+
+/** Every word under the word it belongs to; mirrored for right-to-left languages. */
+@Composable
+private fun SentenceTab(
+    session: ReadingSession,
+    state: ReadingState.Loaded,
+    sentence: SentenceAnalysisResponse,
+    language: Language,
+) {
+    val colors = MaterialTheme.colorScheme
+    val rows = remember(sentence, state.arcs) { sentenceOutline(sentence.tokens.size, state.arcs) }
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        InDirectionOf(language) {
+            Column {
+                rows.forEach { row ->
+                    val token = sentence.tokens[row.tokenIndex]
+                    val parse = token.parses.firstOrNull()
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .clickable(role = Role.Button) {
+                                session.selectToken(row.tokenIndex)
+                                session.tab = ReadingTab.WORD
+                            }
+                            .padding(start = (row.depth.coerceAtMost(6) * 20).dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .width(2.dp)
+                                .fillMaxHeight()
+                                .background(if (row.depth > 0) colors.outline else Color.Transparent),
+                        )
+                        ScriptText(
+                            token.surface,
+                            language,
+                            20f,
+                            color = if (row.tokenIndex == state.selectedTokenIndex) colors.tertiary else colors.onSurface,
+                        )
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp)
+                                .padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                parse?.let { BiDiFormatting.isolate(it.gloss) } ?: "No entry",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val detail = row.arc?.let { roleLine(it, sentence) }
+                                ?: parse?.let { formLabel(it.language, it.pos, it.unimorphTags) }
+                            detail?.let { Text(it, fontSize = 14.sp, color = colors.primary) }
+                        }
+                    }
+                }
+            }
+        }
+        if (state.arcs.isNotEmpty()) {
+            Text(
+                LINK_CAUTION,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InDirectionOf(language: Language, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides BiDiFormatting.layoutDirectionFor(language),
+        content = content,
+    )
+}
+
+/** Text in the studied language: right font and line height, isolated from its surroundings. */
+@Composable
+private fun ScriptText(
+    text: String,
+    language: Language,
+    size: Float,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    weight: FontWeight = FontWeight.Normal,
+    modifier: Modifier = Modifier,
+) {
+    val isolated = if (text.startsWith(BiDiFormatting.FSI)) text else BiDiFormatting.isolate(text)
+    Text(
+        isolated,
+        modifier,
+        fontFamily = ScriptTypography.fontFamilyFor(language),
+        fontSize = size.sp,
+        lineHeight = (size * BiDiFormatting.lineHeightMultiplierFor(language)).sp,
+        fontWeight = weight,
+        color = color,
+    )
+}

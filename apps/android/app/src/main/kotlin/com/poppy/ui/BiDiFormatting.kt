@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Morpheme
 import com.poppy.bridge.generated.MorphemeType
-import com.poppy.bridge.generated.PartOfSpeech
 
 /**
  * Unicode BiDi isolation & script typography helpers (`SPEC.md §8.3`, `AGENTS.md §6.2`).
@@ -50,32 +49,6 @@ object BiDiFormatting {
         Language.AR -> "Arabic"
         Language.FA -> "Persian"
         Language.UR -> "Urdu"
-    }
-
-    fun posShortName(pos: PartOfSpeech): String = when (pos) {
-        PartOfSpeech.NOUN -> "NOUN"
-        PartOfSpeech.VERB -> "VERB"
-        PartOfSpeech.ADJ -> "ADJ"
-        PartOfSpeech.ADV -> "ADV"
-        PartOfSpeech.PRON -> "PRON"
-        PartOfSpeech.ADP -> "ADP"
-        PartOfSpeech.CONJ -> "CONJ"
-        PartOfSpeech.PART -> "PART"
-        PartOfSpeech.DET -> "DET"
-        PartOfSpeech.NUM -> "NUM"
-        PartOfSpeech.PROPN -> "PROPN"
-        PartOfSpeech.INTJ -> "INTJ"
-        PartOfSpeech.AUX -> "AUX"
-        PartOfSpeech.UNKNOWN -> "UNK"
-    }
-
-    fun formatLatency(elapsedUs: ULong): String {
-        val us = elapsedUs.toLong()
-        return if (us < 1000L) {
-            "$us µs"
-        } else {
-            String.format(java.util.Locale.US, "%.1f ms", us / 1000.0)
-        }
     }
 }
 

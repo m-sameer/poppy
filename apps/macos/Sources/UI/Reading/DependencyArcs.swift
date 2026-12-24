@@ -1,7 +1,7 @@
 import Foundation
 import PoppyBridge
 
-/// One drawable dependency edge in the sentence ribbon (`SPEC.md §8.4`).
+/// One link between two words of a sentence (`SPEC.md §8.4`).
 ///
 /// `dependentIndex` and `headIndex` are **global** token indices into the token
 /// list. For root tokens `isRoot` is `true` and `headIndex == dependentIndex`;
@@ -33,9 +33,9 @@ public struct DependencyArc: Equatable {
 /// model length cap) simply produce no arc; a head index outside the sentence
 /// is skipped defensively.
 public enum DependencyArcs {
-    /// Shown under every arc band (`SPEC.md §8.4`).
+    /// Shown with every sentence outline that has links (`SPEC.md §8.4`).
     public static let caution =
-        "Sentence links are automatic and can be wrong. Check them before citing."
+        "Links are automatic and can be wrong. Check them before citing."
 
     public static func build(tokens: [TokenAnalysis], sentences: [SentenceSplit]) -> [DependencyArc] {
         var arcs: [DependencyArc] = []
@@ -67,14 +67,29 @@ public enum DependencyArcs {
     /// Ribbon preselection: first token whose surface (or normalized surface)
     /// equals the looked-up word, else the first token.
     public static func preselectedTokenIndex(tokens: [TokenAnalysis], surface: String) -> Int {
-        guard !tokens.isEmpty else { return 0 }
-        return tokens.firstIndex(where: {
-            $0.surface == surface || $0.normalizedSurface == surface
-        }) ?? 0
+        tokenIndex(tokens: tokens, surface: surface) ?? 0
     }
 
-    /// Single-word `AnalysisResponse` for a ribbon token (token-swap pattern
-    /// shared with `PopupViewModel.selectToken`).
+    /// The token that was looked up, or nil when the sentence does not hold it.
+    /// `cursorUtf16Offset` tells repeated words apart ("der … der").
+    public static func tokenIndex(
+        tokens: [TokenAnalysis],
+        surface: String,
+        cursorUtf16Offset: UInt32? = nil
+    ) -> Int? {
+        func matches(_ token: TokenAnalysis) -> Bool {
+            token.surface == surface || token.normalizedSurface == surface
+        }
+        if let cursor = cursorUtf16Offset,
+           let exact = tokens.firstIndex(where: {
+               matches($0) && $0.span.utf16Start <= cursor && cursor < $0.span.utf16End
+           })
+        {
+            return exact
+        }
+        return tokens.firstIndex(where: matches)
+    }
+
     /// Single-word `AnalysisResponse` for a ribbon token (token-swap pattern
     /// shared with `PopupViewModel.selectToken`), keeping the original
     /// single-word lookup's `baseElapsedUs`.

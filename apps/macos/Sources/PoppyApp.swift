@@ -11,6 +11,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
     private let hotkeyManager = HotkeyManager()
     private let capture = AccessibilityCapture()
     private let popupViewModel = PopupViewModel()
+    /// Changes with every lookup, so a slow sentence never lands on a later word.
+    private var lookupID = UUID()
     private let settings = PoppySettings()
     private var floatingPanel: FloatingPanel?
     private var guideWindow: NSWindow?
@@ -453,6 +455,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
     private func loadSentenceRibbon(
         contextText: String?,
         surface: String,
+        cursorUtf16Offset: UInt32?,
         languageHint: Language?,
         maxParses: UInt8,
         force: Bool = false
@@ -462,14 +465,28 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
               force || contextText.count <= 600,
               let bridge = engineBridge
         else { return }
+        let lookup = lookupID
         Task.detached(priority: .utility) { [weak self] in
-            guard let sentence = try? bridge.analyzeSentence(
-                text: contextText,
-                languageHint: languageHint,
-                maxParsesPerToken: maxParses
-            ) else { return }
+            let result = Result {
+                try bridge.analyzeSentence(
+                    text: contextText,
+                    languageHint: languageHint,
+                    maxParsesPerToken: maxParses
+                )
+            }
             await MainActor.run { [weak self] in
-                self?.popupViewModel.attachSentence(sentence, selectedSurface: surface, forced: force)
+                guard let self, self.lookupID == lookup else { return }
+                switch result {
+                case .success(let sentence):
+                    self.popupViewModel.attachSentence(
+                        sentence,
+                        selectedSurface: surface,
+                        cursorUtf16Offset: cursorUtf16Offset,
+                        forced: force
+                    )
+                case .failure(let error):
+                    self.popupViewModel.presentSentenceError("\(error)")
+                }
             }
         }
     }
@@ -491,6 +508,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             return
         }
 
+        lookupID = UUID()
+        let lookup = lookupID
         let effectiveLanguageHint = languageHint ?? settings.defaultLanguage
         let maxParses = UInt8(clamping: settings.maxParses)
 
@@ -525,13 +544,14 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             }.value
 
             let analysisResult = await analysisTask
-            guard let self else { return }
+            guard let self, self.lookupID == lookup else { return }
             switch analysisResult {
             case .success(let response):
                 self.popupViewModel.present(response)
                 self.loadSentenceRibbon(
                     contextText: contextSentence,
                     surface: surface,
+                    cursorUtf16Offset: cursorUtf16Offset,
                     languageHint: effectiveLanguageHint,
                     maxParses: maxParses,
                     force: forceRibbon
