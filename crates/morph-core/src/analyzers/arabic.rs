@@ -587,7 +587,10 @@ fn build_arabic_parse(
         strip_arabic_diacritics(&suff.vocalized)
     );
     let cost = spelling_cost(&expected_spelling, unvoc_exact)
-        + morphemes.iter().map(affix_cost).sum::<f32>()
+        + morphemes
+            .iter()
+            .map(|m| affix_cost(m, clean_lemma_unvoc.ends_with('ة')))
+            .sum::<f32>()
         + feature_cost(&tags);
     // Log-probabilities run from about -3 to -15, so this keeps scores apart without
     // reaching either bound for ordinary words.
@@ -653,7 +656,9 @@ fn spelling_cost(expected: &str, typed: &str) -> f32 {
         .sum()
 }
 
-fn affix_cost(m: &Morpheme) -> f32 {
+/// `lemma_has_ta`: the dictionary form itself ends in ة, as `مُقَدِّمَة` "introduction" does. Then
+/// the ending is part of the word, not a feminine form of another one, and costs less.
+fn affix_cost(m: &Morpheme, lemma_has_ta: bool) -> f32 {
     match (m.morpheme_type, m.surface.as_str()) {
         (MorphemeType::Proclitic, "ال") => 0.7,
         (MorphemeType::Proclitic, "ل") if m.gloss.starts_with("DEF") => 0.7,
@@ -663,6 +668,7 @@ fn affix_cost(m: &Morpheme) -> f32 {
         (MorphemeType::Proclitic, _) => 2.5,
         (MorphemeType::Enclitic, _) => 2.5,
         (MorphemeType::Prefix, _) => 1.0,
+        (MorphemeType::Suffix, "ة") if lemma_has_ta => 0.7,
         (MorphemeType::Suffix, _) => 1.4,
         _ => 0.0,
     }

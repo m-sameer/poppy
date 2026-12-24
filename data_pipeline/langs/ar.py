@@ -30,6 +30,7 @@ from data_pipeline.common.download import (
 )
 from data_pipeline.common.fst_compile import compile_fst_map
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.gloss_order import GlossOrder
 from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
@@ -94,6 +95,18 @@ AR_DATASETS = [
         pinned_ref="c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
         sha256="cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
     ),
+    # Its Arabic translations decide which meaning comes first (common/gloss_order.py).
+    # `lang="en"` shares the download with the English pack.
+    DatasetSpec(
+        id="kaikki-en",
+        name="Kaikki.org English Wiktionary (wiktextract)",
+        lang="en",
+        url="https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz",
+        filename="kaikki.org-dictionary-English.jsonl.gz",
+        license="CC BY-SA 4.0 / GFDL",
+        attribution="Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+        pinned_ref="kaikki.org-rolling-2026",
+    ),
 ]
 
 # Arabic diacritics (tashkil/harakat) + tatweel
@@ -142,17 +155,6 @@ def format_pattern(raw_pattern: str) -> str | None:
     if not raw_pattern or raw_pattern in ("NTWS", "NONE", "na", "0"):
         return None
     return raw_pattern.translate(AR_WAZN_MAP)
-
-
-def clean_camel_gloss(raw: str) -> str:
-    """Convert CAMeL underscore/semicolon gloss into concise English gloss."""
-    if not raw or raw in ("_", "na", "NONE"):
-        return ""
-    parts = [p.replace("_", " ").strip() for p in raw.split(";") if p.strip()]
-    text = "; ".join(parts[:3])
-    if len(text) > 85:
-        text = text[:82].rsplit(" ", 1)[0] + "..."
-    return text
 
 
 def _parse_kv_fields(tokens: list[str]) -> dict[str, str]:
@@ -215,6 +217,8 @@ def read_lemma_logprobs(path: Path) -> dict[tuple[str, str], float]:
 
     Several CAMeL classes share one UPOS (`part_neg` and `part` are both PART), so their
     probabilities are added. `-99` marks a lemma without corpus counts and is left out.
+    Numbered homographs (`مِثْل_1`, `مِثْل_2`) all carry the count of their shared spelling.
+    Sharing it out equally was tried and ranks worse: usually one of them is the common word.
     """
     by_class: dict[tuple[str, str], float] = {}
     in_stems = False
@@ -238,7 +242,7 @@ def read_lemma_logprobs(path: Path) -> dict[tuple[str, str], float]:
 
 
 def read_own_glosses(path: Path) -> dict[tuple[str, str], str]:
-    """`(lex, CAMeL class) -> gloss` of the first stem spelled like the lemma itself.
+    """`(lex, CAMeL class) -> raw gloss` of the first stem spelled like the lemma itself.
 
     A lemma's stems include fused words: `مِنْ` has `مِمَّا` ("from+what/which") and `مَا` has
     `فِيمَا` ("while"). Those glosses describe the fused word, not the lemma.
@@ -255,8 +259,8 @@ def read_own_glosses(path: Path) -> dict[tuple[str, str], str]:
                 continue
             feat = _parse_kv_fields(parts[2].split())
             lex = feat.get("lex", "").replace("\u0671", "\u0627")
-            gloss = clean_camel_gloss(feat.get("gloss", ""))
-            if gloss and normalize_arabic(parts[0]) == normalize_arabic(re.split("[-_]", lex)[0]):
+            gloss = feat.get("gloss", "")
+            if gloss not in ("", "_", "na", "NONE") and normalize_arabic(parts[0]) == normalize_arabic(re.split("[-_]", lex)[0]):
                 own.setdefault((lex, feat.get("pos", "noun")), gloss)
     return own
 
@@ -274,6 +278,8 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # 1. Stream Kaikki Arabic Wiktionary for English glosses
     print("[ar] Streaming Kaikki Arabic Wiktionary ...")
     kaikki_gloss: dict[str, tuple[str, int]] = {}
+    gloss_order = GlossOrder()
+    gloss_order.read_translations(downloaded["kaikki-en"].path)
     with gzip.open(downloaded["kaikki-ar"].path, "rt", encoding="utf-8") as gz:
         for line in gz:
             try:
@@ -286,6 +292,7 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             norm = normalize_arabic(word)
             if not norm or not AR_LETTER_RE.match(norm):
                 continue
+            gloss_order.read_entry(entry)
             senses = entry.get("senses") or []
             gloss = ""
             for s in senses:
@@ -420,9 +427,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 upos, tags = map_camel_features(feat)
                 root = format_root(feat.get("root", ""))
                 pattern = format_pattern(feat.get("pattern_abstract") or feat.get("pattern") or "")
-                camel_gloss = clean_camel_gloss(feat.get("gloss", ""))
                 kaikki_hit = kaikki_gloss.get(lex_unvoc)
-                camel_gloss = own_glosses.get((lex, pos_raw), camel_gloss)
+                raw_gloss = own_glosses.get((lex, pos_raw), feat.get("gloss", ""))
+                camel_gloss = gloss_order.gloss(lex, upos, raw_gloss)
                 gloss = camel_gloss or (kaikki_hit[0] if kaikki_hit else lex_unvoc)
                 listed = kaikki_hit is not None or lex_unvoc in apertium_lemmas
                 log_freq = lemma_logprobs.get(

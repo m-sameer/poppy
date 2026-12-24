@@ -39,3 +39,10 @@ open-source linguistic resources:
   Pinned Ref:  c716f2230283cd0ce5d8ecd8f0ccee3015c10733
   SHA-256:     cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d
   Attribution: Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons
+
+- Kaikki.org English Wiktionary (wiktextract) (kaikki-en)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)

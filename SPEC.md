@@ -332,9 +332,10 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
   - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by `log P(lemma, class)` minus three costs, all in natural-log units:
     - *Frequency:* CAMeL's own `pos_lex_logprob` corpus counts, stored in `lemmas.log_freq`. CAMeL classes that share one UPOS are summed. Lemmas without counts get −14.0 if Wiktionary or Apertium lists them, else −15.0 (one occurrence is −13.13).
     - *Spelling:* a letter that contradicts the reading costs 6; a left-off hamza 1; undotted `ة`/`ي` 2.
-    - *Affixes and rare forms:* each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`).
-    - Context is not used yet.
-  - **Measured** with `data_pipeline/common/score_readings.py` on the held-out half of UD PUD (the same sentences in both languages; names, numerals and symbols not scored): first reading right in lemma and word class `ar` 80.3 %, `de` 71.1 %; lemma alone 93.1 % and 84.9 %. Before this ranking `ar` scored 52.8 %. Much of the remaining `ar` gap is labelling: CAMeL calls `مع`, `بعد`, `خلال` nouns, UD prepositions.
+    - *Affixes and rare forms:* each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`). A ة that belongs to the dictionary form (`مُقَدِّمَة`) costs half as much as one added to another word (`مُقَدَّم` + ة).
+    - Context is not used yet. Tried on the tuning half and rejected because they rank worse: favouring verbs at the start of a sentence, a cost for broken plurals, and sharing one count between numbered homographs.
+  - **Order of meanings**: CAMeL lists a lemma's English meanings alphabetically, and a pack keeps three. `data_pipeline/common/gloss_order.py` first sorts them by how many senses of that English word Wiktionary translates with this Arabic word, then by the sense order of the Arabic Wiktionary entry. It never adds a meaning. Without evidence the source order stays.
+  - **Measured** with `data_pipeline/common/score_readings.py` on the held-out half of UD PUD (the same sentences in both languages; names, numerals and symbols not scored): first reading right in lemma and word class `ar` 80.3 %, `de` 71.1 %; lemma alone 93.0 % and 84.9 %. Before this ranking `ar` scored 52.8 %. Much of the remaining `ar` gap is labelling: CAMeL calls `مع`, `بعد`, `خلال` nouns, UD prepositions.
 
 ### 4.3 Persian (`fa`) & Urdu (`ur`)
 - **Character Normalization (`normalize.rs`)**:

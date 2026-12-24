@@ -142,3 +142,34 @@ fn unmarked_arabic_puts_the_common_reading_first() {
         assert!(found.iter().all(|p| !p.lemma.contains('_')), "{word}");
     }
 }
+
+/// A word's own ة is not an added ending, and rare forms of other words stay behind it.
+#[test]
+fn a_feminine_noun_comes_before_feminine_forms_of_other_words() {
+    let engine = open_engine();
+    let found = parses(&engine, "مقدمة", Language::Ar);
+    assert_eq!(nfc(&found[0].lemma), nfc("مُقَدِّمَة"));
+    assert!(
+        found[0].gloss.contains("introduction"),
+        "{}",
+        found[0].gloss
+    );
+}
+
+/// The usual meaning comes first and is not cut off (`SPEC.md §4.2`).
+#[test]
+fn the_usual_meaning_of_an_arabic_word_comes_first() {
+    let engine = open_engine();
+    for (word, meanings) in [
+        ("عِلْم", ["science", "knowledge"].as_slice()),
+        ("وَجْه", &["face"]),
+        ("يَوْم", &["day"]),
+        ("حَقّ", &["right", "truth"]),
+    ] {
+        let gloss = &parses(&engine, word, Language::Ar)[0].gloss;
+        assert!(
+            meanings.iter().any(|m| gloss.starts_with(m)),
+            "{word}: {gloss}"
+        );
+    }
+}
