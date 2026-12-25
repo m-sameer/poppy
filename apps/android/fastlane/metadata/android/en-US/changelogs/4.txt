@@ -1,0 +1,2 @@
+German possessives such as "seiner" are now labelled correctly in sentence links.
+Long Arabic sentences are analyzed faster.
