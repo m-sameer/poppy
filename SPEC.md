@@ -830,7 +830,9 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
 - **Shipped architecture:** single-layer bidirectional LSTM, hidden **96 per direction** (arc context = 192-dim), over char n-gram features (3–5 letters, not bytes, lowercased, FNV-1a into 25,000 buckets, emb dim 24) + a UPOS **set** (18 bits) + 6 coarse morphology bits. Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same context, trained on root arcs too. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
 - **Inputs come from the engine, in training and in use.** The word-class and morphology bits are the union over a word's ten best readings (`Engine::syntax_features`); `data_pipeline/syntax/engine_features.py` asks the engine for them and replaces the treebank's hand-corrected columns. Rationale: the first `de` model was trained and scored on those columns (85.78 UAS) but got only the single top reading in the app, where it scored 50.4 UAS / 25.5 LAS on the same split.
 - **Deviation from the approved recipe** (h96 + MLP arc classifier): bilinear scorers replace the MLP to meet the latency budget. Hidden 96 had been ruled out on latency; vectorised inference removed that obstacle.
-- **Capacity (engine inputs, GSD dev):** h64/emb32 82.88 UAS / 76.07 LAS (891K params); h96/emb24 83.32 / 76.64 (767K params, shipped). Both had levelled off.
+- **Possessives:** HDT labels possessive determiners `det`, GSD `det:poss`. HDT's are relabelled on loading (`conllu.with_gsd_possessives`), otherwise the parser learns both.
+- **Averaged weights:** `de` ships an exponential moving average of the training steps (decay 0.9995). Accuracy equals the best single epoch within 0.1 points.
+- **Capacity (engine inputs, GSD dev; before the two changes above):** h64/emb32 82.88 UAS / 76.07 LAS (891K params); h96/emb24 83.32 / 76.64 (767K params, shipped). Both had levelled off.
 - **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Every arc logit, the root included, adds its offset bias. Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
 
 ### 10.4 `syntax.bin` Binary Layout (v1)
@@ -885,8 +887,8 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 
 | Test set | Links marked | Of these wrong | Share of all wrong links caught |
 | :--- | ---: | ---: | ---: |
-| `de` GSD test | 10.8 % | 55.5 % | 35 % |
-| `de` GSD dev | 10.3 % | 57.0 % | 37 % |
+| `de` GSD test | 11.2 % | 55.4 % | 37 % |
+| `de` GSD dev | 10.4 % | 57.8 % | 38 % |
 | `ar` held-out chapters | 13.4 % | 51.6 % | 52 % |
 
 The notice "more than half of the links marked like this were wrong" depends on this; measure again after retraining. Most wrong `de` links are not marked, hence the general caution.
@@ -933,6 +935,6 @@ The notice "more than half of the links marked like this were wrong" depends on 
    - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
 7. **Syntactic Analysis: accuracy of the `de` parser**
    - *Risk*: readers may trust or cite arcs that are wrong. About one link in six is.
-   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.35, LAS 76.70. Through the full app path, GSD test: 83.07 / 75.26 (82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
+   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.31, LAS 77.05. Through the full app path, GSD test: 83.02 / 75.55 (83.07 / 75.26 in 0.3.0; 82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
    - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
    - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.

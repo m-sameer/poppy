@@ -179,3 +179,15 @@ def word_only(sentence: ConlluSentence) -> ConlluSentence:
             )
         )
     return new_sentence
+
+
+def with_gsd_possessives(sentence: ConlluSentence) -> ConlluSentence:
+    """Label HDT's possessive determiners ("sein", "ihr") `det:poss`, as GSD does.
+
+    HDT writes plain `det` for all of them. Trained on both conventions, the parser
+    could not learn either. Call it before the treebank's features are replaced.
+    """
+    for tok in sentence.tokens:
+        if tok.dep == "det" and "Poss=Yes" in tok.feats.split("|"):
+            tok.dep = "det:poss"
+    return sentence

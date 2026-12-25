@@ -1,5 +1,5 @@
 {
-  "syntax_bin_sha256": "604a3ffc9056e156b40ca74bf0ebac737fdd70cca83269b70414f687078e829b",
+  "syntax_bin_sha256": "36f56f5131dfed8658a3489bd2dd263f431a472cff4d6ac972c63fff48b13c63",
   "labels": [
     "root",
     "acl",
@@ -50,9 +50,9 @@
   "pack_meta_syntax": {
     "format": 1,
     "language": "de",
-    "uas_dev": 83.35,
-    "uas_dev_fp32": 83.32,
-    "las_dev": 76.7,
+    "uas_dev": 83.31,
+    "uas_dev_fp32": 83.35,
+    "las_dev": 77.05,
     "features": "engine",
     "quantization": "int8-symmetric",
     "dataset": "UD v2.14 German-GSD + German-HDT (r2.14, word-only; dev = GSD only)",
@@ -105,7 +105,7 @@
           "upos": "DET|PRON",
           "feats": "Num=1|Case=1|Gender=1",
           "head": 6,
-          "relation": "det"
+          "relation": "det:poss"
         },
         {
           "surface": "Seminare",

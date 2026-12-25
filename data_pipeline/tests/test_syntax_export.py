@@ -21,6 +21,7 @@ import pytest
 from data_pipeline.common.verify_pack import verify_syntax_component
 from data_pipeline.syntax import format as sfmt
 from data_pipeline.syntax import gates
+from data_pipeline.syntax.conllu import ConlluSentence, ConlluToken, with_gsd_possessives
 
 # Tiny architecture so the synthetic binary is a few hundred bytes.
 ARCH = {
@@ -390,3 +391,17 @@ def test_quranic_words_take_the_link_that_leaves_them() -> None:
         ("لله", 0, "irab:pred"),
     ]
     assert role("subj <<kan>>") == "irab:isubj" and role("pred<<in>>") == "irab:ipred"
+
+
+def test_hdt_possessives_get_the_gsd_label():
+    def token(i, form, upos, feats, dep):
+        return ConlluToken(id=i, word_ids=(i,), form=form, lemma=form, upos=upos, feats=feats, head=0, dep=dep)
+
+    sentence = ConlluSentence(
+        tokens=[
+            token(1, "seine", "DET", "Case=Nom|Poss=Yes|PronType=Prs", "det"),
+            token(2, "die", "DET", "Definite=Def|PronType=Art", "det"),
+            token(3, "seinen", "PRON", "Poss=Yes|PronType=Prs", "obj"),
+        ]
+    )
+    assert [t.dep for t in with_gsd_possessives(sentence).tokens] == ["det:poss", "det", "obj"]

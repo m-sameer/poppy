@@ -24,6 +24,8 @@ Training data: UD v2.14 German-GSD train + German-HDT train (a-1..b-2, 4
 files, ~153K sentences). The dev split — and therefore the UAS gate — is the
 frozen GSD dev only. The UAS gate (de >= 92) is the arbiter.
 
+The shipped weights are an exponential moving average of the training steps.
+
 Determinism: fixed seed 20261221, CPU device.
 
 Usage:
@@ -47,12 +49,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from data_pipeline.common.download import sha256_file
-from data_pipeline.syntax.conllu import ConlluSentence, read_conllu, word_only
+from data_pipeline.syntax.conllu import ConlluSentence, read_conllu, with_gsd_possessives, word_only
 from data_pipeline.syntax.engine_features import with_engine_features
 from data_pipeline.syntax.features import char_buckets, feature_bits, upos_indices
 from data_pipeline.syntax.gates import ARCHITECTURE, MAX_QUANT_UAS_DROP, UAS_THRESHOLD
 
 SEED = 20261221
+AVERAGE_DECAY = 0.9995
 CHECKPOINT = "model_fp32.pt"
 SUMMARY = "train_summary.json"
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -373,6 +376,7 @@ def run_epoch(
     batch: int,
     opt: torch.optim.Optimizer | None,
     device: torch.device | None = None,
+    average: torch.optim.swa_utils.AveragedModel | None = None,
 ) -> tuple[float, float]:
     total_off = total_rel = 0.0
     for start in range(0, len(order), batch):
@@ -384,6 +388,8 @@ def run_epoch(
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             opt.step()
+            if average is not None:
+                average.update_parameters(model)
         total_off += float(off_l.detach())
         total_rel += float(rel_l.detach())
     n = max(1, (len(order) + batch - 1) // batch)
@@ -445,7 +451,7 @@ def main() -> int:
             raise SystemExit(
                 f"missing {path} — run `python3 -m data_pipeline.syntax.download de` first"
             )
-        ws_train += [word_only(s) for s in read_conllu(str(path))]
+        ws_train += [with_gsd_possessives(word_only(s)) for s in read_conllu(str(path))]
     # Dev stays frozen GSD only: the UAS gate is defined on the GSD dev split.
     ws_dev = [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-dev.conllu"))]
     # Inputs come from the engine, exactly as the app will produce them.
@@ -477,6 +483,12 @@ def main() -> int:
     print(f"[train] parameters: {n_params:,}")
     opt = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-5)
 
+    # The shipped weights are a running average over about the last 2,000 steps. One
+    # snapshot is noisy: near-tied heads flip from epoch to epoch.
+    average = torch.optim.swa_utils.AveragedModel(
+        model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(AVERAGE_DECAY)
+    )
+
     epochs = 20
     patience = 6
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=5e-5)
@@ -486,8 +498,8 @@ def main() -> int:
     t0 = time.time()
     for epoch in range(1, epochs + 1):
         order = epoch_order(train.pad_len, n_gsd, batch=64)
-        off_avg, rel_avg = run_epoch(model, train, order, arch, batch=64, opt=opt, device=device)
-        dev_uas, dev_las, _broken = evaluate(model, dev, arch, batch=64, device=device)
+        off_avg, rel_avg = run_epoch(model, train, order, arch, batch=64, opt=opt, device=device, average=average)
+        dev_uas, dev_las, _broken = evaluate(average.module, dev, arch, batch=64, device=device)
         sched.step()
         dt = (time.time() - t0) / 60
         print(
@@ -498,7 +510,7 @@ def main() -> int:
         if dev_uas > best_uas:
             best_uas = dev_uas
             # Save state to CPU (MPS tensors can't be serialized directly)
-            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            best_state = {k: v.detach().cpu().clone() for k, v in average.module.state_dict().items()}
             bad_epochs = 0
         else:
             bad_epochs += 1

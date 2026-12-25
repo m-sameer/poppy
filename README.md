@@ -201,14 +201,14 @@ print(build_performance_table())
 ]]]-->
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| **German** (`de.pack`) | **37.93 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
+| **German** (`de.pack`) | **37.92 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
 | **English** (`en.pack`) | **37.30 MB** | 90,000 | 240,622 | 38.9 µs |
 | **Arabic** (`ar.pack`) | **36.47 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **9.20 MB** | 30,106 | 40,292 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: uJrHbdYq9+)-->
+<!--[[[end]]] (sum: 1qIr4dS/cQ)-->
 
 ---
 
@@ -234,14 +234,14 @@ print(build_pack_stats_table())
 ]]]-->
 | Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
-| **German** (`de.pack`) | `1.2.0` | **37.93 MB** | 80,356 | 17,065 | 5,658 |
+| **German** (`de.pack`) | `1.2.0` | **37.92 MB** | 80,356 | 17,065 | 5,658 |
 | **English** (`en.pack`) | `1.2.0` | **37.30 MB** | 90,000 | 19,592 | 16,219 |
 | **Arabic** (`ar.pack`) | `1.2.0` | **36.47 MB** | 36,753 | 9,268 | 5,593 |
 | **Persian** (`fa.pack`) | `1.2.0` | **9.20 MB** | 30,106 | 12,475 | 4,227 |
 | **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: u1aCQmNAU1)-->
+<!--[[[end]]] (sum: id6yN3cOqm)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')

@@ -1909,16 +1909,16 @@
           "relation": "obj"
         },
         {
-          "head": 5,
-          "relation": "det"
+          "head": 7,
+          "relation": "obj"
         },
         {
           "head": 5,
           "relation": "det:poss"
         },
         {
-          "head": 7,
-          "relation": "obj"
+          "head": 3,
+          "relation": "nmod"
         },
         {
           "head": 7,
