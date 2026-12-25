@@ -396,7 +396,7 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 
 | File | Purpose | Typical Size | Loading Strategy |
 | :--- | :--- | :--- | :--- |
-| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses | `< 4 KB` | Read once on open |
+| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses, row counts | `< 4 KB` | Read once on open |
 | `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 26 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
 | `surface.fst` | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset) | `1 – 6 MB` | `memmap2::Mmap` (zero-copy) |
 | `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |

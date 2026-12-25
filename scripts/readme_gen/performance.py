@@ -43,39 +43,6 @@ def _get_latency_hint(code: str) -> str:
     return latency_map.get(code, "—")
 
 
-def _count_forms(db_path: Path) -> str:
-    """Count compiled forms from lexicon.db."""
-    import sqlite3
-
-    if not db_path.is_file():
-        return "—"
-    conn = sqlite3.connect(str(db_path))
-    try:
-        # One row per compiled surface form (SPEC.md §5.1 morph_forms table).
-        total = conn.execute("SELECT COUNT(*) FROM morph_forms").fetchone()[0]
-        return f"{total:,}"
-    except sqlite3.OperationalError:
-        return "—"
-    finally:
-        conn.close()
-
-
-def _count_lemmas(db_path: Path) -> str:
-    """Count lemmas from lexicon.db."""
-    import sqlite3
-
-    if not db_path.is_file():
-        return "—"
-    conn = sqlite3.connect(str(db_path))
-    try:
-        count = conn.execute("SELECT COUNT(*) FROM lemmas").fetchone()[0]
-        return f"{count:,}"
-    except sqlite3.OperationalError:
-        return "—"
-    finally:
-        conn.close()
-
-
 def build_performance_table() -> str:
     """Generate the performance & pack budgets table Markdown."""
     manifests = _load_manifests()
@@ -87,11 +54,11 @@ def build_performance_table() -> str:
         code = str(m["lang"])
         name = LANG_NAMES.get(code, code.upper())
         size_mb = float(m.get("total_bytes", 0)) / (1024 * 1024)
-        lemmas = _count_lemmas(PACKS_DIR / f"{code}.pack" / "lexicon.db")
-        forms = _count_forms(PACKS_DIR / f"{code}.pack" / "lexicon.db")
+        counts = m["counts"]
         latency = _get_latency_hint(code)
         lines.append(
-            f"| **{name}** (`{code}.pack`) | **{size_mb:.2f} MB** | {lemmas} | {forms} | {latency} |"
+            f"| **{name}** (`{code}.pack`) | **{size_mb:.2f} MB** "
+            f"| {counts['lemmas']:,} | {counts['morph_forms']:,} | {latency} |"
         )
     # Add ambiguous row for Perso-Arabic
     lines.append(

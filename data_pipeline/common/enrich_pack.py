@@ -201,8 +201,9 @@ def enrich_pack(
         conn.execute("VACUUM")
         conn.commit()
 
-    etym_total = conn.execute("SELECT COUNT(*) FROM etymologies").fetchone()[0]
-    ex_total = conn.execute("SELECT COUNT(*) FROM literary_examples").fetchone()[0]
+    # Kept in the manifest because the README tables are checked where lexicon.db is absent.
+    tables = ("lemmas", "morph_forms", "etymologies", "literary_examples")
+    counts = {table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables}
     meta = dict(conn.execute("SELECT key, value FROM pack_meta").fetchall())
     conn.close()
 
@@ -220,9 +221,10 @@ def enrich_pack(
         files_meta[rel] = {"size_bytes": size, "sha256": sha256_file(p)}
     manifest["schema_version"] = SCHEMA_VERSION
     manifest["total_bytes"] = total_bytes
+    manifest["counts"] = counts
     manifest["files"] = files_meta
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"etymologies": etym_total, "literary_examples": ex_total}
+    return {"etymologies": counts["etymologies"], "literary_examples": counts["literary_examples"]}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -6,7 +6,7 @@ Each Poppy language pack is a self-contained directory named `<lang>.pack/` (dis
 
 | File | Required | Purpose | Loading Strategy |
 | :--- | :---: | :--- | :--- |
-| `manifest.json` | Yes | Pack version, language, schema version (`1.2.0`), dataset provenance, SHA-256 checksums for every file | Read once on open |
+| `manifest.json` | Yes | Pack version, language, schema version (`1.2.0`), dataset provenance, SHA-256 checksums for every file, row counts | Read once on open |
 | `LICENSE-<lang>.txt` | Yes | Human-readable attribution & license summary for all upstream datasets | Shipped alongside pack |
 | `lexicon.db` | Yes | Read-only SQLite database (`pack_meta`, `lemmas`, `morph_forms`, `mwe_patterns`, plus Arabic 3-part tables for `ar`) | `rusqlite` (`OPEN_READ_ONLY`, `immutable=1`, `PRAGMA mmap_size = 67108864`) |
 | `surface.fst` | Yes | BurntSushi `fst::Map` mapping normalized surface forms to `u64` row IDs | `memmap2::Mmap` (zero-copy, `< 5 µs` lookup) |

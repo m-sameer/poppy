@@ -102,5 +102,11 @@
       "size_bytes": 767867,
       "sha256": "36f56f5131dfed8658a3489bd2dd263f431a472cff4d6ac972c63fff48b13c63"
     }
+  },
+  "counts": {
+    "lemmas": 80356,
+    "morph_forms": 274881,
+    "etymologies": 20953,
+    "literary_examples": 8694
   }
 }
