@@ -17,8 +17,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from data_pipeline.vocalize.corpus import MARKS, SUKUN, Token, bare, heard, read
 from data_pipeline.vocalize.datasets import text as split_text
+from data_pipeline.vocalize.engine import CLI, REPO
 from data_pipeline.vocalize.export import MODEL_DIR, UNCERTAIN_BELOW
-from data_pipeline.vocalize.train import CLI, REPO
 
 ENDING = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651"
 MAX_WORDS = 96

@@ -11,13 +11,16 @@ import hashlib
 import json
 import struct
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
-import torch
 
 from data_pipeline.vocalize.corpus import bare, read
 from data_pipeline.vocalize.datasets import SPLITS, text
-from data_pipeline.vocalize.train import CACHE, DIM, FORM_BUCKETS, HIDDEN, SEED, WORD_BUCKETS, ask_engine, bucket
+from data_pipeline.vocalize.engine import CACHE, DIM, FORM_BUCKETS, HIDDEN, SEED, WORD_BUCKETS, ask_engine, bucket
+
+if TYPE_CHECKING:
+    import torch
 
 MODEL_DIR = Path(__file__).resolve().parent / "models" / "ar"
 MAGIC = b"POPVOC1\0"
@@ -49,7 +52,7 @@ def seen_filter(words: set[str]) -> bytes:
     return np.packbits(bits, bitorder="little").tobytes()
 
 
-def write_model(state: dict[str, torch.Tensor], attested: dict[str, list[str]], words: set[str]) -> bytes:
+def write_model(state: dict[str, "torch.Tensor"], attested: dict[str, list[str]], words: set[str]) -> bytes:
     sizes = struct.pack("<4I", DIM, HIDDEN, WORD_BUCKETS, FORM_BUCKETS)
     out = [MAGIC, sizes, struct.pack("<4f", float(state["prior"]), UNCERTAIN_BELOW, PRIOR_RISE, PRIOR_RISE_FROM)]
     for name in TENSORS:
@@ -61,6 +64,8 @@ def write_model(state: dict[str, torch.Tensor], attested: dict[str, list[str]], 
 
 
 def main() -> None:
+    import torch
+
     saved = torch.load(CACHE / "model.pt", map_location="cpu")
     words = sorted(saved["attested"])
     # The engine puts these forms in its own spelling conventions.

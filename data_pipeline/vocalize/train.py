@@ -11,12 +11,9 @@ invents. Words missing from the dictionary (mostly names) use forms seen in the 
 from __future__ import annotations
 
 import argparse
-import json
 import random
-import subprocess
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -25,24 +22,19 @@ from torch import nn
 
 from data_pipeline.vocalize.corpus import Token, bare, heard, read
 from data_pipeline.vocalize.datasets import text
+from data_pipeline.vocalize.engine import (
+    CACHE,
+    DIM,
+    FORM_BUCKETS,
+    FORM_FEATURES,
+    HIDDEN,
+    SEED,
+    WORD_BUCKETS,
+    ask_engine,
+    bucket,
+)
 
-REPO = Path(__file__).resolve().parents[2]
-CACHE = REPO / "data_pipeline" / ".cache" / "ar" / "tashkeela-fadel"
-CLI = REPO / "target" / "release" / "morph-cli"
-WORD_BUCKETS, FORM_BUCKETS, FORM_FEATURES = 1 << 15, 1 << 16, 6
-DIM, HIDDEN = 64, 96
 MIN_ATTESTED = 3
-SEED = 20261224
-
-
-def bucket(parts: list[str], buckets: int) -> int:
-    """Mirror of `bucket` in `crates/morph-core/src/vocalize/features.rs`."""
-    h = 0xCBF29CE484222325
-    for byte in b"".join(p.encode() + b"|" for p in parts):
-        h = (h ^ byte) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
-    return (h ^ (h >> 32)) % buckets
-
-
 GAPS = {c: bucket(["g", c], WORD_BUCKETS) for c in ".,:0("}
 
 
@@ -54,19 +46,6 @@ def gap_id(gap: str) -> int:
     c = gap[-1]
     name = "." if c in ".!?؟۔" else "," if c in "،,؛;" else c if c == ":" else "0" if c.isnumeric() else "("
     return GAPS[name]
-
-
-def ask_engine(words: list[str], attested: dict[str, list[str]], workers: int = 8) -> list[dict]:
-    lines = ["\t".join([w, *attested.get(w, [])]) for w in words]
-
-    def ask(shard: list[str]) -> list[str]:
-        run = subprocess.run([str(CLI), "vowel-candidates", "--packs", str(REPO / "packs")],
-                             input="\n".join(shard) + "\n", capture_output=True, text=True, check=True)
-        return run.stdout.splitlines()
-
-    with ThreadPoolExecutor(workers) as pool:
-        parts = list(pool.map(ask, [lines[i::workers] for i in range(workers)]))
-    return [json.loads(parts[i % workers][i // workers]) for i in range(len(words))]
 
 
 def find_attested(train: list[list[Token]], words: list[str], answers: list[dict]) -> dict[str, list[str]]:
