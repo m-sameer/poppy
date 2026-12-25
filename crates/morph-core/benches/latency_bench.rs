@@ -188,6 +188,42 @@ fn bench_queries(c: &mut Criterion) {
         })
     });
 
+    // English and Persian with sentence links; prose again, so words rarely repeat.
+    let en = "When the old captain returned from his last voyage across the northern sea he found \
+        that every house along the narrow street had been sold to strangers who neither knew his name \
+        nor cared about the stories which sailors used to tell in winter beside a warm kitchen fire \
+        so he walked slowly towards the harbour where three small boats were waiting for better \
+        weather and asked a young fisherman whether anybody still remembered the great storm that had \
+        destroyed half the town many years before because his brother had disappeared on that terrible \
+        night leaving behind only an empty coat and one unfinished letter to their mother but nobody \
+        could answer him except a quiet woman mending nets near the wall who said she kept something \
+        under her bed which he ought to read alone before the ship sailed again at dawn and took \
+        its last passengers away";
+    let fa = "پیرمرد دانشمند پس از سال‌ها سفر در سرزمین‌های دور به شهر کوچک خود بازگشت و دید که \
+        خانه‌های قدیمی کوچه را ویران کرده‌اند و مردمی تازه در آنجا زندگی می‌کنند که نه نام او را \
+        می‌دانستند و نه داستان‌هایی را که مادران در شب‌های زمستان برای کودکان می‌گفتند پس آرام به \
+        سوی بازار رفت تا از دوست جوانش بپرسد آیا کسی هنوز کتابخانه بزرگ مسجد را به یاد دارد زیرا \
+        برادرش نامه‌ای مهم میان برگ‌های یک کتاب پنهان کرده بود اما هیچکس پاسخی نداد جز زنی خاموش \
+        که کنار دیوار فرش می‌بافت و گفت من آن کتاب را سال گذشته از دست فروشنده‌ای خریدم و هرگز \
+        نتوانستم خط عجیب آن را بخوانم اگر بخواهی فردا صبح آن را با خود می‌آورم تا شاید تو \
+        معنای این کلمات را روشن کنی و راز آن برادر گمشده سرانجام پس از این همه انتظار تلخ برای \
+        همه مردم شهر آشکار شود و دل پیر تو نیز آرام گیرد";
+    for (name, text, language) in [
+        ("en_sentence_links", en, Language::En),
+        ("fa_sentence_links", fa, Language::Fa),
+    ] {
+        let words: Vec<_> = text.split_whitespace().take(128).collect();
+        assert_eq!(words.len(), 128, "{name}");
+        let text = words.join(" ");
+        group.bench_function(name, |b| {
+            b.iter(|| {
+                engine
+                    .analyze_sentence(black_box(&text), Some(language), 3)
+                    .unwrap()
+            })
+        });
+    }
+
     group.finish();
 }
 

@@ -1,0 +1,113 @@
+{
+  "syntax_bin_sha256": "f196ef4d6d777bb18a04055b9d800c45cdabc23cda79a42955df44f8127db8ff",
+  "labels": [
+    "root",
+    "acl",
+    "advcl",
+    "advmod",
+    "amod",
+    "appos",
+    "aux",
+    "case",
+    "case:acc",
+    "cc",
+    "ccomp",
+    "compound",
+    "compound:lvc",
+    "conj",
+    "cop",
+    "csubj",
+    "dep",
+    "det",
+    "fixed",
+    "flat:name",
+    "flat:num",
+    "goeswith",
+    "iobj",
+    "mark",
+    "nmod",
+    "nsubj",
+    "nsubj:pass",
+    "nummod",
+    "obj",
+    "obl",
+    "obl:arg",
+    "parataxis",
+    "punct",
+    "vocative",
+    "xcomp"
+  ],
+  "pack_meta_syntax": {
+    "format": 1,
+    "language": "fa",
+    "uas_dev": 86.77,
+    "uas_dev_fp32": 86.72,
+    "las_dev": 82.07,
+    "features": "engine",
+    "quantization": "int8-symmetric",
+    "dataset": "UD v2.14 Persian-PerDT (r2.14)",
+    "dataset_license": "CC BY-SA 4.0",
+    "train_split_sha256": {
+      "train": "4b8860cd7e957b4b30d107a54255c35e688a8e8222c7813755416f535aa409f4"
+    },
+    "dev_split_sha256": "a8394fe73e9f78ef57e41c32483609557d9aee175fefdca6455efd5bda7ce005",
+    "tokens_cap": 128,
+    "window": 15,
+    "train_seed": 20261221,
+    "n_params": 867076,
+    "reference": {
+      "sentence": "مشابه این کارها هم نهی شده است",
+      "tokens": [
+        {
+          "surface": "مشابه",
+          "upos": "ADJ",
+          "feats": "",
+          "head": 6,
+          "relation": "advmod"
+        },
+        {
+          "surface": "این",
+          "upos": "DET",
+          "feats": "",
+          "head": 3,
+          "relation": "det"
+        },
+        {
+          "surface": "کارها",
+          "upos": "NOUN",
+          "feats": "Num=1",
+          "head": 6,
+          "relation": "obl:arg"
+        },
+        {
+          "surface": "هم",
+          "upos": "NOUN|ADV|PART|PRON",
+          "feats": "Num=1",
+          "head": 3,
+          "relation": "dep"
+        },
+        {
+          "surface": "نهی",
+          "upos": "NOUN|VERB",
+          "feats": "Num=1|Person=1",
+          "head": 6,
+          "relation": "compound:lvc"
+        },
+        {
+          "surface": "شده",
+          "upos": "NOUN",
+          "feats": "Num=1",
+          "head": 0,
+          "relation": "root"
+        },
+        {
+          "surface": "است",
+          "upos": "NOUN",
+          "feats": "Num=1",
+          "head": 6,
+          "relation": "aux"
+        }
+      ]
+    }
+  }
+}

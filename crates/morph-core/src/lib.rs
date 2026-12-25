@@ -8,6 +8,7 @@ mod lstm;
 pub mod normalize;
 pub mod pack;
 pub mod ranker;
+pub mod sarf;
 pub mod schema;
 pub mod script;
 pub mod syntax;
@@ -173,6 +174,23 @@ impl Engine {
             Some(pack) => pack.classical_articles(root),
             None => Ok(Vec::new()),
         }
+    }
+
+    /// Traditional morphology of an Arabic reading: its dictionary entry (`Origin::lemma_id`),
+    /// tags and pattern. `None` when the pack has nothing to say. Fetched on request.
+    pub fn sarf(
+        &self,
+        lemma_id: i64,
+        tags: &[String],
+        pattern: Option<&str>,
+    ) -> Result<Option<schema::Sarf>, MorphError> {
+        let Some(pack) = self.packs.get(&Language::Ar) else {
+            return Ok(None);
+        };
+        let entry = pack.sarf_entry(lemma_id)?;
+        Ok(entry
+            .zip(pack.arabic_tables.as_ref())
+            .and_then(|(entry, tables)| sarf::describe(&entry, tables, tags, pattern)))
     }
 
     /// Analyze a surface token without surrounding sentence context.

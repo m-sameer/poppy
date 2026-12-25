@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Traditional grammar for Arabic words** (الصرف): under each word, how Arabic grammars describe it: verb family (`باب نَصَرَ يَنْصُرُ`), measure, root type, verbal noun, participles, command and prohibition, and on tap all fourteen persons. Nouns show their kind and broken plurals. CLI: `morph-cli sarf`.
+- **Sentence links for English and Persian**: the sentence view now shows who does what in these languages too. On texts kept out of training 84% of links are right for English (80% with the right label) and 88% for Persian (84%). Uncertain ones are marked `?`; more than half of those were wrong.
+
+### Changed
+- **Licence: GNU GPL, version 3 or later**, for Poppy's own code. Releases up to 0.3.1 stay available under MIT OR Apache-2.0. Language packs keep the licences of their sources.
+
+### Fixed
+- Persian "he/she" past forms (`گفت`, `می‌کرد`), `هستند`, ezafe after `ا`/`و` (`جای`), "a, some" (`مدتی`, `کسانی`) and `زنان` had no entry.
+- Everyday English words (`because`, `their`, `also`, `am`, `these`) had no entry, and common ones opened on a rare reading (`his` as the plural of "hi", `is` as a noun).
+- Arabic measures are written as one word (`مَفْعَلَة`, formerly `مَفْعَل+َة`), and foreign words no longer show a garbled one.
+
 ## [0.3.1] - 2026-12-25
 
 ### Changed

@@ -4,6 +4,11 @@
 
 use crate::schema::{Language, PartOfSpeech};
 
+/// Keeps right-to-left text from reordering the English around it.
+pub(crate) fn isolate(text: &str) -> String {
+    format!("\u{2068}{text}\u{2069}")
+}
+
 /// `NOUN` -> `noun`.
 pub fn word_class(pos: PartOfSpeech) -> &'static str {
     match pos {
@@ -301,6 +306,8 @@ pub fn relation_label(relation: &str) -> String {
         "obl:agent" => "Doer of",
         "obl:arg" => "Completes",
         "compound:prt" => "Verb part of",
+        "compound:lvc" => "Forms a verb with",
+        "case:acc" => "Marks the object:",
         _ => "",
     };
     if !full.is_empty() {
@@ -331,6 +338,9 @@ pub fn relation_label(relation: &str) -> String {
         "parataxis" => "Side remark to",
         "vocative" => "Addressed in",
         "discourse" => "Interjected in",
+        "dislocated" => "Topic of",
+        "list" => "Listed with",
+        "reparandum" => "Corrected by",
         _ => return format!("Linked ({relation}) to"),
     }
     .to_string()
@@ -346,7 +356,8 @@ pub fn short_relation_label(relation: &str) -> String {
     match relation {
         "det:poss" | "nmod:poss" => return "whose".to_string(),
         "obl:arg" => return "indirect object".to_string(),
-        "compound:prt" => return "verb part".to_string(),
+        "compound:prt" | "compound:lvc" => return "verb part".to_string(),
+        "case:acc" => return "object marker".to_string(),
         _ => {}
     }
     match relation.split(':').next().unwrap_or(relation) {
@@ -369,7 +380,8 @@ pub fn short_relation_label(relation: &str) -> String {
         "advcl" => "background clause",
         "ccomp" | "xcomp" => "completing clause",
         "appos" => "another name",
-        "compound" | "flat" | "fixed" | "goeswith" => "part of the name",
+        "flat" => "part of the name",
+        "compound" | "fixed" | "goeswith" => "forms a unit with it",
         "parataxis" => "side remark",
         _ => "linked",
     }

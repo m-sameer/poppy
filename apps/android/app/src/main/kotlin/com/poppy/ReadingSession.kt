@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.poppy.bridge.MorphEngineBridge
+import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.MorphException
+import com.poppy.bridge.generated.Sarf
 import com.poppy.capture.CapturedText
 import com.poppy.storage.PackStorageException
 import com.poppy.ui.DependencyArcs
@@ -89,9 +92,15 @@ class ReadingSession(
     }
 
     /** What the medieval dictionaries say about an Arabic [root]. */
-    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> = try {
+    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> =
+        ask { it.classicalArticles(root) }
+
+    /** Traditional morphology of an Arabic reading. */
+    suspend fun sarf(parse: CandidateParse): Result<Sarf?> = ask { it.sarf(parse) }
+
+    private suspend fun <T> ask(question: (MorphEngineBridge) -> T): Result<T> = try {
         val engine = app.getOrOpenEngine()
-        Result.success(withContext(Dispatchers.Default) { engine.classicalArticles(root) })
+        Result.success(withContext(Dispatchers.Default) { question(engine) })
     } catch (e: MorphException) {
         Result.failure(e)
     } catch (e: PackStorageException) {

@@ -118,6 +118,24 @@ struct GrammarText: View {
     }
 }
 
+/// An Arabic grammar term on its own, in the font that stays legible at label size.
+struct ArabicTerm: View {
+    @ScaledMetric private var unit: CGFloat = 1
+    let text: String
+    let size: CGFloat
+
+    init(_ text: String, _ size: CGFloat) {
+        self.text = text
+        self.size = size
+    }
+
+    var body: some View {
+        Text(BiDiFormatting.isolate(text))
+            .font(.custom("NotoSansArabic-Medium", fixedSize: size * unit * ReadingType.platformScale))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Text in the studied language: right font and line height, isolated from its
 /// surroundings (`AGENTS.md §6.2`).
 struct ScriptText: View {

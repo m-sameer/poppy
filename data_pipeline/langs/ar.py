@@ -34,6 +34,7 @@ from data_pipeline.common.fst_compile import compile_fst_map
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
 from data_pipeline.common.gloss_order import GlossOrder
 from data_pipeline.common.provenance import source_bits
+from data_pipeline.common.sarf import add_sarf
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -42,10 +43,10 @@ from data_pipeline.common.unimorph_map import (
     normalize_unimorph_tags,
 )
 from data_pipeline.syntax.quranic import SPEC as QURANIC_TREEBANK
+from data_pipeline.syntax.stage import stage_syntax
 from data_pipeline.vocalize.datasets import SPLITS as VOWELLED_TEXTS
 
 PACK_VERSION = "0.1.0"
-SYNTAX_DIR = Path(__file__).resolve().parents[1] / "syntax" / "models" / "ar"
 VOCALIZE_DIR = Path(__file__).resolve().parents[1] / "vocalize" / "models" / "ar"
 
 AR_DATASETS = [
@@ -130,7 +131,7 @@ AR_ALIF_MAP = str.maketrans(
         "\u0649": "\u064A",  # ى -> ي
     }
 )
-AR_WAZN_MAP = str.maketrans({"1": "ف", "2": "ع", "3": "ل", "4": "ل", "\u0671": "\u0627"})
+AR_WAZN_MAP = str.maketrans({"1": "ف", "2": "ع", "3": "ل", "4": "ل", "5": "ل", "\u0671": "\u0627"})
 # Log-probability for a lemma CAMeL never saw in its corpus. Its rarest seen lemma is -13.13
 # (one occurrence); a Wiktionary or Apertium entry makes an unseen lemma slightly likelier.
 UNSEEN_LOGPROB = -15.0
@@ -162,7 +163,8 @@ def format_root(raw_root: str) -> str | None:
 
 def format_pattern(raw_pattern: str) -> str | None:
     """Convert CAMeL numbered pattern ('1ِ2َا3') into Arabic wazn ('فِعَال')."""
-    if not raw_pattern or raw_pattern in ("NTWS", "NONE", "na", "0"):
+    # NTWS ("no template word stem") marks foreign words, also with endings: NTWS+ِيّ.
+    if not raw_pattern or raw_pattern in ("NONE", "na", "0") or "NTWS" in raw_pattern:
         return None
     return raw_pattern.translate(AR_WAZN_MAP)
 
@@ -359,6 +361,7 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
     stem_batch: list[tuple[str, str, int, int, str | None, str, int, float]] = []
     seen_stems: set[tuple[str, int, int, str]] = set()
+    elatives: set[int] = set()
 
     ab_pairs: list[tuple[int, int]] = []
     bc_pairs: list[tuple[int, int]] = []
@@ -461,6 +464,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                         (lid, lex, lex_unvoc, upos, gloss, root, pattern, log_freq, None, None, mask)
                     )
 
+                if pos_raw == "adj_comp":
+                    elatives.add(lid)
+
                 bw = feat.get("bw", "")
                 num_val = feat.get("num", "na")
                 is_broken = (
@@ -520,6 +526,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # 3b. Medieval dictionary articles, by root
     for title, count in add_classical_articles(conn, downloaded["classical-arabic"].path).items():
         print(f"[ar] {title}: {count} roots")
+
+    # 3c. Verbal nouns, participles and verb vowels for traditional morphology
+    print(f"[ar] sarf: {add_sarf(conn, downloaded['kaikki-ar'].path, elatives)}")
 
     # 4. Pack AB, BC, AC compatibility bitsets
     ab_blob = _pack_bitset(len(p_cat_id), len(x_cat_id), ab_pairs)
@@ -589,17 +598,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
         ("vocalize", json.dumps(vocalize_meta["pack_meta"], sort_keys=True)),
     )
-    syntax_bin = SYNTAX_DIR / "syntax.bin"
-    syntax_meta = json.loads((SYNTAX_DIR / "syntax_meta.json").read_text(encoding="utf-8"))
-    if sha256_file(syntax_bin) != syntax_meta["syntax_bin_sha256"]:
-        raise RuntimeError(f"{syntax_bin} does not match syntax_meta.json: rerun data_pipeline.syntax.export ar")
-    conn.execute(
-        "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
-        ("syntax", json.dumps(syntax_meta["pack_meta_syntax"], ensure_ascii=False, sort_keys=True)),
-    )
     conn.commit()
     shutil.copyfile(vocalize_bin, pack_dir / "vocalize.bin")
-    shutil.copyfile(syntax_bin, pack_dir / "syntax.bin")
+    stage_syntax(conn, pack_dir, "ar")
     finalize_db(conn)
 
     # 7. Compile stems.fst (normalized Arabic stem -> first arabic_stems.id)

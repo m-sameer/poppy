@@ -39,3 +39,24 @@ open-source linguistic resources:
   Pinned Ref:  16757db6a56aca9ab8b7c9391ebbaf8c1f939604
   SHA-256:     7b24269aeaea4e941ec719a44afaaa5c62dfa3e8244646ecfedc4071fb8680de
   Attribution: Apertium Project (apertium/apertium-pes)
+
+- Universal Dependencies Persian-PerDT (UD v2.14) (train) (ud-fa-perdt-train)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-train.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     4b8860cd7e957b4b30d107a54255c35e688a8e8222c7813755416f535aa409f4
+  Attribution: Universal Dependencies Persian-PerDT (UD v2.14)
+
+- Universal Dependencies Persian-PerDT (UD v2.14) (dev) (ud-fa-perdt-dev)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-dev.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     a8394fe73e9f78ef57e41c32483609557d9aee175fefdca6455efd5bda7ce005
+  Attribution: Universal Dependencies Persian-PerDT (UD v2.14)
+
+- Universal Dependencies Persian-PerDT (UD v2.14) (test) (ud-fa-perdt-test)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-test.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     b442a085601d34983c93eaf676937c563cc20e616fde9e9bc5cc8c865dcbccc9
+  Attribution: Universal Dependencies Persian-PerDT (UD v2.14)

@@ -74,6 +74,10 @@ final class ExtensionLookupViewModel: ObservableObject {
         try bridge?.classicalArticles(root: root) ?? []
     }
 
+    func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try bridge?.sarf(of: parse)
+    }
+
     func selectParse(_ index: Int) {
         guard case .loaded(var reading) = status else { return }
         reading.selectedParseIndex = index
@@ -210,6 +214,7 @@ struct LookupExtensionRootView: View {
                         showSources: $viewModel.showSources,
                         openArticle: $viewModel.openArticle,
                         classicalArticles: viewModel.classicalArticles(root:),
+                        sarf: viewModel.sarf(of:),
                         onSelectParse: viewModel.selectParse,
                         onSelectToken: viewModel.selectToken
                     )

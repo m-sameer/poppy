@@ -197,3 +197,28 @@ def test_all_shipped_packs_verified():
         assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
         assert summary["lemmas"] > 1_000
         assert summary["morph_forms"] > 0
+
+
+def test_ar_pack_carries_traditional_morphology():
+    conn = sqlite3.connect(f"file:{AR_PACK / 'lexicon.db'}?mode=ro", uri=True)
+    try:
+        vowels, masdars, active = conn.execute(
+            "SELECT s.vowels, s.masdars, s.active FROM sarf_verbs s JOIN lemmas l ON l.id = s.lemma_id "
+            "WHERE l.lemma = 'كَتَب-ُ'"
+        ).fetchone()
+        assert vowels == "a~u"
+        assert "كِتَابَة" in masdars.split("،")
+        assert active == "كَاتِب"
+        kinds = dict(conn.execute("SELECT kind, count(*) FROM sarf_derived GROUP BY kind"))
+        assert set(kinds) == {"masdar", "active", "passive", "elative"}
+    finally:
+        conn.close()
+
+
+def test_everyday_english_words_are_not_cut():
+    conn = sqlite3.connect(f"file:{EN_PACK / 'lexicon.db'}?mode=ro", uri=True)
+    try:
+        for word in ("because", "their", "also", "am", "these", "than"):
+            assert conn.execute("SELECT 1 FROM morph_forms WHERE surface_norm = ?", (word,)).fetchone(), word
+    finally:
+        conn.close()

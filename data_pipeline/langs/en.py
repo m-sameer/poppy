@@ -13,6 +13,7 @@ import gzip
 import json
 import math
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,6 +34,8 @@ from data_pipeline.common.unimorph_map import (
     map_wiktionary_pos,
     normalize_unimorph_tags,
 )
+from data_pipeline.syntax.download import treebank_specs
+from data_pipeline.syntax.stage import stage_syntax
 
 PACK_VERSION = "0.1.0"
 
@@ -57,9 +60,26 @@ EN_DATASETS = [
         attribution="Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
         pinned_ref="kaikki.org-rolling-2026",
     ),
+    # Trained the committed sentence-link parser (data_pipeline/syntax/). Last, because the position
+    # of a dataset is its bit in source masks.
+    *treebank_specs("en"),
 ]
 
 VALID_EN_WORD_RE = re.compile(r"^[A-Za-z][A-Za-z'-]{0,35}$")
+
+# Classes that the pack does not tell apart.
+TREEBANK_CLASSES = {"AUX": "VERB", "SCONJ": "CONJ", "CCONJ": "CONJ"}
+
+# Wiktionary's labels on inflected words -> UniMorph, in the order UniMorph writes them.
+FORM_LABELS = [
+    ("present", "PRS"),
+    ("past", "PST"),
+    ("first-person", "1"),
+    ("second-person", "2"),
+    ("third-person", "3"),
+    ("singular", "SG"),
+    ("plural", "PL"),
+]
 
 POS_TO_CODE = {
     "NOUN": 1,
@@ -121,6 +141,32 @@ def _is_form_of_only(entry: dict) -> bool:
         if not s.get("form_of") and not s.get("alt_of"):
             return False
     return True
+
+
+def _treebank_words(path: Path) -> dict[str, tuple[str, str]]:
+    """Words seen more than once in the training split of the English treebank, each with the
+    base word and class it has most often there: saw -> (see, VERB)."""
+    counts: dict[str, Counter[tuple[str, str]]] = {}
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            fields = line.split("\t")
+            if len(fields) == 10 and fields[0].isdigit():
+                upos = TREEBANK_CLASSES.get(fields[3], fields[3])
+                counts.setdefault(fields[1].lower(), Counter())[fields[2].lower(), upos] += 1
+    return {word: c.most_common(1)[0][0] for word, c in counts.items() if c.total() > 1}
+
+
+def _inflected_form(entry: dict, upos: str) -> tuple[str, list[str]] | None:
+    """Base word and tags of an entry that only inflects another word: these -> this, plural."""
+    for sense in entry.get("senses") or []:
+        base = ((sense.get("form_of") or [{}])[0].get("word") or "").lower()
+        if not VALID_EN_WORD_RE.match(base):
+            continue
+        labels = set(sense.get("tags") or [])
+        tags = _default_tags_for_pos(upos)[:1]
+        tags += [tag for label, tag in FORM_LABELS if label in labels]
+        return base, tags
+    return None
 
 
 def _is_only_archaic_or_rare(entry: dict) -> bool:
@@ -300,6 +346,11 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # Candidate tuple: (richness_score, word, upos, gloss, log_freq, extra_forms)
     candidates: dict[tuple[str, str], tuple[float, str, str, str, float, list[tuple[str, list[str], float]]]] = {}
 
+    # Wiktionary's short entries for everyday words (because, also, their) rank low by richness,
+    # so words the treebank attests are kept whatever their rank.
+    everyday = _treebank_words(downloaded["ud-en-ewt-train"].path)
+    inflected: list[tuple[str, str, str, list[str]]] = []  # surface, base, class, tags
+
     with gzip.open(downloaded["kaikki-en"].path, "rt", encoding="utf-8") as f:
         for line in f:
             if not line.strip():
@@ -317,9 +368,17 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             upos = map_wiktionary_pos(entry.get("pos") or "")
             if upos not in ALLOWED_POS:
                 continue
-            if _is_form_of_only(entry):
-                continue
-            if _is_only_archaic_or_rare(entry):
+            # "is" leads with "present of be" and adds a dialect sense: still a form of "be".
+            leads_with_form = bool((entry.get("senses") or [{}])[0].get("form_of"))
+            if _is_form_of_only(entry) or (word in everyday and leads_with_form):
+                # UniMorph covers nouns and regular verbs; am and these are only here.
+                form = _inflected_form(entry, upos) if word in everyday else None
+                if form:
+                    inflected.append((word, form[0], upos, form[1]))
+                is_spelling = any("standard" in (s.get("tags") or []) for s in entry.get("senses") or [])
+                if not (is_spelling and word in everyday):  # favorite
+                    continue
+            elif _is_only_archaic_or_rare(entry):
                 continue
 
             gloss = _extract_gloss(entry)
@@ -336,7 +395,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             has_sounds = 1.0 if entry.get("sounds") else 0.0
             has_etym = 1.0 if entry.get("etymology_text") else 0.0
             has_trans = 1.0 if entry.get("translations") else 0.0
-            richness = (
+            richness = (100.0 if word in everyday else 0.0) + (
                 min(6.0, math.log1p(n_senses) * 2.0)
                 + (2.5 if has_trans else 0.0)
                 + (1.5 if has_sounds else 0.0)
@@ -349,6 +408,11 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 -7.5 + (1.5 if in_um else 0.0) + min(3.5, math.log1p(n_senses)),
                 3,
             )
+
+            base, usual = everyday.get(word, ("", ""))
+            if usual == upos and (base == word or upos in ("PRON", "DET")):  # her: base "she"
+                # The usual reading goes first: "his" is not a plural of "hi", nor "who" a noun.
+                log_freq = max(log_freq, -0.5)
 
             extra_forms: list[tuple[str, list[str], float]] = []
             for form_obj in entry.get("forms") or []:
@@ -455,6 +519,12 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         word, upos, gloss = lid_to_info[lid]
         add_form(surface, lid, word, upos, gloss, tags, prior, bits["kaikki-en"])
 
+    listed = {(surface, lid) for surface, lid, _tags in best_form}
+    for surface, base, upos, tags in inflected:
+        if (base, upos) in lemma_map and (surface, lemma_map[(base, upos)][0]) not in listed:
+            lid, gloss, _lf = lemma_map[(base, upos)]
+            add_form(surface, lid, base, upos, gloss, tags, 0.50, bits["kaikki-en"])
+
     form_batch = [
         (
             surface,
@@ -483,6 +553,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         licenses_summary=summarize_licenses(ds_list),
         built_at=built_at,
     )
+    stage_syntax(conn, pack_dir, "en")
     finalize_db(conn)
 
     # 5. Compile surface.fst

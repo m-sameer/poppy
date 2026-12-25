@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use morph_core::normalize::normalize_arabic;
 use morph_core::schema::{CandidateParse, Language, MorphemeType};
+use morph_core::tokenize::tokenize_sentence;
 use morph_core::vocalize::{candidates::regular_form, features};
 use morph_core::Engine;
 use serde::Deserialize;
@@ -63,6 +64,8 @@ fn main() -> ExitCode {
         "info" => cmd_info(&args[1..]),
         "root" => cmd_root(&args[1..]),
         "syntax-features" => cmd_syntax_features(&args[1..]),
+        "sarf" => cmd_sarf(&args[1..]),
+        "tokenize" => cmd_tokenize(&args[1..]),
         "vowel-candidates" => cmd_vowel_candidates(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
@@ -85,6 +88,8 @@ fn print_usage() {
          morph-cli sentence --packs <DIR> [--lang <CODE>] [--max <K>] [--json] <TEXT>\n  \
          morph-cli root --packs <DIR> <ARABIC ROOT, e.g. ك-ت-ب>\n  \
          morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>\n  \
+         morph-cli sarf --packs <DIR> [--max <K>] <ARABIC WORD>\n  \
+         morph-cli tokenize < <ONE SENTENCE PER LINE>\n  \
          morph-cli vowel-candidates --packs <DIR> < <WORD [TAB KNOWN FORM]...>
   morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
@@ -162,6 +167,76 @@ fn cmd_syntax_features(args: &[String]) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("syntax-features failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Print the traditional morphology of each reading of an Arabic word, as JSON lines.
+fn cmd_sarf(args: &[String]) -> ExitCode {
+    let mut packs_dir = PathBuf::from("packs");
+    let mut max = 1;
+    let mut words: Vec<&String> = Vec::new();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--packs" => packs_dir = rest.next().map(PathBuf::from).unwrap_or_default(),
+            "--max" => max = rest.next().and_then(|n| n.parse().ok()).unwrap_or(max),
+            _ => words.push(arg),
+        }
+    }
+    let run = || -> Result<(), Box<dyn std::error::Error>> {
+        let engine = Engine::open(&packs_dir)?;
+        for word in words {
+            // A number is an entry of the pack; used to check every verb at once.
+            if let Ok(id) = word.parse::<i64>() {
+                println!(
+                    "{}",
+                    serde_json::to_string(&(id, engine.sarf(id, &[], None)?))?
+                );
+                continue;
+            }
+            for parse in engine.analyze(word, Some(Language::Ar), max)?.parses {
+                let Some(id) = parse.origin.lemma_id else {
+                    continue;
+                };
+                let sarf = engine.sarf(id, &parse.unimorph_tags, parse.pattern.as_deref())?;
+                println!("{}", serde_json::to_string(&(&parse.lemma, sarf))?);
+            }
+        }
+        Ok(())
+    };
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("sarf failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Read one sentence per line from stdin and print the byte range of every word Poppy sees in
+/// it, as `<start>:<end>` separated by tabs. Feeds `data_pipeline/syntax/treebank.py`.
+fn cmd_tokenize(args: &[String]) -> ExitCode {
+    if !args.is_empty() {
+        print_usage();
+        return ExitCode::from(2);
+    }
+    let run = || -> std::io::Result<()> {
+        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+        for line in std::io::stdin().lines() {
+            let row: Vec<String> = tokenize_sentence(&line?, None)
+                .iter()
+                .map(|t| format!("{}:{}", t.span.byte_start, t.span.byte_end))
+                .collect();
+            writeln!(out, "{}", row.join("\t"))?;
+        }
+        out.flush()
+    };
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("tokenize failed: {err}");
             ExitCode::FAILURE
         }
     }

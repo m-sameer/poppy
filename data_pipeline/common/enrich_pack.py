@@ -187,7 +187,7 @@ def enrich_pack(
     # Trim to the target size, least useful rows first. Etymologies and examples are
     # both kept for the most frequent lemmas rather than dropping either one outright.
     trims = ["DELETE FROM literary_examples WHERE kind = 'usage' AND translation_z IS NULL"]
-    for keep in (50_000, 40_000, 30_000, 20_000, 10_000, 0):
+    for keep in range(50_000, -1, -2_500):
         for table in ("literary_examples", "etymologies"):
             trims.append(
                 f"DELETE FROM {table} WHERE lemma_id NOT IN "

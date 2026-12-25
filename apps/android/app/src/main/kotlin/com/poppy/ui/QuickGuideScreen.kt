@@ -50,7 +50,7 @@ fun QuickGuideContent(modifier: Modifier = Modifier) {
             Meaning("Highlighted", "the word you are reading about. Tap another word to switch.")
             Meaning("Solid line", "the word it belongs to.")
             Meaning("Dotted line", "words that belong to it.")
-            Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
+            Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German, English, Persian and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
         }
 
         Topic("See how a word is built") {
@@ -80,7 +80,7 @@ fun QuickGuideContent(modifier: Modifier = Modifier) {
                     Labelled("Pattern", "فِعَال", Language.AR)
                 }
             }
-            Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
+            Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Traditional grammar” names its form as Arabic grammars do and lists the forms made from the same verb. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
         }
 
         Topic("If the meaning doesn’t fit") {

@@ -233,7 +233,8 @@ def test_uas_thresholds_present_for_pilot_languages() -> None:
     # de 82.0: maintainer-approved 2026-12-23, measured with engine inputs.
     # See SPEC.md §10.6 / §11 item 7.
     assert gates.UAS_THRESHOLD["de"] == 82.0
-    assert gates.UAS_THRESHOLD["en"] == 94.0
+    assert gates.UAS_THRESHOLD["en"] == 82.0
+    assert gates.UAS_THRESHOLD["fa"] == 85.0
     assert gates.UAS_THRESHOLD["ar"] == 85.0
 
 

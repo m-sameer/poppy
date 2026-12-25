@@ -164,6 +164,8 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
     if lang == "ar":
         required_files += ["vocalize.bin", "syntax.bin"]
+    if lang in ("en", "fa"):
+        required_files.append("syntax.bin")
     for fname in required_files:
         if not (pack_dir / fname).is_file():
             raise ValueError(f"Missing required pack file: {fname}")

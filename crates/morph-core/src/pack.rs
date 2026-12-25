@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 use flate2::read::ZlibDecoder;
 use fst::Map;
 use memmap2::Mmap;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Deserializer};
 
 use crate::schema::{
@@ -243,6 +243,33 @@ pub struct ArabicTables {
     pub compat_ac: CompatBitset,
 }
 
+/// One dictionary entry with what `crate::sarf` needs to know about it.
+#[derive(Debug, Clone)]
+pub struct SarfEntry {
+    pub lemma: String,
+    pub pos: PartOfSpeech,
+    pub root: Option<String>,
+    pub pattern: Option<String>,
+    pub stems: Vec<SarfStem>,
+    /// `a~u`: middle vowel of a basic verb in the past and in the present.
+    pub vowels: Option<String>,
+    pub masdars: Vec<String>,
+    pub active: Vec<String>,
+    pub passive: Vec<String>,
+    /// For a noun or adjective: `masdar`, `active` or `passive` with the verb it comes from, or
+    /// `elative`, which has no verb.
+    pub derived_from: Vec<(String, Option<String>)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SarfStem {
+    pub vocalized: String,
+    pub cat_id: usize,
+    pub pattern: Option<String>,
+    pub tags: Vec<String>,
+    pub broken_plural: bool,
+}
+
 /// Hydration memoization caps (clear-all-on-overflow; packs are immutable
 /// at runtime, so cached resolutions never go stale).
 const LEMMA_ID_CACHE_CAP: usize = 8192;
@@ -272,6 +299,7 @@ pub struct LoadedPack {
     pub has_etymologies: bool,
     pub has_literary_examples: bool,
     has_classical: bool,
+    has_sarf: bool,
     /// The schema 1.2.0 columns `vocalized`, `translit` and `source_mask` exist.
     has_provenance: bool,
     dataset_names: Vec<String>,
@@ -388,6 +416,7 @@ impl LoadedPack {
         let has_etymologies = table_exists(&conn, "etymologies");
         let has_literary_examples = table_exists(&conn, "literary_examples");
         let has_classical = table_exists(&conn, "classical_articles");
+        let has_sarf = table_exists(&conn, "sarf_verbs");
 
         // Optional int8 dependency parser (S1). A present-but-corrupt
         // component fails the pack load; a missing one simply disables syntax.
@@ -446,6 +475,7 @@ impl LoadedPack {
             has_etymologies,
             has_literary_examples,
             has_classical,
+            has_sarf,
             has_provenance: schema_version == EXPECTED_SCHEMA_VERSION,
             dataset_names,
             syntax,
@@ -612,6 +642,82 @@ impl LoadedPack {
             })
         })
         .collect()
+    }
+
+    /// The entry behind a reading, or `None` for packs made before 0.4.0. Reads every stem row,
+    /// so it is fetched only when a reader opens a word.
+    pub fn sarf_entry(&self, lemma_id: i64) -> Result<Option<SarfEntry>, MorphError> {
+        if !self.has_sarf {
+            return Ok(None);
+        }
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("sarf lookup failed for lemma {lemma_id}: {e}"),
+        };
+        let list = |text: String| -> Vec<String> {
+            let forms = text.split('،').filter(|f| !f.is_empty());
+            forms.map(str::to_string).collect()
+        };
+        let conn = self.conn()?;
+        let entry = conn
+            .query_row(
+                "SELECT l.lemma, l.pos, l.root, l.pattern, v.vowels, v.masdars, v.active, v.passive \
+                 FROM lemmas l LEFT JOIN sarf_verbs v ON v.lemma_id = l.id WHERE l.id = ?1",
+                [lemma_id],
+                |row| {
+                    let forms = |i| {
+                        let text = row.get::<_, Option<String>>(i)?;
+                        Ok::<_, rusqlite::Error>(list(text.unwrap_or_default()))
+                    };
+                    Ok(SarfEntry {
+                        lemma: row.get(0)?,
+                        pos: PartOfSpeech::parse_str(row.get_ref(1)?.as_str()?),
+                        root: row.get(2)?,
+                        pattern: row.get(3)?,
+                        stems: Vec::new(),
+                        vowels: row.get(4)?,
+                        masdars: forms(5)?,
+                        active: forms(6)?,
+                        passive: forms(7)?,
+                        derived_from: Vec::new(),
+                    })
+                },
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(mut entry) = entry else {
+            return Ok(None);
+        };
+        let mut stems = conn
+            .prepare_cached(
+                "SELECT vocalized, cat_id, pattern, unimorph_tags, is_broken_plural \
+                 FROM arabic_stems WHERE lemma_id = ?1 ORDER BY id",
+            )
+            .map_err(failed)?;
+        entry.stems = stems
+            .query_map([lemma_id], |row| {
+                let tags: String = row.get(3)?;
+                Ok(SarfStem {
+                    vocalized: row.get(0)?,
+                    cat_id: row.get::<_, i64>(1)? as usize,
+                    pattern: row.get(2)?,
+                    tags: tags.split(';').map(str::to_string).collect(),
+                    broken_plural: row.get(4)?,
+                })
+            })
+            .and_then(Iterator::collect)
+            .map_err(failed)?;
+        // A word that fits several verbs is shown under the two most frequent.
+        let mut verbs = conn
+            .prepare_cached(
+                "SELECT d.kind, l.lemma FROM sarf_derived d LEFT JOIN lemmas l ON l.id = d.verb_id \
+                 WHERE d.lemma_id = ?1 ORDER BY l.log_freq DESC, l.id LIMIT 2",
+            )
+            .map_err(failed)?;
+        entry.derived_from = verbs
+            .query_map([lemma_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .and_then(Iterator::collect)
+            .map_err(failed)?;
+        Ok(Some(entry))
     }
 
     pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
@@ -814,6 +920,18 @@ impl LoadedPack {
             out.push(stem);
         }
         Ok(out)
+    }
+
+    /// Whether any light-verb phrase starts with this word; most words start none.
+    pub fn starts_mwe(&self, head_norm: &str) -> Result<bool, MorphError> {
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("SQLite query failed: {e}"),
+        };
+        let conn = self.conn()?;
+        let mut stmt = conn
+            .prepare_cached("SELECT 1 FROM mwe_patterns WHERE head_norm = ?1 LIMIT 1")
+            .map_err(failed)?;
+        stmt.exists([head_norm]).map_err(failed)
     }
 
     pub fn lookup_mwe(

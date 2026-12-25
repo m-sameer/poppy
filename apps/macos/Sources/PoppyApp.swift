@@ -154,6 +154,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             let bridge = try MorphEngineBridge(packsDir: directory)
             engineBridge = bridge
             popupViewModel.classicalArticles = bridge.classicalArticles(root:)
+            popupViewModel.sarf = bridge.sarf(of:)
             engineLoadError = nil
         } catch {
             engineBridge = nil

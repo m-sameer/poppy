@@ -1,6 +1,6 @@
 # Third-Party Notices & Linguistic Dataset Attribution
 
-Poppy's source code (`crates/`, `data_pipeline/`, `apps/`, `scripts/`) is dual-licensed under **MIT OR Apache-2.0**.
+Poppy's source code (`crates/`, `data_pipeline/`, `apps/`, `scripts/`) is free software under the **GNU General Public License, version 3 or later** (see [`LICENSE`](LICENSE)). Releases up to 0.3.1 were published under MIT OR Apache-2.0 and stay available on those terms.
 
 Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artifacts loaded dynamically from disk at runtime—never embedded into compiled binaries—to preserve clean data/code license isolation. Every compiled pack includes its own `LICENSE-<lang>.txt` and `manifest.json` with exact dataset provenance and SHA-256 checksums.
 
@@ -14,6 +14,7 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | German (`de`) | CharSplit | MIT | Don Tuggener (`dtuggener/CharSplit`) |
 | English (`en`) | Kaikki.org English Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
 | English (`en`) | UniMorph `eng` | CC BY-SA 3.0 | UniMorph Project (`unimorph/eng`) |
+| English (`en`) | Universal Dependencies English-EWT r2.14 (trains the sentence links; attests everyday words) | CC BY-SA 4.0 | Universal Dependencies, `UD_English-EWT`; built on the English Web Treebank |
 | Arabic (`ar`) | CAMeL Morph open MSA database | CC BY 4.0 | CAMeL Lab, NYU Abu Dhabi (`CAMeL-Lab/camel_morph`) |
 | Arabic (`ar`) | Apertium `apertium-ara` | GPL-3.0 | Apertium Project (`apertium/apertium-ara`) |
 | Arabic (`ar`) | UniMorph `ara` | CC BY-SA 3.0 | UniMorph Project (`unimorph/ara`) |
@@ -25,6 +26,7 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |
 | Persian (`fa`) | UniMorph `fas` | CC BY-SA 3.0 | UniMorph Project (`unimorph/fas`) |
 | Persian (`fa`) | Kaikki.org Persian Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Persian (`fa`) | Universal Dependencies Persian-PerDT r2.14 (trains the sentence links) | CC BY-SA 4.0 | Universal Dependencies, `UD_Persian-PerDT`; built on the Persian Dependency Treebank (Dadegan) |
 | Urdu (`ur`) | Apertium `apertium-urd` | GPL-3.0 | Apertium Project (`apertium/apertium-urd`) |
 | Urdu (`ur`) | UniMorph `urd` | CC BY-SA 3.0 | UniMorph Project (`unimorph/urd`) |
 | Urdu (`ur`) | Kaikki.org Urdu Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |

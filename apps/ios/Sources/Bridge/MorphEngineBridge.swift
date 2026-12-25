@@ -57,4 +57,9 @@ public final class MorphEngineBridge: @unchecked Sendable {
     public func classicalArticles(root: String) throws -> [ClassicalArticle] {
         try engine.classicalArticles(root: root)
     }
+
+    /// Traditional morphology of an Arabic reading; nil when the pack has nothing to say.
+    public func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try engine.sarf(parse: parse)
+    }
 }

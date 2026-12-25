@@ -61,6 +61,10 @@ public final class AnalysisViewModel: ObservableObject {
         try coordinator.engineBridge?.classicalArticles(root: root) ?? []
     }
 
+    public func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try coordinator.engineBridge?.sarf(of: parse)
+    }
+
     public func selectParse(_ index: Int) {
         guard case .loaded(var reading) = status else { return }
         reading.selectedParseIndex = index

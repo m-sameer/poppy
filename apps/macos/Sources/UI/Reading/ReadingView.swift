@@ -14,6 +14,8 @@ public struct ReadingView: View {
     public var showDiagnostics: Bool
     /// Medieval dictionary articles on an Arabic root, from morph-core.
     public let classicalArticles: (String) throws -> [ClassicalArticle]
+    /// Traditional morphology of an Arabic reading, from morph-core.
+    public let sarf: (CandidateParse) throws -> Sarf?
     public let onSelectParse: (Int) -> Void
     public let onSelectToken: (Int) -> Void
 
@@ -25,6 +27,7 @@ public struct ReadingView: View {
         showCodes: Bool = true,
         showDiagnostics: Bool = false,
         classicalArticles: @escaping (String) throws -> [ClassicalArticle],
+        sarf: @escaping (CandidateParse) throws -> Sarf?,
         onSelectParse: @escaping (Int) -> Void,
         onSelectToken: @escaping (Int) -> Void
     ) {
@@ -35,6 +38,7 @@ public struct ReadingView: View {
         self.showCodes = showCodes
         self.showDiagnostics = showDiagnostics
         self.classicalArticles = classicalArticles
+        self.sarf = sarf
         self.onSelectParse = onSelectParse
         self.onSelectToken = onSelectToken
     }
@@ -113,6 +117,7 @@ public struct ReadingView: View {
         VStack(alignment: .leading, spacing: 20) {
             wordHeading(parse)
             wordParts(parse)
+            if parse.language == .ar { SarfSection(parse: parse, load: sarf) }
 
             let others = ReadingRules.others(in: reading.response.parses, shown: reading.activeIndex)
             if !others.isEmpty {
@@ -323,6 +328,109 @@ private struct ReadingSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).readingFont(16, .semibold).accessibilityAddTraits(.isHeader)
             content
+        }
+    }
+}
+
+/// Arabic grammar's own account of the word (صرف): what kind of word it is, the forms made from
+/// the same verb, and on request all fourteen persons.
+private struct SarfSection: View {
+    let parse: CandidateParse
+    let load: (CandidateParse) throws -> Sarf?
+    @State private var result: Result<Sarf?, Error> = .success(nil)
+    @State private var showPersons = false
+
+    var body: some View {
+        // A container that is always there, so that `task` runs while the section is still empty.
+        VStack(alignment: .leading, spacing: 0) {
+            switch result {
+            case .failure(let error):
+                ReadingSection("Traditional grammar") {
+                    Text("This couldn’t be opened: \(String(describing: error))").foregroundColor(ReadingColor.quiet)
+                }
+            case .success(let sarf?):
+                ReadingSection("Traditional grammar") {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("How Arabic grammars describe it")
+                        ArabicTerm("(الصرف)", 15)
+                    }
+                    .foregroundColor(ReadingColor.quiet)
+                    ForEach(Array(sarf.facts.enumerated()), id: \.offset) { _, fact in factRow(fact) }
+                    if !sarf.forms.isEmpty { table(of: sarf.forms) }
+                    if !sarf.persons.isEmpty { persons(sarf.persons) }
+                }
+            case .success(nil):
+                EmptyView()
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .task(id: parse) { result = Result { try load(parse) } }
+    }
+
+    private func factRow(_ fact: SarfFact) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(fact.label).readingFont(14).foregroundColor(ReadingColor.quiet)
+            ArabicTerm(fact.term, 17)
+            if !fact.note.isEmpty { Text(fact.note).foregroundColor(ReadingColor.quiet) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func table(of forms: [SarfForm]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
+                ReadingRule()
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(form.label)
+                        ArabicTerm(form.term, 14).foregroundColor(ReadingColor.quiet)
+                    }
+                    Spacer(minLength: 0)
+                    ScriptText(form.form, .ar, 21, weight: .bold)
+                        .multilineTextAlignment(.trailing)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            }
+            ReadingRule()
+        }
+        .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private func persons(_ rows: [SarfPerson]) -> some View {
+        Button { showPersons.toggle() } label: {
+            Text(showPersons ? "Hide all persons" : "Show all persons")
+                .readingFont(16, .semibold)
+                .foregroundColor(ReadingColor.link)
+                .frame(minHeight: ReadingLayout.target)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(showPersons ? "Open" : "Closed")
+        if showPersons {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(row.person).readingFont(14)
+                        ArabicTerm("\(row.pronoun) (\(row.term))", 14)
+                    }
+                    .foregroundColor(ReadingColor.quiet)
+                    FlowLayout(spacing: 18, isRightToLeft: true) {
+                        ForEach([row.past, row.present, row.command].filter { !$0.isEmpty }, id: \.self) {
+                            ScriptText($0, .ar, 21, weight: .bold)
+                        }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    ReadingRule()
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .textSelection(.enabled)
+            Text("From the right: past, present and, for “you”, the command.")
+                .readingFont(14)
+                .foregroundColor(ReadingColor.quiet)
         }
     }
 }

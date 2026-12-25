@@ -16,7 +16,7 @@ Gates (gates.py): dev UAS >= per-language floor (fp32 AND int8),
 int8 drop <= 0.5 pt, syntax.bin <= 1 MB.
 
 Usage:
-    data_pipeline/.venv/bin/python -m data_pipeline.syntax.export de|ar
+    data_pipeline/.venv/bin/python -m data_pipeline.syntax.export de|ar|en|fa
     data_pipeline/.venv/bin/python -m data_pipeline.syntax.export --selftest
 """
 
@@ -41,6 +41,7 @@ from data_pipeline.syntax.gates import (
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+CHECKPOINT_DIRS = {"de": "de-gsd", "ar": "ar-quranic", "en": "en-ewt", "fa": "fa-perdt"}
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -387,7 +388,7 @@ def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--selftest":
         return _selftest()
     if len(sys.argv) < 2 or sys.argv[1] not in ARCHITECTURE:
-        print("usage: export.py de|ar [--force] | --selftest", file=sys.stderr)
+        print("usage: export.py de|ar|en|fa [--force] | --selftest", file=sys.stderr)
         return 2
     lang = sys.argv[1]
     # --force: dev-only escape hatch to write the artifacts even when the UAS
@@ -399,7 +400,7 @@ def main() -> int:
     from data_pipeline.syntax import train as T
 
     arch = ARCHITECTURE[lang]
-    cache = ROOT_DIR / ".cache" / "ud" / {"de": "de-gsd", "ar": "ar-quranic"}[lang]
+    cache = ROOT_DIR / ".cache" / "ud" / CHECKPOINT_DIRS[lang]
     ckpt_path = cache / "model_fp32.pt"
     if not ckpt_path.exists():
         print(f"[export] missing checkpoint {ckpt_path}; run train.py first", file=sys.stderr)
@@ -416,6 +417,10 @@ def main() -> int:
 
         ws_dev = train_ar.load_dev()
         scope = train_ar.scope_filter()
+    elif lang in ("en", "fa"):
+        from data_pipeline.syntax import train_ud
+
+        ws_dev = train_ud.load_split(lang, "dev")
     else:
         from data_pipeline.syntax.conllu import read_conllu, word_only
 
@@ -559,10 +564,11 @@ def main() -> int:
             "dataset": summary["dataset"],
             "dataset_license": summary["license"],
             "train_split_sha256": {
-                k: v for k, v in summary["data_sha256"].items() if k not in ("gsd_dev", "gsd_test")
+                k: v for k, v in summary["data_sha256"].items() if k not in ("gsd_dev", "gsd_test", "dev", "test")
             },
             # Arabic dev verses come from the same file as the training verses.
             "dev_split_sha256": summary["data_sha256"].get("gsd_dev")
+            or summary["data_sha256"].get("dev")
             or summary["data_sha256"]["quranic_treebank"],
             "tokens_cap": arch["seq_len_cap"],
             "window": arch["window"],

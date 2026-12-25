@@ -13,11 +13,15 @@ from __future__ import annotations
 # `de` history: 92.0 in the S1 design; 85.0 on 2026-12-22, set from 85.78 measured with the
 # treebank's hand-corrected columns, while the app itself scored about 50; 82.0 with
 # maintainer approval on 2026-12-23, set from 83.35 measured with engine inputs.
-# `en` and `ar` date from the S1 design and must be met with engine inputs too.
+# `en` history: 94.0 in the S1 design, a figure for treebank inputs that was never measured;
+# 82.0 with maintainer approval on 2026-12-25, set from 83.41 measured with engine inputs.
+# `fa`: 85.0 with maintainer approval on 2026-12-25, set from 86.55 measured with engine inputs.
+# `ar` dates from the S1 design and is met with engine inputs.
 UAS_THRESHOLD: dict[str, float] = {
     "de": 82.0,
-    "en": 94.0,
+    "en": 82.0,
     "ar": 85.0,
+    "fa": 85.0,
 }
 
 # syntax.bin size cap per language (design: <= 1 MB int8 model).
@@ -40,6 +44,34 @@ SYNTAX_FORMAT_VERSION = 1
 #   hidden 96 / emb 24: UAS 83.32, LAS 76.64 (767K params)  <- shipped
 # Both had levelled off when training stopped.
 ARCHITECTURE: dict[str, dict[str, float]] = {
+    "en": {
+        "seq_len_cap": 128,
+        "window": 15,
+        "hidden": 128,
+        "emb_dim": 24,
+        "char_buckets": 25000,
+        "upos_dim": 18,
+        "feats_dim": 6,
+        "input_dim": 48,
+        "n_offsets": 31,
+        "dropout": 0.4,
+        "input_dropout": 0.2,
+        "word_dropout": 0.15,
+    },
+    "fa": {
+        "seq_len_cap": 128,
+        "window": 15,
+        "hidden": 128,
+        "emb_dim": 24,
+        "char_buckets": 25000,
+        "upos_dim": 18,
+        "feats_dim": 6,
+        "input_dim": 48,
+        "n_offsets": 31,
+        "dropout": 0.33,
+        "input_dropout": 0.1,
+        "word_dropout": 0.1,
+    },
     "de": {
         "seq_len_cap": 128,
         "window": 15,

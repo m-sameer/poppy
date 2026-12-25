@@ -25,6 +25,22 @@ const VERB_ENDINGS: &[(&str, &str, &[&str])] = &[
     ("د", "3SG", &["3", "SG"]),
 ];
 
+/// The past tense has no ending for "he/she": گفت "said", می‌رفت "was going".
+const NO_ENDING: (&str, &str, &[&str]) = ("", "3SG", &["3", "SG"]);
+
+/// Endings with -ی, longest first: the parts they are made of (surface, gloss, tag). After ا or و
+/// a single ی is ezafe (جای "place of"); anywhere else it means "a, some" (مدتی "a while").
+type Ending = (
+    &'static str,
+    &'static [(&'static str, &'static str, &'static str)],
+);
+const YE_ENDINGS: &[Ending] = &[
+    ("هایی", &[("ها", "PL", "PL"), ("یی", "a, some", "INDF")]),
+    ("انی", &[("ان", "PL.ANIM", "PL"), ("ی", "a, some", "INDF")]),
+    ("یی", &[("یی", "a, some", "INDF")]),
+    ("ی", &[("ی", "a, some", "INDF")]),
+];
+
 const PRF_COPULA_ENCLITICS: &[(&str, &str, &[&str])] = &[
     ("است", "3SG.COP", &["3", "SG"]),
     ("ایم", "1PL.COP", &["1", "PL"]),
@@ -81,6 +97,11 @@ pub fn analyze(
 
     // 3. Nominal / adjectival decomposition (plurals, enclitics, ezafe, superlative, compounds)
     parses.extend(analyze_nominal_and_adj(pack, &norm, &no_zwnj)?);
+
+    // Words with -ی that nothing above explains
+    if parses.is_empty() {
+        parses.extend(analyze_ye_endings(pack, &norm, &no_zwnj)?);
+    }
 
     // 4. Context-window light-verb MWE detection (`mwe_patterns`)
     if let Some(ctx) = context {
@@ -262,15 +283,21 @@ fn analyze_verb(
             continue;
         }
         // Try personal endings + zero ending (for 3SG past)
-        for &(end, end_gloss, end_tags) in VERB_ENDINGS {
+        for &(end, end_gloss, end_tags) in VERB_ENDINGS.iter().chain([&NO_ENDING]) {
             let Some(stem_cand) = rest.strip_suffix(end) else {
                 continue;
             };
-            if stem_cand.is_empty() {
+            // Only a past stem stands without an ending, and not after بـ.
+            if stem_cand.is_empty() || (end.is_empty() && is_sbjv) {
                 continue;
             }
             // Check present stem (VR:)
-            if let Some(lemma) = lookup_verb_stem(pack, "VR:", stem_cand)? {
+            let present = if end.is_empty() {
+                None
+            } else {
+                lookup_verb_stem(pack, "VR:", stem_cand)?
+            };
+            if let Some(lemma) = present {
                 let mut morphemes = Vec::new();
                 for &(p, pg) in &prefs {
                     morphemes.push(mk_morpheme(
@@ -356,14 +383,16 @@ fn analyze_verb(
                     &format!("{} (PST stem)", short_gloss(&lemma.gloss, &lemma.lemma)),
                     vec!["PST".into()],
                 ));
-                morphemes.push(mk_morpheme(
-                    norm,
-                    MorphemeType::Suffix,
-                    end,
-                    Some(end),
-                    end_gloss,
-                    end_tags.iter().map(|s| (*s).to_string()).collect(),
-                ));
+                if !end.is_empty() {
+                    morphemes.push(mk_morpheme(
+                        norm,
+                        MorphemeType::Suffix,
+                        end,
+                        Some(end),
+                        end_gloss,
+                        end_tags.iter().map(|s| (*s).to_string()).collect(),
+                    ));
+                }
 
                 let mut tags = vec!["V".to_string()];
                 if is_neg {
@@ -378,7 +407,12 @@ fn analyze_verb(
                 }
 
                 out.push(CandidateParse {
-                    score: 0.94,
+                    // نشست is "sat" before it is "did not wash".
+                    score: if end.is_empty() && is_neg && !is_ipfv {
+                        0.90
+                    } else {
+                        0.94
+                    },
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Verb,
@@ -640,7 +674,9 @@ fn analyze_nominal_and_adj(
 
     // Case B4: stem + ان (animate plural, e.g. دوستان)
     if let Some(stem_cand) = no_zwnj.strip_suffix("ان") {
-        if stem_cand.chars().count() >= 3 {
+        // Two letters are enough (زنان "women") for a word that is not listed itself (زبان "tongue").
+        let letters = stem_cand.chars().count();
+        if letters >= 3 || (letters == 2 && pack.lookup_morph_forms(no_zwnj)?.is_empty()) {
             if let Some(lemma) = lookup_stem_lemma(pack, stem_cand)? {
                 let mut morphemes = split_compound_noun_stem(pack, norm, stem_cand, &lemma);
                 morphemes.push(mk_morpheme(
@@ -666,6 +702,79 @@ fn analyze_nominal_and_adj(
     }
 
     Ok(out)
+}
+
+fn analyze_ye_endings(
+    pack: &LoadedPack,
+    norm: &str,
+    no_zwnj: &str,
+) -> Result<Vec<CandidateParse>, MorphError> {
+    for &(ending, parts) in YE_ENDINGS {
+        let Some(stem) = no_zwnj.strip_suffix(ending) else {
+            continue;
+        };
+        if stem.chars().count() < 2 {
+            continue;
+        }
+        let Some(lemma) = lookup_stem_lemma(pack, stem)? else {
+            continue;
+        };
+        let is_noun = match lemma.pos {
+            PartOfSpeech::Noun | PartOfSpeech::Propn => true,
+            PartOfSpeech::Adj | PartOfSpeech::Adp => false,
+            _ => continue,
+        };
+        let ezafe: &[_] = &[("ی", "EZ", "EZ")];
+        let parts = if ending == "ی" && stem.ends_with(['ا', 'و']) {
+            ezafe
+        } else if lemma.pos == PartOfSpeech::Adp {
+            continue;
+        } else {
+            parts
+        };
+        let mut morphemes = if is_noun {
+            split_compound_noun_stem(pack, norm, stem, &lemma)
+        } else {
+            vec![mk_morpheme(
+                norm,
+                MorphemeType::Stem,
+                stem,
+                Some(&lemma.lemma),
+                &short_gloss(&lemma.gloss, &lemma.lemma),
+                Vec::new(),
+            )]
+        };
+        let class = match lemma.pos {
+            PartOfSpeech::Adj => "ADJ",
+            PartOfSpeech::Adp => "ADP",
+            _ => "N",
+        };
+        let mut unimorph_tags = vec![class.to_string()];
+        if is_noun && parts[0].2 != "PL" {
+            unimorph_tags.push("SG".into());
+        }
+        for &(surface, gloss, tag) in parts {
+            let kind = if tag == "EZ" {
+                MorphemeType::Enclitic
+            } else {
+                MorphemeType::Suffix
+            };
+            let tags = vec![tag.to_string()];
+            morphemes.push(mk_morpheme(norm, kind, surface, Some(surface), gloss, tags));
+            unimorph_tags.push(tag.into());
+        }
+        return Ok(vec![CandidateParse {
+            score: 0.90,
+            lemma: lemma.lemma.clone(),
+            lemma_unvocalized: lemma.lemma_unvocalized.clone(),
+            pos: lemma.pos,
+            gloss: lemma.gloss.clone(),
+            morphemes,
+            unimorph_tags,
+            ..lemma.parse_base(Language::Fa, Evidence::Derived)
+        }]);
+    }
+    Ok(Vec::new())
 }
 
 fn split_compound_noun_stem(
@@ -720,6 +829,9 @@ fn analyze_light_verb_mwe(
     context: &str,
 ) -> Result<Vec<CandidateParse>, MorphError> {
     let mut out = Vec::new();
+    if !pack.starts_mwe(no_zwnj)? {
+        return Ok(out);
+    }
     let mut partner_lemmas: Vec<String> = Vec::new();
 
     for raw_tok in context.split_whitespace() {

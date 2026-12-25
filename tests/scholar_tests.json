@@ -321,6 +321,123 @@
         "evidence": "conjectured"
       },
       "why": "unlisted derivation is labelled as inferred"
+    },
+    {
+      "id": "fa-08",
+      "language": "fa",
+      "surface": "گفت",
+      "expect": {
+        "lemma": "گفتن",
+        "gloss_contains": "say",
+        "evidence": "derived",
+        "tag": "PST"
+      },
+      "why": "the past tense has no ending for \"he/she\""
+    },
+    {
+      "id": "fa-09",
+      "language": "fa",
+      "surface": "می‌کرد",
+      "expect": {
+        "lemma": "کردن",
+        "gloss_contains": "do",
+        "evidence": "derived",
+        "tag": "IPFV"
+      },
+      "why": "ongoing past, again without an ending"
+    },
+    {
+      "id": "fa-10",
+      "language": "fa",
+      "surface": "نشست",
+      "expect": {
+        "lemma": "نشستن",
+        "gloss_contains": "sit",
+        "evidence": "attested"
+      },
+      "why": "\"sat\" before \"did not wash\""
+    },
+    {
+      "id": "fa-11",
+      "language": "fa",
+      "surface": "جای",
+      "expect": {
+        "lemma": "جا",
+        "gloss_contains": "place",
+        "evidence": "derived",
+        "tag": "EZ"
+      },
+      "why": "ezafe after ا is written ی"
+    },
+    {
+      "id": "fa-12",
+      "language": "fa",
+      "surface": "کسانی",
+      "expect": {
+        "lemma": "کس",
+        "gloss_contains": "person",
+        "evidence": "derived",
+        "tag": "INDF"
+      },
+      "why": "plural and \"some\" together"
+    },
+    {
+      "id": "en-03",
+      "language": "en",
+      "surface": "because",
+      "expect": {
+        "lemma": "because",
+        "gloss_contains": "cause",
+        "evidence": "attested"
+      },
+      "why": "everyday words with short dictionary entries are not cut"
+    },
+    {
+      "id": "en-04",
+      "language": "en",
+      "surface": "these",
+      "expect": {
+        "lemma": "this",
+        "gloss_contains": "here",
+        "evidence": "attested",
+        "tag": "PL"
+      },
+      "why": "listed only as a form of \"this\""
+    },
+    {
+      "id": "en-05",
+      "language": "en",
+      "surface": "is",
+      "expect": {
+        "lemma": "be",
+        "gloss_contains": "auxiliary",
+        "evidence": "attested",
+        "tag": "PRS"
+      },
+      "why": "a form of \"be\", not a word of its own"
+    },
+    {
+      "id": "en-06",
+      "language": "en",
+      "surface": "his",
+      "expect": {
+        "lemma": "his",
+        "gloss_contains": "belonging",
+        "evidence": "attested"
+      },
+      "why": "the everyday word before \"plural of hi\""
+    },
+    {
+      "id": "en-07",
+      "language": "en",
+      "surface": "saw",
+      "expect": {
+        "lemma": "see",
+        "gloss_contains": "perceive",
+        "evidence": "attested",
+        "tag": "PST"
+      },
+      "why": "past of \"see\" before \"to cut with a saw\""
     }
   ],
   "known_gaps": [

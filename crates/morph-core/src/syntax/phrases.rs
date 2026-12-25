@@ -45,7 +45,7 @@ fn shape(relation: &str, pos: PartOfSpeech) -> Shape {
     let part = |phrase, label: &str| Shape::Part(phrase, label.to_string());
     match relation {
         "obl:arg" => return part(Recipient, "Indirect object"),
-        "compound:prt" => return Shape::Core,
+        "compound:prt" | "compound:lvc" => return Shape::Core,
         _ => {}
     }
     match relation.split(':').next().unwrap_or(relation) {

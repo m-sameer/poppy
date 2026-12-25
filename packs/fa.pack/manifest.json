@@ -2,9 +2,9 @@
   "lang": "fa",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-23T21:04:47Z",
-  "total_bytes": 9647788,
-  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT",
+  "built_at": "2026-12-25T15:41:57Z",
+  "total_bytes": 10500506,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT",
   "datasets": [
     {
       "id": "kaikki-fa",
@@ -55,24 +55,58 @@
       "attribution": "Apertium Project (apertium/apertium-pes)",
       "sha256": "7b24269aeaea4e941ec719a44afaaa5c62dfa3e8244646ecfedc4071fb8680de",
       "size_bytes": 1006385
+    },
+    {
+      "id": "ud-fa-perdt-train",
+      "name": "Universal Dependencies Persian-PerDT (UD v2.14) (train)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-train.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies Persian-PerDT (UD v2.14)",
+      "sha256": "4b8860cd7e957b4b30d107a54255c35e688a8e8222c7813755416f535aa409f4",
+      "size_bytes": 31417280
+    },
+    {
+      "id": "ud-fa-perdt-dev",
+      "name": "Universal Dependencies Persian-PerDT (UD v2.14) (dev)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-dev.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies Persian-PerDT (UD v2.14)",
+      "sha256": "a8394fe73e9f78ef57e41c32483609557d9aee175fefdca6455efd5bda7ce005",
+      "size_bytes": 1730754
+    },
+    {
+      "id": "ud-fa-perdt-test",
+      "name": "Universal Dependencies Persian-PerDT (UD v2.14) (test)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14/fa_perdt-ud-test.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies Persian-PerDT (UD v2.14)",
+      "sha256": "b442a085601d34983c93eaf676937c563cc20e616fde9e9bc5cc8c865dcbccc9",
+      "size_bytes": 1680383
     }
   ],
   "files": {
     "LICENSE-fa.txt": {
-      "size_bytes": 2281,
-      "sha256": "082f33e24a8aa7c17627a3df88a594159911d3730d40412de3eb82b1e2cfb8a1"
+      "size_bytes": 3442,
+      "sha256": "8fae610b889ad932d63143406fbc4808691f33b975da159c72ff71e4f0f4415b"
     },
     "lexicon.db": {
-      "size_bytes": 8957952,
-      "sha256": "ec1c70eac3ca16632c7996b81617243a09a1f8e9eb9808f85c415791f2127457"
+      "size_bytes": 8941568,
+      "sha256": "8a326bc28271e361f2994b3180dbcb4591c64d11b9aec7240210c87141065b98"
     },
     "stems.fst": {
-      "size_bytes": 365909,
-      "sha256": "f3c7159acc11ee773360fe88b3fbdcf26c09b11d29cfd8245fac112f98cf2a4f"
+      "size_bytes": 366014,
+      "sha256": "eb6b5783567791d3c0c1e9a910d10fef2837f7d07bd5088bb268bb8301341f54"
     },
     "surface.fst": {
-      "size_bytes": 321646,
-      "sha256": "56243e06078baed2826be2a7e8930bea257a5f9e0df1c1bcc2ed42769bfc7330"
+      "size_bytes": 321946,
+      "sha256": "fd7d75f6a97dc94c629dca2a2b90f5a3b15feee1132b943859120120049ffaf7"
+    },
+    "syntax.bin": {
+      "size_bytes": 867536,
+      "sha256": "f196ef4d6d777bb18a04055b9d800c45cdabc23cda79a42955df44f8127db8ff"
     }
   }
 }

@@ -12,7 +12,7 @@ Each Poppy language pack is a self-contained directory named `<lang>.pack/` (dis
 | `surface.fst` | Yes | BurntSushi `fst::Map` mapping normalized surface forms to `u64` row IDs | `memmap2::Mmap` (zero-copy, `< 5 µs` lookup) |
 | `stems.fst` | Yes | BurntSushi `fst::Map` mapping stems (and language-specific namespaced stems like `VP:`/`VR:` for Persian or `V:`/`NM:` for Urdu) to packed `(lemma_id << 8) \| pos_code` | `memmap2::Mmap` (zero-copy) |
 | `charsplit.fst` | `de` only | BurntSushi `fst::Map` of CharSplit character n-gram boundary probabilities | `memmap2::Mmap` (zero-copy) |
-| `syntax.bin` | `de`, `ar` | int8 dependency-parser weights (format v1, `POPSYN1\0`) — see below | Read once on pack open; dequantized to f32 in RAM |
+| `syntax.bin` | `de`, `ar`, `en`, `fa` | int8 dependency-parser weights (format v1, `POPSYN1\0`) — see below | Read once on pack open; dequantized to f32 in RAM |
 
 ### Scope (flag bit 0; required for `ar`)
 
@@ -96,6 +96,6 @@ Every compiled pack must pass `python3 -m data_pipeline.common.verify_pack packs
 3. Valid BurntSushi FST v3 headers on all `*.fst` files.
 4. SQLite `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
 5. Populated `pack_meta.datasets_json` and `pack_meta.licenses_summary` with zero references to prohibited proprietary/non-commercial datasets.
-6. *(When `syntax.bin` present — required for `de` and `ar`; `ar` must also carry a scope)* header parses at format v1, language matches the pack, label table starts with `root`, size ≤ 1 MB, `pack_meta.syntax` present with `uas_dev` ≥ the language threshold, and a structurally valid reference sentence (see [SPEC.md §10.6](../SPEC.md#106-hard-gates)).
+6. *(When `syntax.bin` present — required for `de`, `ar`, `en` and `fa`; `ar` must also carry a scope)* header parses at format v1, language matches the pack, label table starts with `root`, size ≤ 1 MB, `pack_meta.syntax` present with `uas_dev` ≥ the language threshold, and a structurally valid reference sentence (see [SPEC.md §10.6](../SPEC.md#106-hard-gates)).
 
 See [SPEC.md §5](../SPEC.md#5-offline-pack-format-sqlite-schema--binary-fst-strategy) for the complete SQLite DDL.

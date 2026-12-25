@@ -29,7 +29,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +67,8 @@ import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
+import com.poppy.bridge.generated.Sarf
+import com.poppy.bridge.generated.SarfPerson
 import com.poppy.bridge.generated.SentenceAnalysisResponse
 import com.poppy.bridge.generated.formLabel
 import com.poppy.bridge.generated.partLabel
@@ -396,6 +400,8 @@ private fun WordTab(
             }
         }
 
+        if (parse.language == Language.AR) SarfSection(session, parse)
+
         val others = remember(parse, state.response) {
             otherReadings(state.response.parses, state.response.parses.indexOf(parse))
         }
@@ -464,6 +470,110 @@ private fun WordTab(
             }
         }
     }
+}
+
+/**
+ * Arabic grammar's own account of the word (صرف): what kind of word it is, the forms made from the
+ * same verb, and on request all fourteen persons.
+ */
+@Composable
+private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
+    val colors = MaterialTheme.colorScheme
+    val result by produceState<Result<Sarf?>?>(null, parse) { value = session.sarf(parse) }
+    val sarf = result?.getOrNull()
+    val error = result?.exceptionOrNull()
+    if (sarf == null && error == null) return
+    Section("Traditional grammar") {
+        if (sarf == null) {
+            Text("This couldn’t be opened: ${error?.message ?: error}", color = colors.onSurfaceVariant)
+            return@Section
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("How Arabic grammars describe it", color = colors.onSurfaceVariant)
+            ArabicTerm("(الصرف)", 15f, colors.onSurfaceVariant)
+        }
+        sarf.facts.forEach { fact ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(fact.label, fontSize = 14.sp, color = colors.onSurfaceVariant)
+                ArabicTerm(fact.term, 17f, colors.onSurface)
+                if (fact.note.isNotEmpty()) Text(fact.note, color = colors.onSurfaceVariant)
+            }
+        }
+        if (sarf.forms.isNotEmpty()) {
+            SelectionContainer {
+                Column {
+                    sarf.forms.forEach { form ->
+                        HorizontalDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .semantics(mergeDescendants = true) {}
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(form.label)
+                                ArabicTerm(form.term, 14f, colors.onSurfaceVariant)
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                ScriptText(form.form, Language.AR, 21f, weight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+        if (sarf.persons.isNotEmpty()) SarfPersons(sarf.persons)
+    }
+}
+
+/** An Arabic grammar term on its own, in the font that stays legible at label size. */
+@Composable
+private fun ArabicTerm(text: String, size: Float, color: Color) =
+    Text(BiDiFormatting.isolate(text), fontFamily = ScriptTypography.grammarTerms, fontSize = size.sp, color = color)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SarfPersons(persons: List<SarfPerson>) {
+    val colors = MaterialTheme.colorScheme
+    var open by remember(persons) { mutableStateOf(false) }
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { open = !open }
+            .semantics { stateDescription = if (open) "Open" else "Closed" },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            if (open) "Hide all persons" else "Show all persons",
+            color = colors.primary,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    if (!open) return
+    persons.forEach { row ->
+        Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(row.person, fontSize = 14.sp, color = colors.onSurfaceVariant)
+                ArabicTerm("${row.pronoun} (${row.term})", 14f, colors.onSurfaceVariant)
+            }
+            InDirectionOf(Language.AR) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    listOf(row.past, row.present, row.command).filter { it.isNotEmpty() }.forEach {
+                        ScriptText(it, Language.AR, 21f, weight = FontWeight.Bold)
+                    }
+                }
+            }
+            HorizontalDivider()
+        }
+    }
+    Text(
+        "From the right: past, present and, for “you”, the command.",
+        fontSize = 14.sp,
+        color = colors.onSurfaceVariant,
+    )
 }
 
 /** Medieval dictionaries on the word's root. The articles are long, so each opens on tap. */

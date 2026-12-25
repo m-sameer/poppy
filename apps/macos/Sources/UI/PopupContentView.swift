@@ -34,6 +34,7 @@ public final class PopupViewModel: ObservableObject {
     @Published public var openArticle: String? { didSet { if openArticle != oldValue { onResize?() } } }
     /// Set by the app, which owns the engine.
     public var classicalArticles: (String) throws -> [ClassicalArticle] = { _ in [] }
+    public var sarf: (CandidateParse) throws -> Sarf? = { _ in nil }
 
     private var baseLanguageCandidates: [LanguageScore] = []
     private var baseElapsedUs: UInt64 = 0
@@ -267,6 +268,7 @@ public struct PopupContentView: View {
                     showCodes: settings.showUniMorphTags,
                     showDiagnostics: settings.debugMode,
                     classicalArticles: viewModel.classicalArticles,
+                    sarf: viewModel.sarf,
                     onSelectParse: { viewModel.selectParse(at: $0) },
                     onSelectToken: { viewModel.selectToken(at: $0) }
                 )

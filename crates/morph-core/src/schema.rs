@@ -262,6 +262,44 @@ pub struct ClassicalArticle {
     pub text: String,
 }
 
+/// Traditional Arabic morphology of one reading (`SPEC.md §4.2.1`). Terms are Arabic, labels and
+/// notes English.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sarf {
+    pub facts: Vec<SarfFact>,
+    /// The short conjugation (الصرف الصغير) of a verb; singular and broken plurals of a noun.
+    pub forms: Vec<SarfForm>,
+    /// The long conjugation (الصرف الكبير), fourteen persons; empty for nouns.
+    pub persons: Vec<SarfPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfFact {
+    pub label: String,
+    pub term: String,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfForm {
+    pub label: String,
+    /// The Arabic name of the form, or the measure of a noun.
+    pub term: String,
+    /// Fully vowelled; several are separated by `،`.
+    pub form: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfPerson {
+    pub person: String,
+    pub pronoun: String,
+    pub term: String,
+    pub past: String,
+    pub present: String,
+    /// Empty outside the second person.
+    pub command: String,
+}
+
 /// Offline literary example / couplet / idiom hydrated from `literary_examples` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiteraryExample {

@@ -35,6 +35,8 @@ from data_pipeline.common.unimorph_map import (
     map_wiktionary_pos,
     normalize_unimorph_tags,
 )
+from data_pipeline.syntax.download import treebank_specs
+from data_pipeline.syntax.stage import stage_syntax
 
 PACK_VERSION = "0.1.0"
 
@@ -89,6 +91,9 @@ FA_DATASETS = [
         attribution="Apertium Project (apertium/apertium-pes)",
         pinned_ref="16757db6a56aca9ab8b7c9391ebbaf8c1f939604",
     ),
+    # Trained the committed sentence-link parser (data_pipeline/syntax/). Last, because the position
+    # of a dataset is its bit in source masks.
+    *treebank_specs("fa"),
 ]
 
 DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
@@ -270,6 +275,11 @@ def _parse_hazm_verbs(path: Path) -> list[tuple[str, str, str]]:
                 continue
             past_raw, pres_raw = line.split("#", 1)
             past = normalize_fa(past_raw)
+            if not past:
+                # "#هست": هستن "to be" has a present only.
+                pres = normalize_fa(pres_raw)
+                verbs.append((pres + "ن", "", pres))
+                continue
             if not past or " " in past or not FA_WORD_RE.match(past):
                 continue
             inf = past + "ن" if not past.endswith("ن") else past
@@ -449,7 +459,8 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     verb_stems: list[tuple[str, int, str]] = []  # (stem, lemma_id, "PST" | "PRS")
     for inf, past, pres in hazm_verbs:
         lid = register_lemma(inf, "VERB", inf, bits["hazm-verbs"])
-        verb_stems.append((past, lid, "PST"))
+        if past:
+            verb_stems.append((past, lid, "PST"))
         verb_stems.append((pres, lid, "PRS"))
 
     # Add top Hazm words not in Kaikki (with frequency >= 500) so stems.fst has broad coverage
@@ -561,6 +572,7 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         licenses_summary=summarize_licenses(ds_list),
         built_at=built_at,
     )
+    stage_syntax(conn, pack_dir, "fa")
     finalize_db(conn)
 
     # 5. Compile surface.fst

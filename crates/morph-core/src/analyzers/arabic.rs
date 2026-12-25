@@ -725,11 +725,27 @@ fn clean_camel_lemma(raw_lemma: &str, pos: PartOfSpeech) -> (String, String) {
         .trim();
     let mut vocalized = base.to_string();
     // Form I/derived Arabic verb citation forms end with final fatha when stripped of CAMeL `-u/-a/-i`.
-    if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && !vocalized.ends_with('\u{064E}') {
+    // دَعَا and رَمَى end in a long vowel and take none.
+    let takes_fatha = !vocalized.ends_with(['\u{064E}', 'ا', 'ى']);
+    if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && takes_fatha {
         vocalized.push('\u{064E}');
     }
     let unvoc = normalize_arabic(&vocalized);
     (vocalized, unvoc)
+}
+
+/// A noun or adjective pattern as readings show it.
+pub(crate) fn written_pattern(raw: &str) -> String {
+    canonicalize_arabic_pattern(raw, "", &[], PartOfSpeech::Noun)
+}
+
+/// A verb entry as readings show it: `كَتَب-ُ` -> `كَتَبَ`.
+pub(crate) fn written_verb(raw: &str) -> String {
+    let mut past = clean_camel_lemma(raw, PartOfSpeech::Verb).0;
+    if !past.ends_with(['\u{064E}', 'ا', 'ى']) {
+        past.push('\u{064E}');
+    }
+    past
 }
 
 /// Canonicalize CAMeL Arabic wazn templates into standard fully-vocalized Arabic patterns:
@@ -764,7 +780,9 @@ fn canonicalize_arabic_pattern(
         }
     }
 
-    let chars: Vec<char> = raw_pattern.chars().collect();
+    // The pack keeps endings apart: مَفْعَل+َة is written مَفْعَلَة.
+    let joined = raw_pattern.replace(['+', '-'], "").replace("اَ", "ا");
+    let chars: Vec<char> = joined.chars().collect();
     let mut out = String::with_capacity(raw_pattern.len() + 6);
     for (i, &ch) in chars.iter().enumerate() {
         // Insert implicit fatha before long alif (`ا`) if preceded by an unvoweled consonant.

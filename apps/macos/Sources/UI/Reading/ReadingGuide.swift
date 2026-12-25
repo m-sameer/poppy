@@ -37,7 +37,7 @@ public struct ReadingGuide: View {
                 meaning("Highlighted", "The word you are reading about. Choose another word to switch.")
                 meaning("Solid line", "The word it belongs to.")
                 meaning("Dotted line", "Words that belong to it.")
-                Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
+                Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German, English, Persian and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
             }
             topic("See how a word is built") {
                 example {
@@ -64,7 +64,7 @@ public struct ReadingGuide: View {
                     }
                     .padding(.top, 10)
                 }
-                Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
+                Text("Arabic words usually come from a root, here “writing”, set into a pattern of vowels. “Traditional grammar” names its form as Arabic grammars do and lists the forms made from the same verb. “Classical dictionaries” under a word shows what medieval scholars wrote about its root.")
             }
             topic("If the meaning doesn’t fit") {
                 Text("One spelling can be several words. ") + .script("كتب", .ar)

@@ -276,6 +276,66 @@ pub struct ClassicalArticle {
     pub text: String,
 }
 
+/// Traditional Arabic morphology of one reading (`SPEC.md §4.2.1`).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Sarf {
+    pub facts: Vec<SarfFact>,
+    pub forms: Vec<SarfForm>,
+    pub persons: Vec<SarfPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfFact {
+    pub label: String,
+    pub term: String,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfForm {
+    pub label: String,
+    pub term: String,
+    pub form: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfPerson {
+    pub person: String,
+    pub pronoun: String,
+    pub term: String,
+    pub past: String,
+    pub present: String,
+    pub command: String,
+}
+
+impl From<morph_core::schema::Sarf> for Sarf {
+    fn from(value: morph_core::schema::Sarf) -> Self {
+        let facts = value.facts.into_iter().map(|f| SarfFact {
+            label: f.label,
+            term: f.term,
+            note: f.note,
+        });
+        let forms = value.forms.into_iter().map(|f| SarfForm {
+            label: f.label,
+            term: f.term,
+            form: f.form,
+        });
+        let persons = value.persons.into_iter().map(|p| SarfPerson {
+            person: p.person,
+            pronoun: p.pronoun,
+            term: p.term,
+            past: p.past,
+            present: p.present,
+            command: p.command,
+        });
+        Self {
+            facts: facts.collect(),
+            forms: forms.collect(),
+            persons: persons.collect(),
+        }
+    }
+}
+
 impl From<morph_core::schema::ClassicalArticle> for ClassicalArticle {
     fn from(value: morph_core::schema::ClassicalArticle) -> Self {
         Self {
@@ -519,6 +579,9 @@ pub struct CandidateParse {
     pub sources: Vec<String>,
     pub vocalized: Option<String>,
     pub translit: Option<String>,
+    /// The dictionary entry behind the reading, for `sarf`.
+    #[uniffi(default = None)]
+    pub entry_id: Option<i64>,
 }
 
 impl From<morph_core::schema::CandidateParse> for CandidateParse {
@@ -546,6 +609,7 @@ impl From<morph_core::schema::CandidateParse> for CandidateParse {
             sources: value.sources,
             vocalized: value.vocalized,
             translit: value.translit,
+            entry_id: value.origin.lemma_id,
         }
     }
 }
@@ -736,6 +800,17 @@ impl MorphEngine {
     pub fn classical_articles(&self, root: String) -> Result<Vec<ClassicalArticle>, MorphError> {
         let articles = self.inner.classical_articles(&root)?;
         Ok(articles.into_iter().map(Into::into).collect())
+    }
+
+    /// Traditional morphology of an Arabic reading; `None` when the pack has nothing to say.
+    pub fn sarf(&self, parse: CandidateParse) -> Result<Option<Sarf>, MorphError> {
+        let (Language::Ar, Some(id)) = (parse.language, parse.entry_id) else {
+            return Ok(None);
+        };
+        let sarf = self
+            .inner
+            .sarf(id, &parse.unimorph_tags, parse.pattern.as_deref())?;
+        Ok(sarf.map(Into::into))
     }
 
     pub fn tokenize_sentence(
