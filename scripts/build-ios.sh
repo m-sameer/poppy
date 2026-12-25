@@ -200,6 +200,7 @@ cp "$SIM_BIN" "$APP_DIR/Poppy"
 cp "$REPO_ROOT/apps/ios/Resources/Info.plist" "$APP_DIR/Info.plist"
 printf 'APPL????' > "$APP_DIR/PkgInfo"
 cp -R "$REPO_ROOT/assets/fonts" "$APP_DIR/fonts"
+cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$APP_DIR/"
 ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" \
   "$REPO_ROOT/apps/ios/Resources/LaunchScreen.storyboard"
 

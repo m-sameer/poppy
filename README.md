@@ -202,19 +202,19 @@ print(build_performance_table())
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
 | **German** (`de.pack`) | **37.92 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
-| **English** (`en.pack`) | **37.30 MB** | 90,000 | 240,622 | 38.9 µs |
-| **Arabic** (`ar.pack`) | **36.47 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
-| **Persian** (`fa.pack`) | **9.20 MB** | 30,106 | 40,292 | 20.7 µs |
+| **English** (`en.pack`) | **37.93 MB** | 90,000 | 240,350 | 38.9 µs |
+| **Arabic** (`ar.pack`) | **37.27 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Persian** (`fa.pack`) | **10.01 MB** | 30,106 | 40,292 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: 1qIr4dS/cQ)-->
+<!--[[[end]]] (sum: Fx3sF7X9hx)-->
 
 ---
 
 ## Licensing & Dataset Attribution
 
-- **Poppy Source Code** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): Dual-licensed under **MIT OR Apache-2.0**.
+- **Poppy Source Code** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): Free software under the **GNU General Public License, version 3 or later** ([`LICENSE`](LICENSE)). You may use, study, change and share it; if you pass on a changed version, you must pass on these freedoms and its source too. Releases up to 0.3.1 remain available under MIT OR Apache-2.0.
 - **Compiled Language Packs** (`packs/<lang>.pack/`): Loaded dynamically at runtime from disk—never embedded into compiled binaries—to preserve clean data/code license isolation. Every pack includes a `LICENSE-<lang>.txt` file and embedded `pack_meta` attribution.
 
 > Proprietary and non-commercial datasets (including LDC SAMA / `calima-msa-s31` and CLE Urdu) are explicitly excluded and enforced by automated checks in `data_pipeline/common/download.py` and `verify_pack.py`.
@@ -235,13 +235,13 @@ print(build_pack_stats_table())
 | Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
 | **German** (`de.pack`) | `1.2.0` | **37.92 MB** | 80,356 | 17,065 | 5,658 |
-| **English** (`en.pack`) | `1.2.0` | **37.30 MB** | 90,000 | 19,592 | 16,219 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **36.47 MB** | 36,753 | 9,268 | 5,593 |
-| **Persian** (`fa.pack`) | `1.2.0` | **9.20 MB** | 30,106 | 12,475 | 4,227 |
+| **English** (`en.pack`) | `1.2.0` | **37.93 MB** | 90,000 | 14,654 | 19,339 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **37.27 MB** | 36,753 | 9,268 | 5,593 |
+| **Persian** (`fa.pack`) | `1.2.0` | **10.01 MB** | 30,106 | 12,475 | 4,227 |
 | **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: id6yN3cOqm)-->
+<!--[[[end]]] (sum: cZClzaCZRj)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')
@@ -251,8 +251,8 @@ print(build_licenses_table())
 | Language | Datasets Used | Licenses |
 | :--- | :--- | :--- |
 | **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model, Universal Dependencies v2.14 German-GSD (train), Universal Dependencies v2.14 German-GSD (dev), Universal Dependencies v2.14 German-GSD (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
-| **English (`en`)** | UniMorph English (eng), Kaikki.org English Wiktionary (wiktextract) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL |
+| **English (`en`)** | UniMorph English (eng), Kaikki.org English Wiktionary (wiktextract), Universal Dependencies English-EWT (UD v2.14) (train), Universal Dependencies English-EWT (UD v2.14) (dev), Universal Dependencies English-EWT (UD v2.14) (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL |
 | **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract), Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān, Tashkeela diacritization benchmark (train), Extended Quranic Treebank, Kaikki.org English Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus) |
-| **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
+| **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes), Universal Dependencies Persian-PerDT (UD v2.14) (train), Universal Dependencies Persian-PerDT (UD v2.14) (dev), Universal Dependencies Persian-PerDT (UD v2.14) (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
 | **Urdu (`ur`)** | Kaikki.org Urdu Wiktionary (wiktextract), UniMorph Urdu (urd), Apertium Urdu Monodix (apertium-urd) | CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0 |
-<!--[[[end]]] (sum: +KsE2cVKYv)-->
+<!--[[[end]]] (sum: Ex543Vk+Wo)-->

@@ -24,6 +24,7 @@ cp "$MACOS_DIR/Resources/StatusBarIcon.png" "$APP_BUNDLE/Contents/Resources/Stat
 cp "$MACOS_DIR/Resources/StatusBarIcon@2x.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon@2x.png"
 
 cp -R "$REPO_ROOT/assets/fonts" "$APP_BUNDLE/Contents/Resources/fonts"
+cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$APP_BUNDLE/Contents/Resources/"
 
 # Copy compiled offline language packs as external data resources (never embedded in binary).
 for pack in "$REPO_ROOT"/packs/*.pack; do
