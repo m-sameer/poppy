@@ -329,7 +329,7 @@
       "expect": {
         "lemma": "گفتن",
         "gloss_contains": "say",
-        "evidence": "derived",
+        "evidence": "attested",
         "tag": "PST"
       },
       "why": "the past tense has no ending for \"he/she\""
@@ -438,6 +438,126 @@
         "tag": "PST"
       },
       "why": "past of \"see\" before \"to cut with a saw\""
+    },
+    {
+      "id": "fa-13",
+      "language": "fa",
+      "surface": "مرد",
+      "expect": {
+        "lemma": "مرد",
+        "gloss_contains": "man",
+        "evidence": "attested",
+        "tag": "N"
+      },
+      "why": "\"man\" before \"died\""
+    },
+    {
+      "id": "fa-14",
+      "language": "fa",
+      "surface": "شکست",
+      "expect": {
+        "lemma": "شکست",
+        "gloss_contains": "fracture",
+        "evidence": "attested",
+        "tag": "N"
+      },
+      "why": "\"defeat, fracture\" before \"broke\""
+    },
+    {
+      "id": "fa-15",
+      "language": "fa",
+      "surface": "دید",
+      "expect": {
+        "lemma": "دیدن",
+        "gloss_contains": "see",
+        "evidence": "attested",
+        "tag": "PST"
+      },
+      "why": "\"saw\" before the noun: usual in the treebank"
+    },
+    {
+      "id": "fa-16",
+      "language": "fa",
+      "surface": "کند",
+      "expect": {
+        "lemma": "کردن",
+        "gloss_contains": "do",
+        "evidence": "derived",
+        "tag": "PRS"
+      },
+      "why": "\"does\", not \"dug\""
+    },
+    {
+      "id": "fa-17",
+      "language": "fa",
+      "surface": "کمانی",
+      "expect": {
+        "lemma": "کمان",
+        "gloss_contains": "bow",
+        "evidence": "derived",
+        "tag": "INDF"
+      },
+      "why": "the longest stem goes first, not کم \"few\""
+    },
+    {
+      "id": "en-08",
+      "language": "en",
+      "surface": "people",
+      "expect": {
+        "lemma": "people",
+        "gloss_contains": "Persons",
+        "evidence": "attested",
+        "tag": "N"
+      },
+      "why": "keeps its own meaning next to \"plural of person\""
+    },
+    {
+      "id": "en-09",
+      "language": "en",
+      "surface": "better",
+      "expect": {
+        "lemma": "better",
+        "gloss_contains": "Greater",
+        "evidence": "attested",
+        "tag": "ADJ"
+      },
+      "why": "keeps its own meaning next to \"comparative of good\""
+    },
+    {
+      "id": "en-10",
+      "language": "en",
+      "surface": "years",
+      "expect": {
+        "lemma": "year",
+        "gloss_contains": "time",
+        "evidence": "attested",
+        "tag": "PL"
+      },
+      "why": "a plural before \"a very long time\""
+    },
+    {
+      "id": "en-11",
+      "language": "en",
+      "surface": "asked",
+      "expect": {
+        "lemma": "ask",
+        "gloss_contains": "request",
+        "evidence": "attested",
+        "tag": "PST"
+      },
+      "why": "a past tense before the rare adjective"
+    },
+    {
+      "id": "en-12",
+      "language": "en",
+      "surface": "duck",
+      "expect": {
+        "lemma": "duck",
+        "gloss_contains": "bird",
+        "evidence": "attested",
+        "tag": "N"
+      },
+      "why": "the fuller entry stands for the word, not \"a cave passage\""
     }
   ],
   "known_gaps": [

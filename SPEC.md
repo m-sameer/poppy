@@ -473,6 +473,7 @@ CREATE TABLE arabic_stems (
     score_prior       REAL NOT NULL DEFAULT 0.0
 );
 CREATE INDEX idx_ar_stems_surf ON arabic_stems(surface_norm);
+CREATE INDEX idx_ar_stems_lemma ON arabic_stems(lemma_id);  -- crate::sarf
 
 -- Precompiled compatibility matrices (AB, BC, AC) stored as compact binary bitsets
 CREATE TABLE arabic_compat (
@@ -922,7 +923,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | `de` GSD test | 11.2 % | 55.4 % | 37 % |
 | `de` GSD dev | 10.4 % | 57.8 % | 38 % |
 | `ar` held-out chapters | 13.4 % | 51.6 % | 52 % |
-| `en` EWT test | 15.2 % | 52.9 % | 51 % |
+| `en` EWT test | 15.4 % | 52.9 % | 51 % |
 | `fa` PerDT test | 9.1 % | 54.4 % | 42 % |
 
 The notice "more than half of the links marked like this were wrong" depends on this; measure again after retraining. Most wrong `de` links are not marked, hence the general caution.
@@ -948,7 +949,7 @@ The notice "more than half of the links marked like this were wrong" depends on 
 - **Words are Poppy's.** Treebanks cut `don't` in two and link commas and numbers; Poppy does neither. `data_pipeline/syntax/treebank.py` cuts the text with the app's tokenizer and carries the links over: words inside one Poppy word merge, skipped words pass their dependents to their head, and sentences where Poppy cuts a treebank word in two are left out (12–15 % of English, mostly single words; under 1 % of Persian).
 - **Object marker:** PerDT calls `را` `case`, like a preposition. A `case` that follows its object is relabelled `case:acc`, the Universal Dependencies name for an object marker.
 - **Architecture:** as §10.3 with hidden 128 and dropout on inputs and words.
-- **Measured** (int8, engine inputs): dev split `en` UAS **83.24** / LAS 78.98, `fa` UAS **86.77** / LAS 82.07. Through the full app path on the test split (`data_pipeline/syntax/score_links.py`) `en` 84.12 / 80.22 and `fa` 88.25 / 83.62; the app path leaves out 62 of 1,717 and 3 of 1,451 test sentences that Poppy splits differently, on top of the ones dropped above.
+- **Measured** (int8, engine inputs): dev split `en` UAS **83.24** / LAS 78.98, `fa` UAS **86.77** / LAS 82.07. Through the full app path on the test split (`data_pipeline/syntax/score_links.py`) `en` 84.08 / 80.13 and `fa` 88.25 / 83.62; the app path leaves out 62 of 1,717 and 3 of 1,451 test sentences that Poppy splits differently, on top of the ones dropped above.
 
 ---
 ## 11. Design Decisions & Open Risks

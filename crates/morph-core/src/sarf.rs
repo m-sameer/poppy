@@ -4,10 +4,12 @@
 //! the analyzer reads words with. Verbal nouns, participles and the vowels of a basic verb come
 //! from `sarf_verbs`. Nothing is shown when the pack has no data for it.
 
+use std::collections::HashMap;
+
 use unicode_normalization::UnicodeNormalization;
 
 use crate::labels;
-use crate::pack::{ArabicTables, SarfEntry, SarfStem};
+use crate::pack::{ArabicAffixRow, ArabicTables, SarfEntry, SarfStem};
 use crate::schema::{Language, PartOfSpeech, Sarf, SarfFact, SarfForm, SarfPerson};
 
 /// The fourteen persons in the order every ṣarf table uses: feature tags, English, pronoun, name.
@@ -144,15 +146,15 @@ fn root_type(root: &str) -> Option<(String, String)> {
         ),
         (true, false, false) => add(
             format!("مثال {}", weak_name(first)),
-            format!("the first letter is a weak \u{2068}{first}\u{2069}"),
+            format!("the first letter is a weak {}", labels::isolate(first)),
         ),
         (_, true, false) => add(
             format!("أجوف {}", weak_name(middle)),
-            format!("the middle letter is a weak \u{2068}{middle}\u{2069}"),
+            format!("the middle letter is a weak {}", labels::isolate(middle)),
         ),
         (false, false, true) => add(
             format!("ناقص {}", weak_name(last)),
-            format!("the last letter is a weak \u{2068}{last}\u{2069}"),
+            format!("the last letter is a weak {}", labels::isolate(last)),
         ),
         _ => {}
     }
@@ -176,48 +178,71 @@ fn fact(label: &str, term: impl Into<String>, note: impl Into<String>) -> SarfFa
 struct Conjugator<'a> {
     tables: &'a ArabicTables,
     entry: &'a SarfEntry,
+    /// Prefixes of the present, by the person they mark.
+    present: HashMap<Vec<&'a str>, Vec<&'a ArabicAffixRow>>,
+    /// The empty prefix, which the other tenses take.
+    bare: Vec<&'a ArabicAffixRow>,
+    suffixes: HashMap<Vec<&'a str>, Vec<&'a ArabicAffixRow>>,
 }
 
-impl Conjugator<'_> {
+fn by_tags<'a>(
+    rows: impl Iterator<Item = &'a ArabicAffixRow>,
+) -> HashMap<Vec<&'a str>, Vec<&'a ArabicAffixRow>> {
+    let mut out: HashMap<_, Vec<_>> = HashMap::new();
+    for row in rows {
+        let key = tag_key(row.unimorph_tags.iter().map(String::as_str));
+        out.entry(key).or_default().push(row);
+    }
+    out
+}
+
+fn tag_key<'a>(tags: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut key: Vec<&str> = tags.filter(|t| !t.is_empty()).collect();
+    key.sort_unstable();
+    key
+}
+
+impl<'a> Conjugator<'a> {
+    fn new(tables: &'a ArabicTables, entry: &'a SarfEntry) -> Self {
+        let prefixes = |empty: bool| {
+            let tables = tables.prefixes.iter();
+            tables
+                .filter(move |(key, _)| key.is_empty() == empty)
+                .flat_map(|(_, rows)| rows)
+        };
+        Self {
+            tables,
+            entry,
+            // The first letter of أَخَذَ sits with the prefix in the pack: يَأْ + خُذ.
+            present: by_tags(
+                prefixes(false).filter(|r| r.morphemes.iter().skip(1).all(|m| m.gloss == "stem")),
+            ),
+            bare: prefixes(true)
+                .filter(|r| r.unimorph_tags.is_empty() && r.morphemes.is_empty())
+                .collect(),
+            suffixes: by_tags(tables.suffixes.values().flatten()),
+        }
+    }
+
     /// The verb in one tense, voice and person; empty when the pack has none.
     fn form(&self, tense: &str, mood: &str, passive: bool, person: &[&str]) -> String {
-        let same = |tags: &[String], wanted: &[&str]| {
-            let wanted = || wanted.iter().filter(|t| !t.is_empty());
-            tags.len() == wanted().count() && wanted().all(|w| tags.iter().any(|t| t == w))
+        let person = || person.iter().copied();
+        let prefixes = if tense == "PRS" {
+            self.present.get(&tag_key(person().chain(["PRS"])))
+        } else {
+            Some(&self.bare)
         };
-        let mut prefix_tags = vec!["PRS"];
-        prefix_tags.extend(person);
-        let mut suffix_tags = vec![tense, mood];
-        suffix_tags.extend(person);
-        let prefixes: Vec<_> = self
-            .tables
-            .prefixes
-            .iter()
-            .filter(|(key, _)| (tense == "PRS") != key.is_empty())
-            .flat_map(|(_, rows)| rows)
-            .filter(|row| match tense {
-                // The first letter of أَخَذَ sits with the prefix in the pack: يَأْ + خُذ.
-                "PRS" => {
-                    let bare = row.morphemes.iter().skip(1).all(|m| m.gloss == "stem");
-                    bare && same(&row.unimorph_tags, &prefix_tags)
-                }
-                _ => row.unimorph_tags.is_empty() && row.morphemes.is_empty(),
-            })
-            .collect();
-        let suffixes: Vec<_> = self
-            .tables
-            .suffixes
-            .values()
-            .flatten()
-            .filter(|row| same(&row.unimorph_tags, &suffix_tags))
-            .collect();
+        let suffixes = self.suffixes.get(&tag_key(person().chain([tense, mood])));
+        let (Some(prefixes), Some(suffixes)) = (prefixes, suffixes) else {
+            return String::new();
+        };
         let mut found: Vec<String> = Vec::new();
         for stem in &self.entry.stems {
             let has = |tag: &str| stem.tags.iter().any(|t| t == tag);
             if !has(tense) || has("PASS") != passive {
                 continue;
             }
-            for prefix in &prefixes {
+            for prefix in prefixes {
                 if !self
                     .tables
                     .compat_ab
@@ -225,7 +250,7 @@ impl Conjugator<'_> {
                 {
                     continue;
                 }
-                for suffix in &suffixes {
+                for suffix in suffixes {
                     if self
                         .tables
                         .compat_bc
@@ -409,7 +434,7 @@ fn verb(entry: &SarfEntry, tables: &ArabicTables, tags: &[String]) -> Sarf {
         facts.push(fact("Root type", term, note));
     }
 
-    let conjugator = Conjugator { tables, entry };
+    let conjugator = Conjugator::new(tables, entry);
     let mut forms = Vec::new();
     let mut add = |label: &str, term: &str, form: String| {
         if !form.is_empty() {

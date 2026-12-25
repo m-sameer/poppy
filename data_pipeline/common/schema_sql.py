@@ -85,6 +85,7 @@ CREATE TABLE arabic_stems (
     score_prior       REAL NOT NULL DEFAULT 0.0
 );
 CREATE INDEX idx_ar_stems_surf ON arabic_stems(surface_norm);
+CREATE INDEX idx_ar_stems_lemma ON arabic_stems(lemma_id);
 
 CREATE TABLE arabic_compat (
     matrix_name       TEXT PRIMARY KEY CHECK (matrix_name IN ('AB', 'BC', 'AC')),

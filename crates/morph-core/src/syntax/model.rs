@@ -516,7 +516,7 @@ mod tests {
     /// (pre-commit checkouts / other languages).
     #[test]
     fn reference_vectors_match_the_committed_models() {
-        for lang in ["de", "ar"] {
+        for lang in ["de", "ar", "en", "fa"] {
             check_reference_vector(lang);
         }
     }

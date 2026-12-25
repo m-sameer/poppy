@@ -2,8 +2,8 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-25T15:20:17Z",
-  "total_bytes": 39083463,
+  "built_at": "2026-12-25T16:43:52Z",
+  "total_bytes": 40263111,
   "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
@@ -93,8 +93,8 @@
       "sha256": "031729a73df9a1017b4ffdc4d9e703ecc5feb25e0b0d294d8ca080732850efb0"
     },
     "lexicon.db": {
-      "size_bytes": 30965760,
-      "sha256": "6420f24bdaa30db720e54b3152f81b16e6d23b70c4a1c12d67cf7bc60af4b89f"
+      "size_bytes": 32145408,
+      "sha256": "71cd8ddd9a85637f668fa6fc6e591b8c795311f4ea75e169bdcfc5681e169c11"
     },
     "stems.fst": {
       "size_bytes": 285020,

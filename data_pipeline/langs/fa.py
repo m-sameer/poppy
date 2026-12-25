@@ -16,6 +16,7 @@ import json
 import math
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -331,6 +332,19 @@ def _parse_apertium_pes_lemmas(path: Path) -> list[tuple[str, str]]:
     return out
 
 
+def _usually_past(path: Path) -> set[str]:
+    """Words that the training split of the Persian treebank mostly uses as the bare past of a verb.
+
+    The treebank's base form of a verb is its past stem, so کند "does" (base کرد) is not one."""
+    balance: Counter[str] = Counter()
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            fields = line.split("\t")
+            if len(fields) == 10 and fields[0].isdigit():
+                balance[normalize_fa(fields[1])] += 1 if fields[3] in ("VERB", "AUX") and fields[2] == fields[1] else -1
+    return {word for word, count in balance.items() if count > 0}
+
+
 def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     """Download datasets and compile packs/fa.pack/ (< 40 MB)."""
     pack_dir = packs_root / "fa.pack"
@@ -539,6 +553,13 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 lid = info[0]
             add_form(surface, lid, tags, "", 0.45, bits["unimorph-fas"])
             um_forms += 1
+
+    # A bare past stem can also be another word, which the engine shows first (مرد "man"). Where the
+    # past is the usual reading (دید "saw"), it is listed with a prior above any other's.
+    usually_past = _usually_past(downloaded["ud-fa-perdt-train"].path)
+    for stem, lid, kind in verb_stems:
+        if kind == "PST" and stem in usually_past:
+            add_form(stem, lid, ["V", "PST", "3", "SG"], "", 2.5, bits["ud-fa-perdt-train"])
 
     conn.executemany(
         "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "

@@ -101,7 +101,7 @@ def treebank_specs(lang: str) -> list[DatasetSpec]:
         DatasetSpec(
             id=f"{config['id_prefix']}-{split}",
             name=f"{config['name']} ({split})",
-            lang=config["cache_dir"],
+            lang=f"ud/{config['cache_dir']}",  # the folder treebank_files reads
             url=f"{config['url_base']}/{name}",
             filename=name,
             license=UD_LICENSE,
@@ -189,9 +189,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.lang != "de":
-        cache = (args.cache_dir or Path(__file__).resolve().parent.parent / ".cache") / "ud"
+        if args.cache_dir:
+            parser.error("--cache-dir works for de only: en and fa are read from data_pipeline/.cache")
         for spec in treebank_specs(args.lang):
-            found = download_dataset(spec, cache_dir=cache, force=args.force)
+            found = download_dataset(spec, force=args.force)
             print(f"[ud] {spec.id}: sha256={found.sha256[:12]}... {found.path}")
         return 0
     gsd = download_ud_de(args.cache_dir, args.force)

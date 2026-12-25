@@ -1,7 +1,10 @@
 //! Hashed inputs of the vowelling model. Training reads them from this code through
 //! `morph-cli vowel-candidates`, so the app and the training data cannot disagree.
 
+use std::borrow::Cow;
+
 use super::candidates::{proclitics, Candidate};
+use crate::schema::{CandidateParse, PartOfSpeech};
 
 pub const WORD_BUCKETS: usize = 1 << 15;
 pub const FORM_BUCKETS: usize = 1 << 16;
@@ -74,10 +77,28 @@ fn ending(marked: &str) -> &str {
     &marked[at..]
 }
 
+/// The model was trained when basic verbs that end in a long vowel (دَعَا, رَمَى) were still listed
+/// with a fatha after it. Derived ones (أَعْطَى, وَلَّى, آتَى) never were.
+fn trained_lemma(parse: &CandidateParse) -> Cow<'_, str> {
+    let lemma = parse.lemma.as_str();
+    let letters = || {
+        lemma
+            .chars()
+            .filter(|c| !matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}'))
+    };
+    let is_basic = letters().count() == 3 && !lemma.contains('\u{0651}') && !lemma.starts_with('آ');
+    if parse.pos == PartOfSpeech::Verb && lemma.ends_with(['ا', 'ى']) && is_basic {
+        Cow::Owned(format!("{lemma}\u{064E}"))
+    } else {
+        Cow::Borrowed(lemma)
+    }
+}
+
 pub fn form_features(candidate: &Candidate) -> [u32; FORM_FEATURES] {
     let parse = &candidate.parse;
     let pos = parse.pos.as_str();
     let end = ending(&candidate.marked);
+    let lemma = trained_lemma(parse);
     let inflection = parse
         .unimorph_tags
         .iter()
@@ -90,7 +111,7 @@ pub fn form_features(candidate: &Candidate) -> [u32; FORM_FEATURES] {
         .map_or("", String::as_str);
     [
         bucket(&["m", &candidate.marked], FORM_BUCKETS),
-        bucket(&["l", &parse.lemma, pos], FORM_BUCKETS),
+        bucket(&["l", &lemma, pos], FORM_BUCKETS),
         bucket(&["t", pos, &parse.unimorph_tags.join(";")], FORM_BUCKETS),
         bucket(&["e", end], FORM_BUCKETS),
         bucket(&["c", &proclitics(parse), inflection, end], FORM_BUCKETS),

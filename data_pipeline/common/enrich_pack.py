@@ -26,7 +26,7 @@ from data_pipeline.common.schema_sql import SCHEMA_VERSION
 from data_pipeline.common.verify_pack import MAX_PACK_SIZE_BYTES, verify_pack
 
 # Enrichment stops here, leaving room under the hard cap for later pack growth.
-TARGET_PACK_SIZE_BYTES = MAX_PACK_SIZE_BYTES - 2 * 1024 * 1024
+TARGET_PACK_SIZE_BYTES = MAX_PACK_SIZE_BYTES - 1024 * 1024
 
 ALL_LANGS = ("de", "en", "ar", "fa", "ur")
 

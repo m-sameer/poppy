@@ -156,13 +156,24 @@ def _treebank_words(path: Path) -> dict[str, tuple[str, str]]:
     return {word: c.most_common(1)[0][0] for word, c in counts.items() if c.total() > 1}
 
 
+def _has_own_meaning(entry: dict, upos: str) -> bool:
+    """Whether an entry that opens with "plural of ..." or "comparative of ..." is also a word of
+    its own: people, better, times. Verb forms are not: the further senses of "is" and "could"
+    are uses of "be" and "can"."""
+    return upos != "VERB" and any(
+        sense.get("glosses") and not sense.get("form_of") and not SKIP_SENSE_TAGS & set(sense.get("tags") or [])
+        for sense in entry.get("senses") or []
+    )
+
+
 def _inflected_form(entry: dict, upos: str) -> tuple[str, list[str]] | None:
     """Base word and tags of an entry that only inflects another word: these -> this, plural."""
     for sense in entry.get("senses") or []:
         base = ((sense.get("form_of") or [{}])[0].get("word") or "").lower()
-        if not VALID_EN_WORD_RE.match(base):
-            continue
         labels = set(sense.get("tags") or [])
+        # chicken "plural of chick" is dialect, sheet for a ruder word a euphemism
+        if not VALID_EN_WORD_RE.match(base) or labels & (SKIP_SENSE_TAGS | {"slang", "euphemistic"}):
+            continue
         tags = _default_tags_for_pos(upos)[:1]
         tags += [tag for label, tag in FORM_LABELS if label in labels]
         return base, tags
@@ -350,6 +361,10 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # so words the treebank attests are kept whatever their rank.
     everyday = _treebank_words(downloaded["ud-en-ewt-train"].path)
     inflected: list[tuple[str, str, str, list[str]]] = []  # surface, base, class, tags
+    only_forms: set[tuple[str, str]] = set()
+    usual_words: set[tuple[str, str]] = set()
+    base_words = set(everyday.values())
+    sense_counts: dict[tuple[str, str], int] = {}
 
     with gzip.open(downloaded["kaikki-en"].path, "rt", encoding="utf-8") as f:
         for line in f:
@@ -368,7 +383,6 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             upos = map_wiktionary_pos(entry.get("pos") or "")
             if upos not in ALLOWED_POS:
                 continue
-            # "is" leads with "present of be" and adds a dialect sense: still a form of "be".
             leads_with_form = bool((entry.get("senses") or [{}])[0].get("form_of"))
             if _is_form_of_only(entry) or (word in everyday and leads_with_form):
                 # UniMorph covers nouns and regular verbs; am and these are only here.
@@ -376,7 +390,9 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 if form:
                     inflected.append((word, form[0], upos, form[1]))
                 is_spelling = any("standard" in (s.get("tags") or []) for s in entry.get("senses") or [])
-                if not (is_spelling and word in everyday):  # favorite
+                if not (word in everyday and (is_spelling or _has_own_meaning(entry, upos))):  # favorite
+                    if form:
+                        only_forms.add((word, upos))
                     continue
             elif _is_only_archaic_or_rare(entry):
                 continue
@@ -386,8 +402,12 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 continue
 
             key = (word, upos)
-            if key in candidates:
+            # The first entry of a spelling stands for it, unless an everyday word has a far fuller
+            # one: "duck" is the bird before it is a cave passage.
+            is_fuller = key in base_words and len(entry["senses"]) >= 4 * sense_counts.get(key, 0)
+            if key in candidates and not is_fuller:
                 continue
+            sense_counts[key] = len(entry["senses"])
 
             in_um = word in unimorph_lemmas
             is_irreg = word in irregular_lemmas
@@ -411,8 +431,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
             base, usual = everyday.get(word, ("", ""))
             if usual == upos and (base == word or upos in ("PRON", "DET")):  # her: base "she"
-                # The usual reading goes first: "his" is not a plural of "hi", nor "who" a noun.
-                log_freq = max(log_freq, -0.5)
+                usual_words.add(key)
 
             extra_forms: list[tuple[str, list[str], float]] = []
             for form_obj in entry.get("forms") or []:
@@ -432,6 +451,12 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                     extra_forms.append((f_str, ["V", "V.PTCP", "PRS"], 0.40))
 
             candidates[key] = (richness, word, upos, gloss, log_freq, extra_forms)
+
+    # The usual reading goes first: "his" is not a plural of "hi", nor "who" a noun. Where another
+    # entry has the word only as a form (media, plural of "medium"), the text may mean that one.
+    for key in usual_words - only_forms:
+        richness, word, upos, gloss, log_freq, extra_forms = candidates[key]
+        candidates[key] = (richness, word, upos, gloss, max(log_freq, -0.5), extra_forms)
 
     bits = source_bits(downloaded)
     MAX_LEMMAS = 90_000
@@ -524,6 +549,17 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         if (base, upos) in lemma_map and (surface, lemma_map[(base, upos)][0]) not in listed:
             lid, gloss, _lf = lemma_map[(base, upos)]
             add_form(surface, lid, base, upos, gloss, tags, 0.50, bits["kaikki-en"])
+
+    # A word that is usually a form of another opens on that: "years" is the plural of "year" before
+    # it is "a very long time", and "asked" the past of "ask" before it is an adjective.
+    for surface, lid, tags_str in best_form:
+        word, upos, _gloss = lid_to_info[lid]
+        if surface == word or everyday.get(surface) != (word, upos):
+            continue
+        # "better" keeps its own entry in front, "higher" has none.
+        if upos in ("NOUN", "VERB") or (upos == "ADJ" and (surface, upos) not in lemma_map):
+            morph_json, _prior = best_form[surface, lid, tags_str]
+            best_form[surface, lid, tags_str] = (morph_json, 3.0)
 
     form_batch = [
         (

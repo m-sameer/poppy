@@ -201,14 +201,14 @@ print(build_performance_table())
 ]]]-->
 | Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| **German** (`de.pack`) | **37.92 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
-| **English** (`en.pack`) | **37.93 MB** | 90,000 | 240,350 | 38.9 µs |
-| **Arabic** (`ar.pack`) | **37.27 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
-| **Persian** (`fa.pack`) | **10.01 MB** | 30,106 | 40,292 | 20.7 µs |
+| **German** (`de.pack`) | **38.98 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
+| **English** (`en.pack`) | **38.62 MB** | 90,000 | 240,167 | 38.9 µs |
+| **Arabic** (`ar.pack`) | **38.40 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Persian** (`fa.pack`) | **10.03 MB** | 30,106 | 40,467 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: Fx3sF7X9hx)-->
+<!--[[[end]]] (sum: qMn8Z+l6+I)-->
 
 ---
 
@@ -234,14 +234,14 @@ print(build_pack_stats_table())
 ]]]-->
 | Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
-| **German** (`de.pack`) | `1.2.0` | **37.92 MB** | 80,356 | 17,065 | 5,658 |
-| **English** (`en.pack`) | `1.2.0` | **37.93 MB** | 90,000 | 14,654 | 19,339 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **37.27 MB** | 36,753 | 9,268 | 5,593 |
-| **Persian** (`fa.pack`) | `1.2.0` | **10.01 MB** | 30,106 | 12,475 | 4,227 |
+| **German** (`de.pack`) | `1.2.0` | **38.98 MB** | 80,356 | 20,953 | 8,694 |
+| **English** (`en.pack`) | `1.2.0` | **38.62 MB** | 90,000 | 14,617 | 22,668 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **38.40 MB** | 36,753 | 9,268 | 5,394 |
+| **Persian** (`fa.pack`) | `1.2.0` | **10.03 MB** | 30,106 | 12,475 | 4,227 |
 | **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: cZClzaCZRj)-->
+<!--[[[end]]] (sum: yzZPXYKc1Y)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')

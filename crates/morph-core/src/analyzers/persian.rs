@@ -93,7 +93,8 @@ pub fn analyze(
     }
 
     // 2. Verbal decomposition (imperfective, negative, present perfect, past/present stems)
-    parses.extend(analyze_verb(pack, &norm, &no_zwnj)?);
+    let verbs = analyze_verb(pack, &norm, &no_zwnj, &parses)?;
+    parses.extend(verbs);
 
     // 3. Nominal / adjectival decomposition (plurals, enclitics, ezafe, superlative, compounds)
     parses.extend(analyze_nominal_and_adj(pack, &norm, &no_zwnj)?);
@@ -145,6 +146,7 @@ fn analyze_verb(
     pack: &LoadedPack,
     norm: &str,
     no_zwnj: &str,
+    listed: &[CandidateParse],
 ) -> Result<Vec<CandidateParse>, MorphError> {
     let mut out = Vec::new();
     let zwnj_restored = !norm.contains('\u{200C}');
@@ -406,13 +408,19 @@ fn analyze_verb(
                     tags.push(t.to_string());
                 }
 
+                // نشست is "sat" before it is "did not wash".
+                let bare = end.is_empty() && !is_ipfv;
+                let score = if bare && is_neg { 0.90 } else { 0.94 };
+                // Nothing marks a bare past stem, so a listed reading of another word goes first
+                // (مرد "man", then "died"). Where the past is the usual reading (دید "saw"), the
+                // pack lists it with a high prior.
+                let others = listed.iter().filter(|p| p.lemma != lemma.lemma);
+                let score = match others.map(|p| p.score).reduce(f32::max) {
+                    Some(other) if bare => other - (0.96 - score),
+                    _ => score,
+                };
                 out.push(CandidateParse {
-                    // نشست is "sat" before it is "did not wash".
-                    score: if end.is_empty() && is_neg && !is_ipfv {
-                        0.90
-                    } else {
-                        0.94
-                    },
+                    score,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: PartOfSpeech::Verb,
@@ -709,7 +717,8 @@ fn analyze_ye_endings(
     norm: &str,
     no_zwnj: &str,
 ) -> Result<Vec<CandidateParse>, MorphError> {
-    for &(ending, parts) in YE_ENDINGS {
+    let mut out: Vec<CandidateParse> = Vec::new();
+    for &(ending, parts) in YE_ENDINGS.iter().rev() {
         let Some(stem) = no_zwnj.strip_suffix(ending) else {
             continue;
         };
@@ -763,8 +772,17 @@ fn analyze_ye_endings(
             morphemes.push(mk_morpheme(norm, kind, surface, Some(surface), gloss, tags));
             unimorph_tags.push(tag.into());
         }
-        return Ok(vec![CandidateParse {
-            score: 0.90,
+        // The longest stem that has a meaning goes first: کمانی is کمان "bow" + ی, then کم "few"
+        // + ان + ی. A stem known only from a word list has itself as its gloss.
+        let score = if lemma.gloss == lemma.lemma {
+            0.80
+        } else if out.iter().any(|p| p.score > 0.85) {
+            0.85
+        } else {
+            0.90
+        };
+        out.push(CandidateParse {
+            score,
             lemma: lemma.lemma.clone(),
             lemma_unvocalized: lemma.lemma_unvocalized.clone(),
             pos: lemma.pos,
@@ -772,9 +790,9 @@ fn analyze_ye_endings(
             morphemes,
             unimorph_tags,
             ..lemma.parse_base(Language::Fa, Evidence::Derived)
-        }]);
+        });
     }
-    Ok(Vec::new())
+    Ok(out)
 }
 
 fn split_compound_noun_stem(
