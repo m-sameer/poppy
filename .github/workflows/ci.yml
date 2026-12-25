@@ -114,8 +114,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install pytest
-        run: pip install pytest
+      - name: Install pytest and numpy
+        run: pip install pytest numpy
 
       - name: Cache raw linguistic datasets
         uses: actions/cache@v4
