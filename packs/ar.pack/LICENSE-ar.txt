@@ -32,3 +32,31 @@ open-source linguistic resources:
   Pinned Ref:  kaikki.org-rolling-2026
   SHA-256:     b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3
   Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān (classical-arabic)
+  License:     GPL-3.0
+  Source:      https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip
+  Pinned Ref:  c716f2230283cd0ce5d8ecd8f0ccee3015c10733
+  SHA-256:     cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d
+  Attribution: Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons
+
+- Tashkeela diacritization benchmark (train) (tashkeela-fadel-train)
+  License:     MIT (benchmark); GPL-2.0 (Tashkeela corpus)
+  Source:      https://raw.githubusercontent.com/AliOsm/arabic-text-diacritization/e083579c03e489936200b69d792fd426bb576743/dataset/train.txt
+  Pinned Ref:  e083579c03e489936200b69d792fd426bb576743
+  SHA-256:     f8ce279b6788f6a4fd756075a087616c36d7803de46e48938e81c7d79cfcfcb5
+  Attribution: Fadel et al. 2019, from the Tashkeela corpus (Zerrouki and Balla 2017)
+
+- Extended Quranic Treebank (quranic-treebank)
+  License:     MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)
+  Source:      https://raw.githubusercontent.com/NoorBayan/Quranic/e791af79b8e4f853610da455b87442cedec49118/corpus/Quranic.rar
+  Pinned Ref:  e791af79b8e4f853610da455b87442cedec49118
+  SHA-256:     5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813
+  Attribution: NoorBayan, Extended Quranic Treebank; builds on the Quranic Arabic Corpus (Kais Dukes)
+
+- Kaikki.org English Wiktionary (wiktextract) (kaikki-en)
+  License:     CC BY-SA 4.0 / GFDL
+  Source:      https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
+  Pinned Ref:  kaikki.org-rolling-2026
+  SHA-256:     4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99
+  Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)

@@ -2,20 +2,22 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use flate2::read::ZlibDecoder;
 use fst::Map;
 use memmap2::Mmap;
-use rusqlite::{Connection, OpenFlags};
-use serde::Deserialize;
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use serde::{Deserialize, Deserializer};
 
 use crate::schema::{
-    CandidateParse, EtymologyEntry, EtymologyStep, ExampleKind, Language, LiteraryExample,
-    MorphError, PackInfo, PartOfSpeech,
+    CandidateParse, ClassicalArticle, EtymologyEntry, EtymologyStep, Evidence, ExampleKind,
+    Language, LiteraryExample, MorphError, Origin, PackInfo, PartOfSpeech,
 };
 
-pub const EXPECTED_SCHEMA_VERSION: &str = "1.1.0";
+pub const EXPECTED_SCHEMA_VERSION: &str = "1.2.0";
+/// Older schemas that still load; their rows simply carry no provenance.
+const LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
 #[derive(Debug, Clone)]
 pub struct LemmaRow {
@@ -27,6 +29,9 @@ pub struct LemmaRow {
     pub root: Option<String>,
     pub pattern: Option<String>,
     pub log_freq: f32,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
+    pub source_mask: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -44,17 +49,128 @@ pub struct MorphFormRow {
     pub unimorph_tags: String,
     pub morphemes_json: String,
     pub score_prior: f32,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
+    /// Datasets behind the lemma or this form.
+    pub source_mask: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct RawMorphemeJson {
-    #[serde(rename = "type")]
     pub mtype: String,
     pub surface: String,
-    #[serde(default)]
     pub citation: Option<String>,
-    #[serde(default)]
     pub gloss: String,
+}
+
+/// Accepts the object encoding and the compact array encoding of schema 1.2.0
+/// (`[code, surface]` or `[code, surface, gloss]`, `SPEC.md §5.2`).
+impl<'de> Deserialize<'de> for RawMorphemeJson {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Encoded {
+            Object {
+                #[serde(rename = "type")]
+                mtype: String,
+                surface: String,
+                #[serde(default)]
+                citation: Option<String>,
+                #[serde(default)]
+                gloss: String,
+            },
+            WithGloss(String, String, String),
+            WithoutGloss(String, String),
+        }
+        let (code, surface, citation, gloss) = match Encoded::deserialize(deserializer)? {
+            Encoded::Object {
+                mtype,
+                surface,
+                citation,
+                gloss,
+            } => (mtype, surface, citation, gloss),
+            Encoded::WithGloss(code, surface, gloss) => (code, surface, None, gloss),
+            Encoded::WithoutGloss(code, surface) => (code, surface, None, String::new()),
+        };
+        let mtype = match code.as_str() {
+            "S" => "Stem".to_string(),
+            "P" => "Prefix".to_string(),
+            "X" => "Suffix".to_string(),
+            _ => code,
+        };
+        Ok(Self {
+            mtype,
+            surface,
+            citation,
+            gloss,
+        })
+    }
+}
+
+impl MorphFormRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.lemma_id),
+            source_mask: self.source_mask,
+        }
+    }
+
+    /// Stored segmentation of this form; empty when the pack stores none.
+    pub fn stored_morphemes(&self) -> Result<Vec<RawMorphemeJson>, MorphError> {
+        if self.morphemes_json.is_empty() || self.morphemes_json == "[]" {
+            return Ok(Vec::new());
+        }
+        let mut morphemes: Vec<RawMorphemeJson> = serde_json::from_str(&self.morphemes_json)
+            .map_err(|e| MorphError::Internal {
+                message: format!("invalid morphemes_json for '{}': {e}", self.surface_norm),
+            })?;
+        for morpheme in &mut morphemes {
+            // Compact rows omit a stem gloss that just repeats the lemma's short gloss.
+            if morpheme.gloss.is_empty() && morpheme.mtype == "Stem" {
+                let clause = self.gloss.split([',', ';']).next().unwrap_or("").trim();
+                morpheme.gloss = if clause.is_empty() {
+                    self.lemma.clone()
+                } else {
+                    clause.chars().take(32).collect()
+                };
+            }
+        }
+        Ok(morphemes)
+    }
+
+    pub fn parse_base(&self, language: Language, evidence: Evidence) -> CandidateParse {
+        CandidateParse {
+            vocalized: self.vocalized.clone(),
+            translit: self.translit.clone(),
+            ..CandidateParse::base(language, evidence, self.origin())
+        }
+    }
+}
+
+impl ArabicStemRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.lemma_id),
+            source_mask: self.source_mask,
+        }
+    }
+}
+
+impl LemmaRow {
+    pub fn origin(&self) -> Origin {
+        Origin {
+            lemma_id: Some(self.id),
+            source_mask: self.source_mask,
+        }
+    }
+
+    pub fn parse_base(&self, language: Language, evidence: Evidence) -> CandidateParse {
+        CandidateParse {
+            vocalized: self.vocalized.clone(),
+            translit: self.translit.clone(),
+            ..CandidateParse::base(language, evidence, self.origin())
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -84,6 +200,7 @@ pub struct ArabicStemRow {
     pub unimorph_tags: String,
     pub is_broken_plural: bool,
     pub score_prior: f32,
+    pub source_mask: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -126,6 +243,33 @@ pub struct ArabicTables {
     pub compat_ac: CompatBitset,
 }
 
+/// One dictionary entry with what `crate::sarf` needs to know about it.
+#[derive(Debug, Clone)]
+pub struct SarfEntry {
+    pub lemma: String,
+    pub pos: PartOfSpeech,
+    pub root: Option<String>,
+    pub pattern: Option<String>,
+    pub stems: Vec<SarfStem>,
+    /// `a~u`: middle vowel of a basic verb in the past and in the present.
+    pub vowels: Option<String>,
+    pub masdars: Vec<String>,
+    pub active: Vec<String>,
+    pub passive: Vec<String>,
+    /// For a noun or adjective: `masdar`, `active` or `passive` with the verb it comes from, or
+    /// `elative`, which has no verb.
+    pub derived_from: Vec<(String, Option<String>)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SarfStem {
+    pub vocalized: String,
+    pub cat_id: usize,
+    pub pattern: Option<String>,
+    pub tags: Vec<String>,
+    pub broken_plural: bool,
+}
+
 /// Hydration memoization caps (clear-all-on-overflow; packs are immutable
 /// at runtime, so cached resolutions never go stale).
 const LEMMA_ID_CACHE_CAP: usize = 8192;
@@ -139,7 +283,8 @@ type ExamplesCache = HashMap<(i64, u64), Vec<LiteraryExample>>;
 /// A loaded offline language pack (`packs/<lang>.pack/`).
 pub struct LoadedPack {
     pub info: PackInfo,
-    conn: Mutex<Connection>,
+    /// One read-only connection per analysis thread, so that lookups never wait on each other.
+    conns: Vec<Mutex<Connection>>,
     /// Persistent (across queries) hydration memo caches. Without these,
     /// every parse paid a `lemmas` table scan (only `lemma_unvocalized`
     /// is indexed in shipped packs) plus an unindexed `etymologies`
@@ -153,9 +298,16 @@ pub struct LoadedPack {
     pub arabic_tables: Option<ArabicTables>,
     pub has_etymologies: bool,
     pub has_literary_examples: bool,
+    has_classical: bool,
+    has_sarf: bool,
+    /// The schema 1.2.0 columns `vocalized`, `translit` and `source_mask` exist.
+    has_provenance: bool,
+    dataset_names: Vec<String>,
     /// Optional int8 dependency parser (`syntax.bin`, S1). Loaded at pack
     /// open; a corrupt component fails the pack load (never a lookup).
     pub syntax: Option<crate::syntax::model::SyntaxModel>,
+    /// Optional Arabic vowelling model (`vocalize.bin`), with the same load rules.
+    pub vocalizer: Option<crate::vocalize::model::VocalizeModel>,
 }
 
 impl LoadedPack {
@@ -175,24 +327,27 @@ impl LoadedPack {
 
         // Open read-only SQLite with immutable=1 and 64 MB mmap per SPEC.md §5.1.
         let uri = format!("file:{}?immutable=1", db_path.display());
-        let conn = Connection::open_with_flags(
-            &uri,
-            OpenFlags::SQLITE_OPEN_READ_ONLY
-                | OpenFlags::SQLITE_OPEN_URI
-                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| MorphError::InvalidPack {
-            lang: dir_str.clone(),
-            reason: format!("failed to open lexicon.db: {e}"),
-        })?;
-
-        conn.execute_batch(
-            "PRAGMA mmap_size = 67108864; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;",
-        )
-        .map_err(|e| MorphError::InvalidPack {
-            lang: dir_str.clone(),
-            reason: format!("failed to configure SQLite pragmas: {e}"),
-        })?;
+        let connect = || {
+            let conn = Connection::open_with_flags(
+                &uri,
+                OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | OpenFlags::SQLITE_OPEN_URI
+                    | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )
+            .map_err(|e| MorphError::InvalidPack {
+                lang: dir_str.clone(),
+                reason: format!("failed to open lexicon.db: {e}"),
+            })?;
+            conn.execute_batch(
+                "PRAGMA mmap_size = 67108864; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;",
+            )
+            .map_err(|e| MorphError::InvalidPack {
+                lang: dir_str.clone(),
+                reason: format!("failed to configure SQLite pragmas: {e}"),
+            })?;
+            Ok(conn)
+        };
+        let conn = connect()?;
 
         // Read pack_meta and validate schema_version.
         let meta = read_pack_meta(&conn).map_err(|e| MorphError::InvalidPack {
@@ -215,7 +370,9 @@ impl LoadedPack {
                 lang: lang_code.clone(),
                 reason: "pack_meta missing 'schema_version'".to_string(),
             })?;
-        if schema_version != EXPECTED_SCHEMA_VERSION && schema_version != "1.0.0" {
+        if schema_version != EXPECTED_SCHEMA_VERSION
+            && !LEGACY_SCHEMA_VERSIONS.contains(&schema_version.as_str())
+        {
             return Err(MorphError::SchemaMismatch {
                 expected: EXPECTED_SCHEMA_VERSION.to_string(),
                 found: schema_version.clone(),
@@ -234,6 +391,12 @@ impl LoadedPack {
                     reason: "pack_meta missing 'licenses_summary'".to_string(),
                 })?;
 
+        let dataset_names =
+            read_dataset_names(&meta).map_err(|reason| MorphError::InvalidPack {
+                lang: lang_code.clone(),
+                reason,
+            })?;
+
         let surface_fst = mmap_fst(&pack_dir.join("surface.fst"), lang_code)?;
         let stems_fst = mmap_fst(&pack_dir.join("stems.fst"), lang_code)?;
 
@@ -244,7 +407,7 @@ impl LoadedPack {
             None
         };
 
-        let arabic_tables = if language == Language::Ar || language == Language::He {
+        let arabic_tables = if language == Language::Ar {
             Some(load_arabic_tables(&conn, lang_code)?)
         } else {
             None
@@ -252,6 +415,8 @@ impl LoadedPack {
 
         let has_etymologies = table_exists(&conn, "etymologies");
         let has_literary_examples = table_exists(&conn, "literary_examples");
+        let has_classical = table_exists(&conn, "classical_articles");
+        let has_sarf = table_exists(&conn, "sarf_verbs");
 
         // Optional int8 dependency parser (S1). A present-but-corrupt
         // component fails the pack load; a missing one simply disables syntax.
@@ -264,14 +429,22 @@ impl LoadedPack {
                     reason: format!("syntax.bin lang '{}' != pack lang '{lang_code}'", bin.lang),
                 });
             }
-            Some(
-                crate::syntax::model::SyntaxModel::from_bin(bin).map_err(|reason| {
-                    MorphError::InvalidPack {
-                        lang: lang_code.clone(),
-                        reason,
-                    }
-                })?,
-            )
+            let invalid = |reason| MorphError::InvalidPack {
+                lang: lang_code.clone(),
+                reason,
+            };
+            let mut model = crate::syntax::model::SyntaxModel::from_bin(bin).map_err(invalid)?;
+            if let Some(json) = meta.get("syntax") {
+                model.source = syntax_source(json).map_err(invalid)?;
+            }
+            Some(model)
+        } else {
+            None
+        };
+
+        let vocalize_path = pack_dir.join("vocalize.bin");
+        let vocalizer = if vocalize_path.is_file() {
+            Some(crate::vocalize::model::VocalizeModel::load(&vocalize_path)?)
         } else {
             None
         };
@@ -287,7 +460,11 @@ impl LoadedPack {
 
         Ok(Self {
             info,
-            conn: Mutex::new(conn),
+            conns: std::iter::once(Ok(conn))
+                .chain(std::iter::repeat_with(connect))
+                .take(crate::MAX_THREADS)
+                .map(|c| c.map(Mutex::new))
+                .collect::<Result<_, MorphError>>()?,
             lemma_id_cache: Mutex::new(HashMap::new()),
             etymology_cache: Mutex::new(HashMap::new()),
             examples_cache: Mutex::new(HashMap::new()),
@@ -297,8 +474,23 @@ impl LoadedPack {
             arabic_tables,
             has_etymologies,
             has_literary_examples,
+            has_classical,
+            has_sarf,
+            has_provenance: schema_version == EXPECTED_SCHEMA_VERSION,
+            dataset_names,
             syntax,
+            vocalizer,
         })
+    }
+
+    /// Names of the datasets set in `mask`, in pack order.
+    pub fn source_names(&self, mask: u32) -> Vec<String> {
+        self.dataset_names
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| mask.checked_shr(*bit as u32).unwrap_or(0) & 1 == 1)
+            .map(|(_, name)| name.clone())
+            .collect()
     }
 
     #[inline]
@@ -331,14 +523,15 @@ impl LoadedPack {
         if !self.has_etymologies && !self.has_literary_examples {
             return;
         }
-        let Ok(conn) = self.conn.lock() else {
+        let Ok(conn) = self.conn() else {
             return;
         };
 
         for parse in parses {
-            let Some(lid) =
+            // The row the analyzer read is exact; spelling alone cannot tell homographs apart.
+            let Some(lid) = parse.origin.lemma_id.or_else(|| {
                 self.lemma_id_cached(&conn, &parse.lemma, parse.lemma_unvocalized.as_deref())
-            else {
+            }) else {
                 continue;
             };
 
@@ -412,15 +605,133 @@ impl LoadedPack {
         resolved
     }
 
-    pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+    /// Medieval dictionary articles on `root` (`ك-ت-ب`), in pack order.
+    pub fn classical_articles(&self, root: &str) -> Result<Vec<ClassicalArticle>, MorphError> {
+        if !self.has_classical {
+            return Ok(Vec::new());
+        }
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("classical_articles lookup failed for '{root}': {e}"),
+        };
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(
-                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq \
-                 FROM lemmas WHERE id = ?1",
+                "SELECT a.title, a.author, a.text_z FROM classical_roots r \
+                 JOIN classical_articles a ON a.id = r.article_id \
+                 WHERE r.root = ?1 ORDER BY a.id",
             )
+            .map_err(failed)?;
+        let rows = stmt
+            .query_map([root], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Vec<u8>>(2)?,
+                ))
+            })
+            .map_err(failed)?;
+        rows.map(|row| {
+            let (title, author, text_z) = row.map_err(failed)?;
+            let text = inflate_zlib(&text_z).ok_or_else(|| MorphError::Internal {
+                message: format!("corrupt article on '{root}' in {title}"),
+            })?;
+            Ok(ClassicalArticle {
+                title,
+                author,
+                text,
+            })
+        })
+        .collect()
+    }
+
+    /// The entry behind a reading, or `None` for packs made before 0.4.0. Reads every stem row,
+    /// so it is fetched only when a reader opens a word.
+    pub fn sarf_entry(&self, lemma_id: i64) -> Result<Option<SarfEntry>, MorphError> {
+        if !self.has_sarf {
+            return Ok(None);
+        }
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("sarf lookup failed for lemma {lemma_id}: {e}"),
+        };
+        let list = |text: String| -> Vec<String> {
+            let forms = text.split('،').filter(|f| !f.is_empty());
+            forms.map(str::to_string).collect()
+        };
+        let conn = self.conn()?;
+        let entry = conn
+            .query_row(
+                "SELECT l.lemma, l.pos, l.root, l.pattern, v.vowels, v.masdars, v.active, v.passive \
+                 FROM lemmas l LEFT JOIN sarf_verbs v ON v.lemma_id = l.id WHERE l.id = ?1",
+                [lemma_id],
+                |row| {
+                    let forms = |i| {
+                        let text = row.get::<_, Option<String>>(i)?;
+                        Ok::<_, rusqlite::Error>(list(text.unwrap_or_default()))
+                    };
+                    Ok(SarfEntry {
+                        lemma: row.get(0)?,
+                        pos: PartOfSpeech::parse_str(row.get_ref(1)?.as_str()?),
+                        root: row.get(2)?,
+                        pattern: row.get(3)?,
+                        stems: Vec::new(),
+                        vowels: row.get(4)?,
+                        masdars: forms(5)?,
+                        active: forms(6)?,
+                        passive: forms(7)?,
+                        derived_from: Vec::new(),
+                    })
+                },
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(mut entry) = entry else {
+            return Ok(None);
+        };
+        let mut stems = conn
+            .prepare_cached(
+                "SELECT vocalized, cat_id, pattern, unimorph_tags, is_broken_plural \
+                 FROM arabic_stems WHERE lemma_id = ?1 ORDER BY id",
+            )
+            .map_err(failed)?;
+        entry.stems = stems
+            .query_map([lemma_id], |row| {
+                let tags: String = row.get(3)?;
+                Ok(SarfStem {
+                    vocalized: row.get(0)?,
+                    cat_id: row.get::<_, i64>(1)? as usize,
+                    pattern: row.get(2)?,
+                    tags: tags.split(';').map(str::to_string).collect(),
+                    broken_plural: row.get(4)?,
+                })
+            })
+            .and_then(Iterator::collect)
+            .map_err(failed)?;
+        // A word that fits several verbs is shown under the two most frequent.
+        let mut verbs = conn
+            .prepare_cached(
+                "SELECT d.kind, l.lemma FROM sarf_derived d LEFT JOIN lemmas l ON l.id = d.verb_id \
+                 WHERE d.lemma_id = ?1 ORDER BY l.log_freq DESC, l.id LIMIT 2",
+            )
+            .map_err(failed)?;
+        entry.derived_from = verbs
+            .query_map([lemma_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .and_then(Iterator::collect)
+            .map_err(failed)?;
+        Ok(Some(entry))
+    }
+
+    pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
+        let conn = self.conn()?;
+        let mut stmt = conn
+            .prepare_cached(if self.has_provenance {
+                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, \
+                            vocalized, translit, source_mask \
+                     FROM lemmas WHERE id = ?1"
+            } else {
+                "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, \
+                            NULL, NULL, 0 \
+                     FROM lemmas WHERE id = ?1"
+            })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
@@ -442,6 +753,9 @@ impl LoadedPack {
                 root: row.get(5).unwrap_or(None),
                 pattern: row.get(6).unwrap_or(None),
                 log_freq: row.get::<_, f64>(7).unwrap_or(-10.0) as f32,
+                vocalized: row.get(8).unwrap_or(None),
+                translit: row.get(9).unwrap_or(None),
+                source_mask: row.get(10).unwrap_or(0),
             }))
         } else {
             Ok(None)
@@ -460,18 +774,25 @@ impl LoadedPack {
         if !self.surface_contains(surface_norm) {
             return Ok(Vec::new());
         }
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
-            .prepare_cached(
+            .prepare_cached(if self.has_provenance {
                 "SELECT mf.id, mf.surface_norm, mf.lemma_id, l.lemma, l.lemma_unvocalized, \
-                        l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                        mf.unimorph_tags, mf.morphemes_json, mf.score_prior \
-                 FROM morph_forms mf \
-                 JOIN lemmas l ON l.id = mf.lemma_id \
-                 WHERE mf.surface_norm = ?1",
-            )
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            mf.unimorph_tags, mf.morphemes_json, mf.score_prior, \
+                            l.vocalized, l.translit, l.source_mask | mf.source_mask \
+                     FROM morph_forms mf \
+                     JOIN lemmas l ON l.id = mf.lemma_id \
+                     WHERE mf.surface_norm = ?1"
+            } else {
+                "SELECT mf.id, mf.surface_norm, mf.lemma_id, l.lemma, l.lemma_unvocalized, \
+                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
+                            mf.unimorph_tags, mf.morphemes_json, mf.score_prior, \
+                            NULL, NULL, 0 \
+                     FROM morph_forms mf \
+                     JOIN lemmas l ON l.id = mf.lemma_id \
+                     WHERE mf.surface_norm = ?1"
+            })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
@@ -492,6 +813,9 @@ impl LoadedPack {
                     unimorph_tags: row.get(10)?,
                     morphemes_json: row.get(11)?,
                     score_prior: row.get::<_, f64>(12)? as f32,
+                    vocalized: row.get(13)?,
+                    translit: row.get(14)?,
+                    source_mask: row.get(15)?,
                 })
             })
             .map_err(|e| MorphError::Internal {
@@ -507,60 +831,107 @@ impl LoadedPack {
         Ok(out)
     }
 
+    /// A connection no other thread is using, or the first one when all are busy.
+    fn conn(&self) -> Result<MutexGuard<'_, Connection>, MorphError> {
+        self.conns
+            .iter()
+            .find_map(|c| c.try_lock().ok())
+            .map_or_else(|| self.conns[0].lock(), Ok)
+            .map_err(|_| MorphError::Internal {
+                message: "SQLite mutex poisoned".to_string(),
+            })
+    }
+
+    /// Stems written `surface_norm` whose compatibility class `wanted` accepts.
     pub fn lookup_arabic_stems(
         &self,
         surface_norm: &str,
+        wanted: impl Fn(usize) -> bool,
     ) -> Result<Vec<ArabicStemRow>, MorphError> {
         if !self.stems_fst.contains_key(surface_norm) {
             return Ok(Vec::new());
         }
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
-        let mut stmt = conn
+        let conn = self.conn()?;
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("SQLite stem lookup failed: {e}"),
+        };
+        let mut stems = conn
             .prepare_cached(
-                "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
-                        l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                        s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, s.score_prior \
-                 FROM arabic_stems s \
-                 JOIN lemmas l ON l.id = s.lemma_id \
-                 WHERE s.surface_norm = ?1",
+                "SELECT cat_id, vocalized, lemma_id, pattern, unimorph_tags, is_broken_plural, \
+                        score_prior \
+                 FROM arabic_stems WHERE surface_norm = ?1",
             )
-            .map_err(|e| MorphError::Internal {
-                message: format!("SQLite prepare failed: {e}"),
-            })?;
-        let rows = stmt
-            .query_map([surface_norm], |row| {
-                let pos_str: String = row.get(5)?;
-                Ok(ArabicStemRow {
-                    surface_norm: row.get(0)?,
-                    vocalized: row.get(1)?,
-                    lemma_id: row.get(2)?,
-                    lemma: row.get(3)?,
-                    lemma_unvocalized: row.get(4)?,
-                    pos: PartOfSpeech::parse_str(&pos_str),
-                    gloss: row.get(6)?,
-                    root: row.get(7)?,
-                    lemma_pattern: row.get(8)?,
-                    log_freq: row.get::<_, f64>(9)? as f32,
-                    cat_id: row.get::<_, i64>(10)? as usize,
-                    stem_pattern: row.get(11)?,
-                    unimorph_tags: row.get(12)?,
-                    is_broken_plural: row.get::<_, i64>(13)? != 0,
-                    score_prior: row.get::<_, f64>(14)? as f32,
-                })
+            .map_err(failed)?;
+        // Most stems fail `wanted` and many share a lemma, so lemmas are fetched on their own.
+        let mut lemmas = conn
+            .prepare_cached(if self.has_provenance {
+                "SELECT lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, source_mask \
+                 FROM lemmas WHERE id = ?1"
+            } else {
+                "SELECT lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, 0 \
+                 FROM lemmas WHERE id = ?1"
             })
-            .map_err(|e| MorphError::Internal {
-                message: format!("SQLite query failed: {e}"),
-            })?;
-
-        let mut out = Vec::new();
-        for item in rows {
-            out.push(item.map_err(|e| MorphError::Internal {
-                message: format!("SQLite row error: {e}"),
-            })?);
+            .map_err(failed)?;
+        let mut out: Vec<ArabicStemRow> = Vec::new();
+        let mut rows = stems.query([surface_norm]).map_err(failed)?;
+        while let Some(row) = rows.next().map_err(failed)? {
+            let cat_id = row.get::<_, i64>(0).map_err(failed)? as usize;
+            if !wanted(cat_id) {
+                continue;
+            }
+            let lemma_id: i64 = row.get(2).map_err(failed)?;
+            let mut stem = match out.iter().find(|s| s.lemma_id == lemma_id) {
+                Some(known) => known.clone(),
+                None => {
+                    let read = |l: &rusqlite::Row| {
+                        Ok(ArabicStemRow {
+                            surface_norm: surface_norm.to_string(),
+                            lemma_id,
+                            lemma: l.get(0)?,
+                            lemma_unvocalized: l.get(1)?,
+                            pos: PartOfSpeech::parse_str(l.get_ref(2)?.as_str()?),
+                            gloss: l.get(3)?,
+                            root: l.get(4)?,
+                            lemma_pattern: l.get(5)?,
+                            log_freq: l.get::<_, f64>(6)? as f32,
+                            source_mask: l.get(7)?,
+                            vocalized: String::new(),
+                            cat_id,
+                            stem_pattern: None,
+                            unimorph_tags: String::new(),
+                            is_broken_plural: false,
+                            score_prior: 0.0,
+                        })
+                    };
+                    match lemmas.query_row([lemma_id], read) {
+                        Ok(stem) => stem,
+                        // As with the join this replaces, a stem without a lemma is no reading.
+                        Err(rusqlite::Error::QueryReturnedNoRows) => continue,
+                        Err(e) => return Err(failed(e)),
+                    }
+                }
+            };
+            stem.cat_id = cat_id;
+            stem.vocalized = row.get(1).map_err(failed)?;
+            stem.stem_pattern = row.get(3).map_err(failed)?;
+            stem.unimorph_tags = row.get(4).map_err(failed)?;
+            stem.is_broken_plural = row.get::<_, i64>(5).map_err(failed)? != 0;
+            stem.score_prior = row.get::<_, f64>(6).map_err(failed)? as f32;
+            out.push(stem);
         }
         Ok(out)
+    }
+
+    /// Whether any light-verb phrase starts with this word; most words start none.
+    pub fn starts_mwe(&self, head_norm: &str) -> Result<bool, MorphError> {
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("SQLite query failed: {e}"),
+        };
+        let conn = self.conn()?;
+        let mut stmt = conn
+            .prepare_cached("SELECT 1 FROM mwe_patterns WHERE head_norm = ?1 LIMIT 1")
+            .map_err(failed)?;
+        stmt.exists([head_norm]).map_err(failed)
     }
 
     pub fn lookup_mwe(
@@ -568,9 +939,7 @@ impl LoadedPack {
         head_norm: &str,
         partner_lemma: &str,
     ) -> Result<Option<MweRow>, MorphError> {
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(
                 "SELECT combined_lemma, gloss, pos FROM mwe_patterns \
@@ -599,6 +968,22 @@ impl LoadedPack {
     }
 }
 
+/// One line on the parser from `pack_meta.syntax`, for readers who want to know.
+fn syntax_source(json: &str) -> Result<String, String> {
+    #[derive(serde::Deserialize)]
+    struct Meta {
+        dataset: String,
+        uas_dev: f64,
+    }
+    let meta: Meta =
+        serde_json::from_str(json).map_err(|e| format!("pack_meta.syntax is not valid: {e}"))?;
+    let dataset = meta.dataset.split(" (").next().unwrap_or(&meta.dataset);
+    Ok(format!(
+        "Trained on {dataset}; finds the right head for {:.0}% of words.",
+        meta.uas_dev
+    ))
+}
+
 fn read_pack_meta(conn: &Connection) -> Result<HashMap<String, String>, rusqlite::Error> {
     let mut stmt = conn.prepare("SELECT key, value FROM pack_meta")?;
     let rows = stmt.query_map([], |row| {
@@ -610,6 +995,25 @@ fn read_pack_meta(conn: &Connection) -> Result<HashMap<String, String>, rusqlite
         map.insert(k, v);
     }
     Ok(map)
+}
+
+fn read_dataset_names(meta: &HashMap<String, String>) -> Result<Vec<String>, String> {
+    #[derive(Deserialize)]
+    struct Dataset {
+        #[serde(default)]
+        id: String,
+        #[serde(default)]
+        name: String,
+    }
+    let raw = meta
+        .get("datasets_json")
+        .ok_or("pack_meta missing 'datasets_json'")?;
+    let datasets: Vec<Dataset> =
+        serde_json::from_str(raw).map_err(|e| format!("invalid datasets_json: {e}"))?;
+    Ok(datasets
+        .into_iter()
+        .map(|d| if d.name.is_empty() { d.id } else { d.name })
+        .collect())
 }
 
 fn mmap_fst(path: &Path, lang_code: &str) -> Result<Map<Mmap>, MorphError> {

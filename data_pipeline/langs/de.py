@@ -35,7 +35,9 @@ from data_pipeline.common.download import (
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
+from data_pipeline.common.morph_json import compact_morphemes
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -265,6 +267,50 @@ def _extract_kaikki_gender(entry: dict) -> str | None:
     return None
 
 
+# Articles, pronouns and contractions whose own entries only point at another word
+# (`die` -> `der`, `eine` -> `ein`, `im` = `in` + `dem`). UniMorph and DEMorphy do not list them.
+FUNCTION_WORD_POS = {"article", "det", "pron"}
+FORM_TAG_MAP = {
+    "masculine": "MASC",
+    "feminine": "FEM",
+    "neuter": "NEUT",
+    "singular": "SG",
+    "plural": "PL",
+    "nominative": "NOM",
+    "accusative": "ACC",
+    "dative": "DAT",
+    "genitive": "GEN",
+}
+
+
+def _function_word_forms(entry: dict) -> list[tuple[str, list[str]]]:
+    """`(headword, tags)` for each headword a form-of function-word entry points at.
+
+    Only the first sense per headword is used, and only one value per category, because a
+    form row holds one paradigm cell (as for syncretic nouns).
+    """
+    if entry.get("pos") not in FUNCTION_WORD_POS:
+        return []
+    out: dict[str, list[str]] = {}
+    for sense in entry.get("senses") or []:
+        for target in sense.get("form_of") or []:
+            head = (target.get("word") or "").strip()
+            if not head or head in out:
+                continue
+            present = set(sense.get("tags") or [])
+            tags: list[str] = []
+            for group in (
+                ("masculine", "feminine", "neuter"),
+                ("singular", "plural"),
+                ("nominative", "accusative", "dative", "genitive"),
+            ):
+                hit = next((g for g in group if g in present), None)
+                if hit:
+                    tags.append(FORM_TAG_MAP[hit])
+            out[head] = tags
+    return list(out.items())
+
+
 def _is_form_of_only(entry: dict) -> bool:
     senses = entry.get("senses") or []
     if not senses:
@@ -481,15 +527,18 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
     # 1. Stream Kaikki German Wiktionary -> lemmas + separable verb MWEs
     print("[de] Streaming Kaikki German Wiktionary ...")
+    bits = source_bits(downloaded)
+
     # Keyed by (lemma, upos) -> (lemma_id, gloss, gender)
     lemma_map: dict[tuple[str, str], tuple[int, str, str | None]] = {}
     lemma_by_word: dict[str, list[tuple[int, str, str, str | None]]] = {}
     mwe_rows: list[tuple[str, str, str, str, str]] = []
     seen_mwe: set[tuple[str, str]] = set()
     kaikki_forms: list[tuple[str, int, str, str, float]] = []
+    function_forms: list[tuple[str, str, str, list[str]]] = []
 
     next_lemma_id = 1
-    lemma_batch: list[tuple[int, str, None, str, str, None, None, float]] = []
+    lemma_batch: list[tuple] = []
 
     with gzip.open(downloaded["kaikki-de"].path, "rt", encoding="utf-8") as gz:
         for line in gz:
@@ -500,10 +549,14 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             word = (entry.get("word") or "").strip()
             if not word or len(word) > 48 or not VALID_DE_WORD_RE.match(word):
                 continue
-            if _is_form_of_only(entry):
+            # `im`, `zum`: preposition + article, listed as words of their own.
+            is_contraction = entry.get("pos") == "contraction"
+            if not is_contraction and _is_form_of_only(entry):
+                for head, tags in _function_word_forms(entry):
+                    function_forms.append((word, head, map_wiktionary_pos(entry["pos"]), tags))
                 continue
 
-            upos = map_wiktionary_pos(entry.get("pos") or "")
+            upos = "ADP" if is_contraction else map_wiktionary_pos(entry.get("pos") or "")
             if upos not in ALLOWED_POS:
                 continue
             gloss = _extract_gloss(entry)
@@ -523,7 +576,7 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             next_lemma_id += 1
             lemma_map[key] = (lid, gloss, gender)
             lemma_by_word.setdefault(word, []).append((lid, upos, gloss, gender))
-            lemma_batch.append((lid, word, None, upos, gloss, None, None, round(log_freq, 3)))
+            lemma_batch.append((lid, word, None, upos, gloss, None, None, round(log_freq, 3), None, None, bits["kaikki-de"]))
 
             # Record citation form itself in morph_forms (empty morphemes_json "[]" for trivial 1-stem form;
             # morph-core constructs the single Stem morpheme from lemma+gloss at query time)
@@ -545,8 +598,8 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                         break
 
     conn.executemany(
-        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "
+        "vocalized, translit, source_mask) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         lemma_batch,
     )
     print(f"[de] Inserted {len(lemma_batch)} lemmas from Kaikki DE.")
@@ -584,16 +637,27 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             score += 5
         return score
 
-    def add_form(surface: str, lid: int, tags_list: list[str], morph_json: str, prior: float) -> None:
+    form_sources: dict[tuple[str, int], int] = {}
+
+    def add_form(
+        surface: str, lid: int, tags_list: list[str], morph_json: str, prior: float, source: int
+    ) -> None:
         tags_str = format_unimorph_tags(tags_list)
         k = (surface, lid)
+        form_sources[k] = form_sources.get(k, 0) | source
         rk = _tag_rank(tags_list)
         prev = best_form.get(k)
         if prev is None or rk > prev[3] or (rk == prev[3] and len(morph_json) > len(prev[1])):
             best_form[k] = (tags_str, morph_json, prior, rk)
 
+    # Every headword is known now, so forms can point at entries that came later in the dump.
+    for word, head, upos, tags in function_forms:
+        if (head, upos) in lemma_map and word != head:
+            tag_str = format_unimorph_tags([upos, *tags])
+            kaikki_forms.append((word, lemma_map[(head, upos)][0], tag_str, "[]", 0.2))
+
     for surface, lid, tag_str, morph_json, prior in kaikki_forms:
-        add_form(surface, lid, tag_str.split(";"), morph_json, prior)
+        add_form(surface, lid, tag_str.split(";"), morph_json, prior, bits["kaikki-de"])
 
     unimorph_added = 0
     with downloaded["unimorph-deu"].path.open("r", encoding="utf-8") as f:
@@ -633,7 +697,7 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 if len(morphs) > 1
                 else "[]"
             )
-            add_form(form, lid, tags, morph_json, 0.4)
+            add_form(form, lid, tags, morph_json, 0.4, bits["unimorph-deu"])
             unimorph_added += 1
 
     print(f"[de] Processed {unimorph_added} UniMorph deu forms (dedup={len(best_form)}).")
@@ -703,7 +767,7 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if len(morphs) > 1
             else "[]"
         )
-        add_form(surface, lid, tags, morph_json, 0.35)
+        add_form(surface, lid, tags, morph_json, 0.35, bits["demorphy-dict"])
         ud_gap_added += 1
     print(
         f"[de] Added {ud_gap_added} UD-GSD-gap verb forms from DEMorphy "
@@ -769,18 +833,26 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                     if len(morphs) > 1
                     else "[]"
                 )
-                add_form(cur_surface, lid, tags, morph_json, 0.35)
+                add_form(cur_surface, lid, tags, morph_json, 0.35, bits["demorphy-dict"])
                 demorphy_added += 1
 
+    gloss_of_lid = {lid: gloss for (lid, gloss, _gender) in lemma_map.values()}
     form_batch = [
-        (surface, lid, tags_str, morph_json, prior)
+        (
+            surface,
+            lid,
+            tags_str,
+            compact_morphemes(morph_json, word_of_lid[lid], gloss_of_lid[lid]),
+            prior,
+            form_sources[(surface, lid)],
+        )
         for (surface, lid), (tags_str, morph_json, prior, _rk) in best_form.items()
     ]
     print(f"[de] Added {demorphy_added} supplementary DEMorphy forms (total morph_forms={len(form_batch)}).")
 
     conn.executemany(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         form_batch,
     )
 

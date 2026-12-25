@@ -7,6 +7,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+### Fixed
+- English words that are also a form of another word keep their own meaning. In 0.4.0 `people`, `better` and others had lost it.
+- English forms open on the word they belong to (`years`, `asked`, `things`), and everyday words on their main entry (`duck`, `bear`).
+- Persian nouns and adjectives that look like a past tense open as nouns again (`مرد` "man", `شکست` "fracture"); where the verb is usual, it leads (`دید` "saw"). `کند` is "does", not "dug".
+- Persian words in `ی` are split at the longest known word (`کمانی`: "bow", not "few").
+- Arabic vowels are as accurate as in 0.3.1 again (7.74% of words wrong; 7.79% in 0.4.0).
+
+### Changed
+- Opening an Arabic word is faster.
+- German and English packs hold more word origins or example sentences.
+
+## [0.4.0] - 2026-12-25
+
+### Added
+- **Traditional grammar for Arabic words** (الصرف): under each word, how Arabic grammars describe it: verb family (`باب نَصَرَ يَنْصُرُ`), measure, root type, verbal noun, participles, command and prohibition, and on tap all fourteen persons. Nouns show their kind and broken plurals. CLI: `morph-cli sarf`.
+- **Sentence links for English and Persian**: the sentence view now shows who does what in these languages too. On texts kept out of training 84% of links are right for English (80% with the right label) and 88% for Persian (84%). Uncertain ones are marked `?`; more than half of those were wrong.
+
+### Changed
+- **Licence: GNU GPL, version 3 or later**, for Poppy's own code. Releases up to 0.3.1 stay available under MIT OR Apache-2.0. Language packs keep the licences of their sources.
+
+### Fixed
+- Persian "he/she" past forms (`گفت`, `می‌کرد`), `هستند`, ezafe after `ا`/`و` (`جای`), "a, some" (`مدتی`, `کسانی`) and `زنان` had no entry.
+- Everyday English words (`because`, `their`, `also`, `am`, `these`) had no entry, and common ones opened on a rare reading (`his` as the plural of "hi", `is` as a noun).
+- Arabic measures are written as one word (`مَفْعَلَة`, formerly `مَفْعَل+َة`), and foreign words no longer show a garbled one.
+
+## [0.3.1] - 2026-12-25
+
+### Changed
+- Long Arabic sentences are analyzed about 10% faster, with identical results.
+
+### Fixed
+- German possessives (`seiner`, `ihre`) are labelled as possessives in sentence links. The two training treebanks label them differently, and the parser had learned both.
+- Golden case `de-sent-01`: `eines` is the object of `besuchen`, and `Seminare` depends on it (maintainer-approved). Both German treebanks annotate this construction that way, 840 times against 3. All 51 cases pass.
+
+## [0.3.0] - 2026-12-25
+
+### Added
+- **Who does what, at a glance**: the sentence view shows each clause on its own line, with subject, verb, object and circumstances tinted, underlined and named. Tap a word to see curves to the words it is linked with, and its details below. For German, and for the Quran with the traditional terms (`مفعول به`).
+- **Uncertain links are marked** with `?`. More than half of the marked links were wrong in testing.
+- **Legible Arabic grammar terms**: they are set in Noto Sans Arabic.
+- **Sentence links for the Quran**: 87% of links are right on chapters kept out of training, 80% with the right label. Other Arabic texts get none yet, because only about half would be right.
+- **Quranic spelling**: words like `ٱلْكِتَٰبُ`, `ءَامَنَ` and `يَٰٓأَيُّهَا` are found, and printed vowels are kept exactly as they are.
+- **Vowels for Arabic sentences, case endings included**: the sentence view shows `قَالَتِ الْمَرْأَةُ` for `قالت المرأة`, and each word opens on the reading it has there. On classical test texts 92% of words are fully right. Modern texts are weaker (noun and adjective case right 81% of the time). Doubtful words are grey and marked "Vowels uncertain".
+- **Classical dictionaries for Arabic**: under each word, what Maqāyīs al-Lugha, al-Ṣiḥāḥ and Mufradāt Alfāẓ al-Qurʾān say about its root. Covers 93% of the Arabic words that have a root. CLI: `morph-cli root ك-ت-ب`.
+- **Usual meanings first for Arabic**: 5,355 entries now start with the common English meaning (`علم` "science; knowledge", formerly "in view of the fact"), and common meanings are no longer cut off. `مقدمة` now means "preface; front part; introduction" before "lieutenant colonel".
+- **Evidence labels and sources**: every reading says whether it is listed in a source, built by rule, or a guess, and names its datasets (CLI, macOS, Android, iOS).
+- **Typed vowels count**: short vowels, sukun, shadda and Arabic hamza rank the matching reading first (`عِلْم` "knowledge", `عَلَم` "banner"; Persian `گِل` "clay", `گُل` "flower"). Contradicted readings stay visible.
+- **Persian and Urdu homographs** with different etymologies are separate entries, with vocalization and romanization where Wiktionary has them. A final kasra (`کتابِ`) is read as ezafe.
+- **Caution line under sentence diagrams** (macOS, Android): links are automatic and can be wrong.
+- **Scholar test suite** (`tests/scholar_tests.json`), separate from the golden oracle.
+
+### Changed
+- **Fonts ship with the apps**: Amiri for Arabic, IranNastaliq for Persian, Gulzar for Urdu, with line heights that fit them.
+- **Arabic readings are ranked by real word frequency** (CAMeL's corpus counts) instead of the number of Wiktionary senses. On held-out sentences the first reading is right 80% of the time, up from 53%; German scores 71% on the same sentences.
+- **German sentence links retrained** on the word classes the app really has. Through the app, on held-out sentences, 82% of links are right (75% with the right label). The previous model scored about 50% in the app.
+- German accuracy minimum `85 → 82`, now measured with the engine's inputs; `verify_pack` rejects accuracy measured on treebank word classes.
+- Golden case `de-sent-01` now holds the treebank's hand-corrected analysis; it had pinned a parser's mistakes. The new parser reads `eines` differently, so the case fails.
+- Pack schema `1.1.0 → 1.2.0`; older packs still load. Compact morpheme encoding makes room for etymologies and examples in the `de` and `en` packs.
+- Guessed compounds and derivations no longer show a gloss that looks like a definition.
+
+### Fixed
+- German sentence links ignored part of the spelling of words with umlauts. Links right through the app rise from 82% to 83%.
+- **Crash after updating from 0.2.0**: packs left on the device for removed languages are now skipped.
+- **Common German words returned nothing** (`die`, `im`, `eine`, `zum`, `diese`).
+- Arabic glosses of basic words described a fused form (`هُوَ` was "here he is", `فِي` "in+what/which").
+- Arabic dictionary forms no longer show CAMeL's homograph numbers (`أَحَد_1`).
+- **Arabic words ending in `ة` returned nothing** (`لغة`, `كلمة`, `ترجمة`): the lookup key did not match CAMeL's folded key.
+- Urdu words with a vowel kasra (`مِلّت`) are no longer split as ezafe.
+- Etymologies attach to the exact entry instead of the first one with the same spelling.
+
+### Removed
+- **Seven languages**: `he`, `hi`, `bn`, `pa`, `sd`, `tr` and `az` were removed from the engine, pipeline, packs, apps and CI. Poppy now targets exactly `de`, `en`, `ar`, `fa` and `ur`; the golden oracle holds their 51 cases.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

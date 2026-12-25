@@ -13,15 +13,8 @@ LANG_NAMES = {
     "ar": "Arabic",
     "fa": "Persian",
     "ur": "Urdu",
-    "he": "Hebrew",
-    "hi": "Hindi",
-    "az": "Azerbaijani",
-    "sd": "Sindhi",
-    "pa": "Punjabi",
-    "bn": "Bengali",
-    "tr": "Turkish",
 }
-LANG_ORDER = ("de", "en", "ar", "fa", "ur", "he", "hi", "az", "sd", "pa", "bn", "tr")
+LANG_ORDER = ("de", "en", "ar", "fa", "ur")
 
 
 def _load_manifests() -> list[dict[str, Any]]:

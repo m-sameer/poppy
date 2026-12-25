@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.0</string>
+	<string>0.4.1</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>6</string>
 	<key>MinimumOSVersion</key>
 	<string>16.0</string>
 	<key>NSExtension</key>
@@ -43,5 +43,13 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>fonts/Amiri-Regular.ttf</string>
+		<string>fonts/Amiri-Bold.ttf</string>
+		<string>fonts/IranNastaliq.ttf</string>
+		<string>fonts/Gulzar-Regular.ttf</string>
+		<string>fonts/NotoSansArabic-Medium.ttf</string>
+	</array>
 </dict>
 </plist>

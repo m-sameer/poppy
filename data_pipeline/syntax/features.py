@@ -6,8 +6,9 @@ vector test in `cargo test` and `test_syntax_export.py`).
 
 Per-token feature vector (length `input_dim` = 34 for the de arch):
     [0:10]  char embedding sum (3-5 grams, FNV-1a 64 mod 25000, unique-gram sum)
-    [10:28] UPOS one-hot (18 classes, order below)
+    [10:28] UPOS set: every class the engine finds for the word (18, order below)
     [28:34] coarse morphology bits (6, presence-encoded)
+Arabic models append the reading chosen for the sentence (31 bits, CHOSEN_DIM in Rust).
 """
 
 from __future__ import annotations
@@ -36,8 +37,8 @@ UPOS_ORDER: tuple[str, ...] = (
 UPOS_INDEX: dict[str, int] = {t: i for i, t in enumerate(UPOS_ORDER)}
 
 # Coarse feature bits (presence of the feature on the token, 6 bits).
-# Training: set when UD FEATS contains "<name>=<any>".
-# Inference: set when the top parse's UniMorph tags intersect the bit's tag set.
+# Set when the UniMorph tags of any reading of the word intersect the bit's tag set.
+# Training reads the same bits from the engine (engine_features.py), written "<name>=1".
 COARSE_FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Num", ("SG", "PL")),
     ("Case", ("NOM", "ACC", "GEN", "DAT")),
@@ -81,15 +82,54 @@ def char_buckets(surface: str) -> list[int]:
     return sorted(buckets)
 
 
-def upos_onehot_index(upos: str) -> int | None:
-    """Index of a UD UPOS tag, or None if unknown (-> all-zero one-hot)."""
-    return UPOS_INDEX.get(upos.strip().upper())
+def upos_indices(upos: str) -> list[int]:
+    """Indices of every class in a `DET|PRON` set; unknown words give an empty list."""
+    return [UPOS_INDEX[tag] for tag in upos.split("|") if tag in UPOS_INDEX]
 
 
 def coarse_bits_from_feats(feats: str) -> list[int]:
     """6 coarse bits from a UD FEATS string (e.g. 'Case=Acc|Def=art|Gender=Masc')."""
     present = {kv.split("=", 1)[0] for kv in feats.split("|") if "=" in kv}
     return [1 if name in present else 0 for name, _tags in COARSE_FEATURES]
+
+
+def chosen_mask(feats: str) -> int:
+    """The reading chosen for the sentence, as the engine reports it (`Chosen=<mask>`)."""
+    return next((int(f[7:]) for f in feats.split("|") if f.startswith("Chosen=")), 0)
+
+
+def feature_bits(feats: str, size: int) -> list[int]:
+    """The `feats` part of a word's row: 6 coarse bits, then the chosen reading (Arabic)."""
+    mask = chosen_mask(feats)
+    bits = coarse_bits_from_feats(feats)
+    return (bits + [mask >> i & 1 for i in range(size - len(bits))])[:size]
+
+
+def scope_bits(first: str, second: str, n_bits: int) -> list[int]:
+    """Bits of two neighbouring words in a model's scope filter (features.rs `scope_bits`)."""
+
+    def bare(word: str) -> str:
+        out = "".join(c for c in word if not _is_arabic_mark(c)).translate(_FOLD)
+        return "".join(c for c in out if c not in "اءؤئ")
+
+    pair = f"{bare(first)} {bare(second)}"
+    return [fnv1a_64(f"{i}|{pair}".encode()) % n_bits for i in range(SCOPE_HASHES)]
+
+
+SCOPE_HASHES = 5
+_FOLD = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ی": "ي", "ک": "ك"})
+
+
+def _is_arabic_mark(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        0x064B <= cp <= 0x065F
+        or cp in (0x0670, 0x0640)
+        or 0x06D6 <= cp <= 0x06DC
+        or 0x06DF <= cp <= 0x06E8
+        or 0x06EA <= cp <= 0x06ED
+        or 0x08D3 <= cp <= 0x08FF
+    )
 
 
 def coarse_bits_from_unimorph_tags(tags: list[str]) -> list[int]:

@@ -1,0 +1,5 @@
+# Each pack has several SQLite connections, one per thread. By default the bundled build
+# makes them share one page cache and one memory counter, each behind a global lock, so the
+# threads wait for each other. Neither feature is used here.
+[env]
+LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_MEMORY_MANAGEMENT -DSQLITE_DEFAULT_MEMSTATUS=0"

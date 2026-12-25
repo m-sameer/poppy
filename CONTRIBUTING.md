@@ -63,4 +63,4 @@ See [docs/adding-a-language.md](docs/adding-a-language.md) for a step-by-step gu
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(ar): ...`, `fix(en): ...`, `docs: ...`, `ci: ...`).
 - Keep PRs focused on a single feature, bug fix, or language improvement.
-- All contributions are dual-licensed under **MIT OR Apache-2.0** (matching `LICENSE-MIT` and `LICENSE-APACHE`).
+- All contributions are licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, see `LICENSE`).

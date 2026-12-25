@@ -44,7 +44,7 @@ def _clean_text(raw: str | None, *, preserve_newlines: bool = False) -> str:
 
 
 def _script_compatible(lang: str, text: str) -> bool:
-    if lang in ("ar", "fa", "ur", "sd") and _HEBREW_RE.search(text) and not _ARABIC_RE.search(text):
+    if lang in ("ar", "fa", "ur") and _HEBREW_RE.search(text) and not _ARABIC_RE.search(text):
         return False
     return True
 

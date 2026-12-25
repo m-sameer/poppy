@@ -18,3 +18,24 @@ open-source linguistic resources:
   Pinned Ref:  kaikki.org-rolling-2026
   SHA-256:     4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99
   Attribution: Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)
+
+- Universal Dependencies English-EWT (UD v2.14) (train) (ud-en-ewt-train)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-train.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     c081876811507cb9437000ea5e6a1741795d8fe8755537ef024bd3b4a713ff14
+  Attribution: Universal Dependencies English-EWT (UD v2.14)
+
+- Universal Dependencies English-EWT (UD v2.14) (dev) (ud-en-ewt-dev)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-dev.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     dd514122385fd3374dd10051ddaf477c957d3da0bba48931d6f969820ece233f
+  Attribution: Universal Dependencies English-EWT (UD v2.14)
+
+- Universal Dependencies English-EWT (UD v2.14) (test) (ud-en-ewt-test)
+  License:     CC BY-SA 4.0
+  Source:      https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-test.conllu
+  Pinned Ref:  r2.14
+  SHA-256:     5e0044aa9b786bfb81dbd5687400583a61635a65839e747b59b2ec907c8ab662
+  Attribution: Universal Dependencies English-EWT (UD v2.14)

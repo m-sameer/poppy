@@ -1,9 +1,12 @@
 package com.poppy.bridge
 
 import com.poppy.bridge.generated.AnalysisResponse
+import com.poppy.bridge.generated.CandidateParse
+import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.MorphEngine
 import com.poppy.bridge.generated.PackInfo
+import com.poppy.bridge.generated.Sarf
 import com.poppy.bridge.generated.SentenceAnalysisResponse
 
 /**
@@ -40,6 +43,11 @@ class MorphEngineBridge(packsDir: String) : AutoCloseable {
         languageHint: Language? = null,
         maxParsesPerToken: UByte = 5u,
     ): SentenceAnalysisResponse = engine.analyzeSentence(text, languageHint, maxParsesPerToken)
+
+    fun classicalArticles(root: String): List<ClassicalArticle> = engine.classicalArticles(root)
+
+    /** Traditional morphology of an Arabic reading; null when the pack has nothing to say. */
+    fun sarf(parse: CandidateParse): Sarf? = engine.sarf(parse)
 
     override fun close() {
         engine.close()

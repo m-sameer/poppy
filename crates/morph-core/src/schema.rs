@@ -10,13 +10,6 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
-    He,
-    Hi,
-    Az,
-    Sd,
-    Pa,
-    Bn,
-    Tr,
 }
 
 impl Language {
@@ -27,13 +20,6 @@ impl Language {
             Language::Ar => "ar",
             Language::Fa => "fa",
             Language::Ur => "ur",
-            Language::He => "he",
-            Language::Hi => "hi",
-            Language::Az => "az",
-            Language::Sd => "sd",
-            Language::Pa => "pa",
-            Language::Bn => "bn",
-            Language::Tr => "tr",
         }
     }
 
@@ -44,41 +30,18 @@ impl Language {
             "ar" => Some(Language::Ar),
             "fa" => Some(Language::Fa),
             "ur" => Some(Language::Ur),
-            "he" => Some(Language::He),
-            "hi" => Some(Language::Hi),
-            "az" => Some(Language::Az),
-            "sd" => Some(Language::Sd),
-            "pa" => Some(Language::Pa),
-            "bn" => Some(Language::Bn),
-            "tr" => Some(Language::Tr),
             _ => None,
         }
     }
 
     pub fn is_rtl(self) -> bool {
-        matches!(
-            self,
-            Language::Ar | Language::Fa | Language::Ur | Language::He | Language::Sd | Language::Pa
-        )
+        matches!(self, Language::Ar | Language::Fa | Language::Ur)
     }
 
-    /// Surface-aware RTL check. Punjabi (`Pa`) is dual-script: Gurmukhi is LTR,
-    /// while Shahmukhi (Perso-Arabic) is RTL.
-    pub fn is_rtl_for_surface(self, surface: &str) -> bool {
-        if self == Language::Pa {
-            surface.chars().any(|c| {
-                matches!(
-                    c as u32,
-                    0x0600..=0x06FF
-                        | 0x0750..=0x077F
-                        | 0x08A0..=0x08FF
-                        | 0xFB50..=0xFDFF
-                        | 0xFE70..=0xFEFF
-                )
-            })
-        } else {
-            self.is_rtl()
-        }
+    /// Surface-aware RTL check (kept for API stability; with the current
+    /// five-language set the per-language RTL set is static).
+    pub fn is_rtl_for_surface(self, _surface: &str) -> bool {
+        self.is_rtl()
     }
 }
 
@@ -87,11 +50,6 @@ impl Language {
 pub enum Script {
     Latin,
     Arabic,
-    Hebrew,
-    Devanagari,
-    Bengali,
-    Gurmukhi,
-    Cyrillic,
     Mixed,
     Unknown,
 }
@@ -294,6 +252,54 @@ impl ExampleKind {
     }
 }
 
+/// What a medieval Arabic dictionary says about a root (`SPEC.md §5.2`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassicalArticle {
+    pub title: String,
+    /// Author and year of death.
+    pub author: String,
+    /// Arabic text; lines are separated by `\n`.
+    pub text: String,
+}
+
+/// Traditional Arabic morphology of one reading (`SPEC.md §4.2.1`). Terms are Arabic, labels and
+/// notes English.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sarf {
+    pub facts: Vec<SarfFact>,
+    /// The short conjugation (الصرف الصغير) of a verb; singular and broken plurals of a noun.
+    pub forms: Vec<SarfForm>,
+    /// The long conjugation (الصرف الكبير), fourteen persons; empty for nouns.
+    pub persons: Vec<SarfPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfFact {
+    pub label: String,
+    pub term: String,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfForm {
+    pub label: String,
+    /// The Arabic name of the form, or the measure of a noun.
+    pub term: String,
+    /// Fully vowelled; several are separated by `،`.
+    pub form: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SarfPerson {
+    pub person: String,
+    pub pronoun: String,
+    pub term: String,
+    pub past: String,
+    pub present: String,
+    /// Empty outside the second person.
+    pub command: String,
+}
+
 /// Offline literary example / couplet / idiom hydrated from `literary_examples` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiteraryExample {
@@ -335,6 +341,30 @@ pub struct TokenSyntax {
     pub pos: PartOfSpeech,
     /// Score of the chosen morphological parse.
     pub pos_score: f32,
+    /// The parser's probability for this head.
+    #[serde(default)]
+    pub confidence: f32,
+    /// The head is a doubtful choice; more than half of such links are wrong.
+    #[serde(default)]
+    pub uncertain: bool,
+    /// What the word is to its head, in a word or two: `object`.
+    #[serde(default)]
+    pub short_label: String,
+    /// The technical label, and where the link comes from.
+    #[serde(default)]
+    pub source: String,
+}
+
+/// An Arabic word written with all its vowels, chosen for its place in the sentence
+/// (`SPEC.md §4.5`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Vocalization {
+    /// The typed letters with every mark, case or mood ending included.
+    pub text: String,
+    /// Probability of this form among those known for the word.
+    pub confidence: f32,
+    /// The choice is doubtful and should be marked as such.
+    pub uncertain: bool,
 }
 
 /// Analyzed word token within a `SentenceAnalysisResponse`.
@@ -346,9 +376,45 @@ pub struct TokenAnalysis {
     pub span: TextSpan,
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
+    /// Punctuation written right after the word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub after: String,
     /// Dependency syntax (head/relation from the int8 dependency parser).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub syntax: Option<TokenSyntax>,
+    /// `None` for other languages and for words with no known vowelled form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocalization: Option<Vocalization>,
+}
+
+/// What a phrase does in its clause. Decides its colour; its name is in [`Phrase::label`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhraseRole {
+    Subject,
+    /// The verb, or what is said of the subject.
+    Predicate,
+    Object,
+    Recipient,
+    Detail,
+    Connector,
+}
+
+/// Neighbouring words that play one part in their clause (`SPEC.md §8.4`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Phrase {
+    /// Positions in `SentenceAnalysisResponse::tokens`, both included.
+    pub first_token: u32,
+    pub last_token: u32,
+    pub role: PhraseRole,
+    /// Plain name, for Arabic with the traditional term: `Subject (فاعل)`.
+    pub label: String,
+    /// Word that carries the clause; phrases of one clause share it.
+    pub clause: u32,
+    /// `Main clause`, or how the clause hangs from another: `Describes Lehrer`.
+    pub clause_label: String,
+    /// 0 for a main clause, 1 for a clause inside it, and so on.
+    pub depth: u32,
 }
 
 /// Full response for sentence-level morphological analysis.
@@ -360,7 +426,30 @@ pub struct SentenceAnalysisResponse {
     pub language_candidates: Vec<LanguageScore>,
     pub sentences: Vec<SentenceSplit>,
     pub tokens: Vec<TokenAnalysis>,
+    /// Empty when the sentence has no links.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub phrases: Vec<Phrase>,
     pub elapsed_us: u64,
+}
+
+/// How a reading is supported (`SPEC.md §3.3`). Ordered from strongest to weakest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Evidence {
+    /// A dataset lists this surface form under this lemma.
+    Attested,
+    /// Regular inflection, clitic, or compounding rules applied to a listed lemma.
+    Derived,
+    /// The word is not listed; the analysis is inferred from its parts.
+    Conjectured,
+}
+
+/// Internal link from a parse back to its pack row; never serialized.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Origin {
+    pub lemma_id: Option<i64>,
+    /// Bit `i` refers to entry `i` of `pack_meta.datasets_json`.
+    pub source_mask: u32,
 }
 
 /// A ranked morphological parse candidate (`SPEC.md §3.1`).
@@ -382,6 +471,46 @@ pub struct CandidateParse {
     pub etymology: Option<EtymologyEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,
+    /// Names of the datasets behind the lemma and form, in pack order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<String>,
+    /// Vocalized form: the analyzed surface for `ar`, the headword for `fa`/`ur`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocalized: Option<String>,
+    /// Romanized headword (`fa`/`ur`), as given by the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translit: Option<String>,
+    #[serde(skip)]
+    pub origin: Origin,
+}
+
+impl CandidateParse {
+    /// Empty parse carrying only its language, evidence, and origin. Analyzers fill in
+    /// the rest with struct-update syntax.
+    pub fn base(language: Language, evidence: Evidence, origin: Origin) -> Self {
+        Self {
+            rank: 0,
+            language,
+            score: 0.0,
+            lemma: String::new(),
+            lemma_unvocalized: None,
+            pos: PartOfSpeech::Unknown,
+            gloss: String::new(),
+            root: None,
+            pattern: None,
+            morphemes: Vec::new(),
+            unimorph_tags: Vec::new(),
+            notes: None,
+            etymology: None,
+            literary_examples: Vec::new(),
+            evidence,
+            sources: Vec::new(),
+            vocalized: None,
+            translit: None,
+            origin,
+        }
+    }
 }
 
 /// Ranked language candidate probability (`SPEC.md §3.1`).

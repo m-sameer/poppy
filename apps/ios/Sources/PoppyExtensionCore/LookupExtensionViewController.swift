@@ -60,11 +60,35 @@ final class ExtensionLookupViewModel: ObservableObject {
     enum Status: Equatable {
         case idle
         case loading
-        case loaded(AnalysisResponse)
+        case loaded(Reading)
         case error(title: String, detail: String)
     }
 
     @Published private(set) var status: Status = .idle
+    @Published var tab: ReadingTab = .word
+    @Published var showSources = false
+    @Published var openArticle: String?
+    private var bridge: MorphEngineBridge?
+
+    func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try bridge?.classicalArticles(root: root) ?? []
+    }
+
+    func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try bridge?.sarf(of: parse)
+    }
+
+    func selectParse(_ index: Int) {
+        guard case .loaded(var reading) = status else { return }
+        reading.selectedParseIndex = index
+        status = .loaded(reading)
+    }
+
+    func selectToken(_ index: Int) {
+        guard case .loaded(var reading) = status else { return }
+        reading.selectToken(index)
+        status = .loaded(reading)
+    }
 
     private let queue = DispatchQueue(label: "org.poppy.ios.extension-analysis", qos: .userInitiated)
     private let recentLookups = RecentLookupStore()
@@ -114,26 +138,27 @@ final class ExtensionLookupViewModel: ObservableObject {
         let surface = text.trimmingCharacters(in: .whitespacesAndNewlines)
         status = .loading
         queue.async { [weak self] in
-            let result: Result<AnalysisResponse, Error>
+            let result: Result<(Reading, MorphEngineBridge), Error>
             do {
                 let bridge = try MorphEngineBridge(packsDir: PoppyPaths.resolvedPacksRoot().path)
-                result = .success(try bridge.analyze(surface: surface, languageHint: nil, maxParses: 5))
+                result = .success((try Reading.lookUp(surface, in: bridge), bridge))
             } catch {
                 result = .failure(error)
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 switch result {
-                case let .success(response):
-                    if let top = response.parses.first {
+                case let .success((reading, bridge)):
+                    self.bridge = bridge
+                    if let top = reading.active {
                         recentLookups.record(
-                            surface: response.querySurface,
+                            surface: reading.response.querySurface,
                             language: top.language,
                             lemma: top.lemma
                         )
                         WidgetCenter.shared.reloadAllTimelines()
                     }
-                    status = .loaded(response)
+                    status = .loaded(reading)
                 case let .failure(error):
                     status = .error(title: "Analysis Error", detail: Self.describe(error))
                 }
@@ -164,83 +189,48 @@ struct LookupExtensionRootView: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Poppy")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button("Cancel", action: onCancel)
+                Spacer()
+                Button("Done", action: onDone).fontWeight(.semibold).disabled(!isLoaded)
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 20)
+            .background(ReadingColor.panel)
 
-            switch viewModel.status {
-            case .idle:
-                EmptyView()
-            case .loading:
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Analyzing…")
-                        .foregroundColor(.secondary)
-                }
-            case let .error(title, detail):
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title)
-                        .font(.headline)
-                    Text(detail)
-                        .font(.callout)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            case let .loaded(response):
-                ScrollView {
-                    loadedBody(response: response)
+            ScrollView {
+                switch viewModel.status {
+                case .idle:
+                    EmptyView()
+                case .loading:
+                    ProgressView().padding(20)
+                case let .error(title, detail):
+                    ReadingMessage(title, detail)
+                case let .loaded(reading):
+                    ReadingView(
+                        reading: reading,
+                        tab: $viewModel.tab,
+                        showSources: $viewModel.showSources,
+                        openArticle: $viewModel.openArticle,
+                        classicalArticles: viewModel.classicalArticles(root:),
+                        sarf: viewModel.sarf(of:),
+                        onSelectParse: viewModel.selectParse,
+                        onSelectToken: viewModel.selectToken
+                    )
                 }
             }
-
-            Spacer()
-
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel)
-                Button("Done", action: onDone)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!isLoaded)
+            if case let .loaded(reading) = viewModel.status {
+                SentenceDetails(reading: reading, tab: viewModel.tab, onSelectToken: viewModel.selectToken)
             }
         }
-        .padding(16)
+        .tint(ReadingColor.link)
+        .background(ReadingColor.page)
     }
 
     private var isLoaded: Bool {
         if case .loaded = viewModel.status { return true }
         return false
-    }
-
-    @ViewBuilder
-    private func loadedBody(response: AnalysisResponse) -> some View {
-        if response.parses.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("No morphological parses found")
-                    .font(.headline)
-                Text("Normalized token: \(BiDiFormatting.isolate(response.normalizedSurface))")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-            }
-        } else {
-            let top = response.parses[0]
-            VStack(alignment: .leading, spacing: 8) {
-                Text(BiDiFormatting.isolate(top.lemma))
-                    .font(
-                        BiDiFormatting.surfaceFont(
-                            for: top.language, size: 20, weight: .bold, surface: top.lemma
-                        )
-                    )
-                if !top.gloss.isEmpty {
-                    Text(top.gloss)
-                        .font(.body)
-                }
-                MorphemeChipBar(morphemes: top.morphemes, language: top.language)
-                if response.parses.count > 1 {
-                    Text("\(response.parses.count) ranked parses — open Poppy to compare them all.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-        }
     }
 }
 #endif // canImport(UIKit)

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use morph_core::schema::{Language, MorphError, MorphemeType, Script};
+use morph_core::schema::{Language, MorphError, MorphemeType, PartOfSpeech, Script};
 use morph_core::Engine;
 
 fn open_test_engine() -> Engine {
@@ -32,7 +32,7 @@ fn loaded_packs_reports_all_five_languages_with_licenses() {
         assert!(langs.contains(&expected), "missing pack for {:?}", expected);
     }
     for p in packs {
-        assert_eq!(p.schema_version, "1.1.0");
+        assert_eq!(p.schema_version, "1.2.0");
         assert!(!p.licenses_summary.is_empty());
         assert!(p.size_bytes > 0);
         assert!(p.size_bytes < 40 * 1024 * 1024);
@@ -150,4 +150,87 @@ fn auto_disambiguates_arabic_persian_and_urdu_with_context_and_fallback() {
         "expected both FA and UR parses for isolated کتاب, got {:?}",
         langs_returned
     );
+}
+
+/// An app updated from 0.2.0 still has packs on disk for languages Poppy has since dropped.
+#[test]
+fn packs_for_unsupported_languages_are_skipped_not_fatal() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/ur.pack");
+    let root = std::env::temp_dir().join(format!("poppy-old-packs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("ur.pack")).unwrap();
+    std::fs::create_dir_all(root.join("he.pack")).unwrap();
+    for file in std::fs::read_dir(&source).unwrap().flatten() {
+        std::fs::copy(file.path(), root.join("ur.pack").join(file.file_name())).unwrap();
+    }
+    let opened = Engine::open(&root).map(|e| (e.loaded_packs().len(), e.skipped_packs().to_vec()));
+
+    // A supported language with a broken pack must still fail loudly.
+    std::fs::create_dir_all(root.join("fa.pack")).unwrap();
+    let broken = Engine::open(&root).is_err();
+    std::fs::remove_dir_all(&root).unwrap();
+
+    assert_eq!(opened.unwrap(), (1, vec!["he.pack".to_string()]));
+    assert!(broken);
+}
+
+#[test]
+fn linked_articles_read_as_articles() {
+    let engine = open_test_engine();
+    let sentence = engine
+        .analyze_sentence(
+            "Die Autorin erklärt die moderne Sprachwissenschaft",
+            Some(Language::De),
+            5,
+        )
+        .expect("analyze");
+    for token in sentence
+        .tokens
+        .iter()
+        .filter(|t| t.syntax.as_ref().is_some_and(|s| s.relation == "det"))
+    {
+        assert_eq!(token.parses[0].pos, PartOfSpeech::Det, "{}", token.surface);
+        assert_eq!(token.parses[0].rank, 1);
+    }
+}
+
+#[test]
+fn german_parts_are_real_words() {
+    let engine = open_test_engine();
+    for (word, parts) in [
+        ("Sprachwissenschaft", vec!["Sprach", "wissen", "schaft"]),
+        ("Leidenschaft", vec!["Leiden", "schaft"]),
+        ("gingen", vec!["gingen"]),
+        ("Mitternacht", vec!["Mitternacht"]),
+    ] {
+        let response = engine
+            .analyze(word, Some(Language::De), 5)
+            .expect("analyze");
+        let got: Vec<&str> = response.parses[0]
+            .morphemes
+            .iter()
+            .map(|m| m.surface.as_str())
+            .collect();
+        assert_eq!(got, parts, "{word}");
+    }
+}
+
+#[test]
+fn classical_dictionaries_explain_the_root_of_an_arabic_word() {
+    let engine = open_test_engine();
+    let response = engine
+        .analyze("وبكتابهم", Some(Language::Ar), 5)
+        .expect("analyze ar");
+    let root = response.parses[0].root.as_deref().expect("root");
+    let articles = engine.classical_articles(root).expect("articles");
+    let titles: Vec<&str> = articles.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Maqāyīs al-Lugha", "al-Ṣiḥāḥ", "Mufradāt Alfāẓ al-Qurʾān"]
+    );
+    for article in &articles {
+        assert!(article.text.chars().count() > 200, "{}", article.title);
+        assert!(!article.text.contains("[["), "{}", article.title);
+    }
+    assert!(engine.classical_articles("ء-ء-ء").expect("none").is_empty());
 }

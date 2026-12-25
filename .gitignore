@@ -16,6 +16,7 @@ packs/*.pack/*.fst
 packs/*.pack/*.rfst
 packs/*.pack/*.hfstol
 packs/*.pack/syntax.bin
+packs/*.pack/vocalize.bin
 
 # OS / editor noise
 .DS_Store

@@ -62,7 +62,7 @@ struct PacksManagerView: View {
             .padding(16)
         }
         .background(Color.primary.opacity(0.05))
-        .navigationTitle("Packs")
+        .navigationTitle("Languages")
         #if !os(iOS)
         .fileImporter(
             isPresented: $showDirectoryImporter,
@@ -166,8 +166,8 @@ struct PacksManagerView: View {
                 .font(.headline)
             Label("Pack directories are loaded from disk at runtime and never bundled.", systemImage: "info.circle")
             Label("Tap “Select packs folder”, then choose a folder of extracted <lang>.pack directories.", systemImage: "arrow.right")
-            Label("For the simulator, point at the repo’s <repo>/packs/ to exercise all 12 languages.", systemImage: "arrow.right")
-            Label("Each pack must contain a manifest.json with schema_version 1.0.0 or 1.1.0.", systemImage: "arrow.right")
+            Label("For the simulator, point at the repo’s <repo>/packs/ to exercise all 5 languages.", systemImage: "arrow.right")
+            Label("Each pack must contain a manifest.json with schema_version 1.0.0, 1.1.0 or 1.2.0.", systemImage: "arrow.right")
         }
         .font(.callout)
         .foregroundColor(.secondary)

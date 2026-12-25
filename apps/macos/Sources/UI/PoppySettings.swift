@@ -92,13 +92,6 @@ public final class PoppySettings: ObservableObject {
         case .ar: return "ar"
         case .fa: return "fa"
         case .ur: return "ur"
-        case .he: return "he"
-        case .hi: return "hi"
-        case .bn: return "bn"
-        case .pa: return "pa"
-        case .sd: return "sd"
-        case .tr: return "tr"
-        case .az: return "az"
         }
     }
 
@@ -109,13 +102,6 @@ public final class PoppySettings: ObservableObject {
         case "ar": return .ar
         case "fa": return .fa
         case "ur": return .ur
-        case "he": return .he
-        case "hi": return .hi
-        case "bn": return .bn
-        case "pa": return .pa
-        case "sd": return .sd
-        case "tr": return .tr
-        case "az": return .az
         default: return nil
         }
     }
@@ -137,33 +123,26 @@ public struct SettingsView: View {
             GroupBox("Analysis") {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Default Language")
+                        Text("Language")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Picker("Default Language", selection: $settings.defaultLanguage) {
+                        Picker("Language", selection: $settings.defaultLanguage) {
                             Text("Auto-detect").tag(Language?.none)
                             Text("German (DE)").tag(Language?.some(.de))
                             Text("English (EN)").tag(Language?.some(.en))
                             Text("Arabic (AR)").tag(Language?.some(.ar))
                             Text("Persian (FA)").tag(Language?.some(.fa))
                             Text("Urdu (UR)").tag(Language?.some(.ur))
-                            Text("Hebrew (HE)").tag(Language?.some(.he))
-                            Text("Hindi (HI)").tag(Language?.some(.hi))
-                            Text("Azerbaijani (AZ)").tag(Language?.some(.az))
-                            Text("Sindhi (SD)").tag(Language?.some(.sd))
-                            Text("Punjabi (PA)").tag(Language?.some(.pa))
-                            Text("Bengali (BN)").tag(Language?.some(.bn))
-                            Text("Turkish (TR)").tag(Language?.some(.tr))
                         }
                         .labelsHidden()
                         .frame(width: 170)
                     }
 
                     HStack {
-                        Text("Maximum Ranked Parses")
+                        Text("Readings to show per word")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Picker("Maximum Ranked Parses", selection: $settings.maxParses) {
+                        Picker("Readings to show per word", selection: $settings.maxParses) {
                             ForEach([3, 5, 8, 10], id: \.self) { count in
                                 Text("\(count)").tag(count)
                             }
@@ -178,22 +157,22 @@ public struct SettingsView: View {
 
             GroupBox("Display") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Show Grammar Tags (UniMorph)", isOn: $settings.showUniMorphTags)
-                    Text("Turn off for a simpler view without technical tags like N;MASC;SG;GEN.")
+                    Toggle("Show grammar codes", isOn: $settings.showUniMorphTags)
+                    Text("Adds UniMorph codes such as N MASC SG GEN under Source, for citing.")
                         .font(.caption)
                         .foregroundColor(.secondary)
 
                     Divider()
 
-                    Toggle("Debug Mode", isOn: $settings.debugMode)
-                    Text("Shows diagnostic numbers in the popup: parse rank (#1, #2, …), confidence %, and lookup latency.")
+                    Toggle("Show lookup details", isOn: $settings.debugMode)
+                    Text("Adds rank, score and lookup time under Source.")
                         .font(.caption)
                         .foregroundColor(.secondary)
 
                     Divider()
 
-                    Toggle("Show Sentence Token Ribbon", isOn: $settings.showSentenceRibbon)
-                    Text("When you look up a word inside a sentence, a ribbon of the sentence's words appears — click any word to see its breakdown. Turn off for a simpler single-word popup.")
+                    Toggle("Show the sentence around a word", isOn: $settings.showSentenceRibbon)
+                    Text("Lets you click its other words and see how they belong together.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -202,7 +181,7 @@ public struct SettingsView: View {
 
             HStack {
                 Spacer()
-                Button("Reset to Defaults") {
+                Button("Reset settings") {
                     settings.resetToDefaults()
                 }
             }

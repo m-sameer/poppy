@@ -154,7 +154,7 @@ swift test --package-path apps/macos
 
 ## Phase 5.2: Dependency Ribbon UI — S1 Arcs in the Sentence Ribbon (macOS & Android)
 
-**Status:** Complete (2026-12-23).
+**Status:** Complete (2026-12-23). The arc band was replaced on 2026-12-24 by the sentence outline (`SPEC.md §8.3`–`§8.4`, `docs/superpowers/specs/2026-12-24-reading-sheet-design.md`).
 
 **Goal:** Visualize the shipped S1 dependency parse in both native apps: the sentence ribbon draws a dependency arc band (head + UD relation per token), with the selected token's arc highlighted and labeled. Closes the Android ribbon parity gap (the Android ribbon previously had no call sites).
 
@@ -179,7 +179,9 @@ swift test --package-path apps/macos
 
 ## Phase 6: English (`en`), Persian (`fa`), & Urdu (`ur`) Expansion + Full 5-Language Golden Pass
 
-**Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 50 cases in `tests/golden_tests.json`.
+**Goal:** Complete all five target languages, activate full Arabic/Persian/Urdu script disambiguation, and pass all 51 cases in `tests/golden_tests.json`.
+
+> **Scope change (2026-12-23, user-directed):** the seven languages `he`, `hi`, `bn`, `pa`, `sd`, `tr`, `az` were removed from Poppy; the target set is now exactly `de`, `en`, `ar`, `fa`, `ur`. Their 70 golden cases were deleted from the oracle (now 51 cases: de 11, en/ar/fa/ur 10 each). No remaining case was edited.
 
 ### Deliverables
 - Python ETL modules:
@@ -205,5 +207,21 @@ cargo bench -p morph-core
 ```
 **Exit Criteria:**
 - All 5 compiled packs pass `verify_pack.py` and are each strictly `< 40 MB`.
-- **50/50** cases in `tests/golden_tests.json` pass across German, English, Arabic, Persian, and Urdu.
+- **51/51** cases in `tests/golden_tests.json` pass across German, English, Arabic, Persian, and Urdu.
 - p99 latency remains `< 20 ms` across all 5 languages (including multi-language disambiguation on ambiguous Perso-Arabic tokens).
+
+---
+
+## Phase 7: Trustworthy Readings (all five languages)
+
+**Goal:** A linguist or advanced learner can see why a reading was offered, how sure it is, and where it comes from.
+
+### Deliverables
+1. Pack schema 1.2.0: per-row sources, vocalization and romanization, separate `fa`/`ur` homographs, compact morphemes ([SPEC §5.2](SPEC.md#52-canonical-sqlite-schema-lexicondb)).
+2. Evidence labels and sources on every reading, in the CLI and all three apps ([SPEC §3.3](SPEC.md#33-evidence-and-sources)).
+3. Typed vowels, hamza and ezafe used in ranking ([SPEC §4.4](SPEC.md#44-typed-vowel-marks-vowelsrs)).
+4. `tests/scholar_tests.json`, run by `cargo test -p morph-core --test scholar_readings`.
+
+### Checkpoint Verification
+- The full check list in `AGENTS.md §5`, with `tests/golden_tests.json` untouched.
+- The maintainer reviews the scholar test suite. Its `review_status` stays `awaiting maintainer review` until then.

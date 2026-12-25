@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Morpheme
 import com.poppy.bridge.generated.MorphemeType
-import com.poppy.bridge.generated.PartOfSpeech
 
 /**
  * Unicode BiDi isolation & script typography helpers (`SPEC.md §8.3`, `AGENTS.md §6.2`).
@@ -20,37 +19,21 @@ object BiDiFormatting {
     /** Wraps any morpheme surface or mixed-script token in `U+2068 ... U+2069`. */
     fun isolate(text: String): String = "$FSI$text$PDI"
 
-    /** Checks whether [surface] contains any Perso-Arabic script codepoints. */
-    fun containsPersoArabic(surface: String?): Boolean {
-        if (surface.isNullOrEmpty()) return false
-        return surface.any { ch ->
-            val cp = ch.code
-            cp in 0x0600..0x06FF ||
-                cp in 0x0750..0x077F ||
-                cp in 0x08A0..0x08FF ||
-                cp in 0xFB50..0xFDFF ||
-                cp in 0xFE70..0xFEFF
-        }
-    }
-
-    /** Returns the required chip-row layout direction for a target language and optional surface (`SPEC.md §8.3.1`). */
+    /** Returns the required chip-row layout direction for a target language (`SPEC.md §8.3.1`). */
     fun layoutDirectionFor(language: Language, surface: String? = null): LayoutDirection = when (language) {
-        Language.AR, Language.FA, Language.UR, Language.HE, Language.SD -> LayoutDirection.Rtl
-        Language.PA -> if (containsPersoArabic(surface)) LayoutDirection.Rtl else LayoutDirection.Ltr
-        Language.DE, Language.EN, Language.HI, Language.BN, Language.TR, Language.AZ -> LayoutDirection.Ltr
+        Language.AR, Language.FA, Language.UR -> LayoutDirection.Rtl
+        Language.DE, Language.EN -> LayoutDirection.Ltr
     }
 
     fun isRtl(language: Language, surface: String? = null): Boolean =
         layoutDirectionFor(language, surface) == LayoutDirection.Rtl
 
-    /** Line-height multiplier per `SPEC.md §8.3.5` (prevents Nastaliq/Arabic/niqqud/matras clipping). */
+    /** Line height the script's font is drawn for (`SPEC.md §8.3`); less makes Nastaliq lines collide. */
     fun lineHeightMultiplierFor(language: Language, surface: String? = null): Float = when (language) {
-        Language.UR -> 1.6f
-        Language.PA -> if (containsPersoArabic(surface)) 1.6f else 1.4f
-        Language.AR, Language.FA, Language.SD -> 1.4f
-        Language.HE -> 1.3f
-        Language.HI, Language.BN -> 1.4f
-        Language.DE, Language.EN, Language.TR, Language.AZ -> 1.2f
+        Language.UR -> 2.7f
+        Language.FA -> 2.4f
+        Language.AR -> 1.76f
+        Language.DE, Language.EN -> 1.2f
     }
 
     fun languageBadgeCode(language: Language): String = when (language) {
@@ -59,13 +42,6 @@ object BiDiFormatting {
         Language.AR -> "AR"
         Language.FA -> "FA"
         Language.UR -> "UR"
-        Language.HE -> "HE"
-        Language.HI -> "HI"
-        Language.BN -> "BN"
-        Language.PA -> "PA"
-        Language.SD -> "SD"
-        Language.TR -> "TR"
-        Language.AZ -> "AZ"
     }
 
     fun languageDisplayName(language: Language): String = when (language) {
@@ -74,39 +50,6 @@ object BiDiFormatting {
         Language.AR -> "Arabic"
         Language.FA -> "Persian"
         Language.UR -> "Urdu"
-        Language.HE -> "Hebrew"
-        Language.HI -> "Hindi"
-        Language.BN -> "Bengali"
-        Language.PA -> "Punjabi"
-        Language.SD -> "Sindhi"
-        Language.TR -> "Turkish"
-        Language.AZ -> "Azerbaijani"
-    }
-
-    fun posShortName(pos: PartOfSpeech): String = when (pos) {
-        PartOfSpeech.NOUN -> "NOUN"
-        PartOfSpeech.VERB -> "VERB"
-        PartOfSpeech.ADJ -> "ADJ"
-        PartOfSpeech.ADV -> "ADV"
-        PartOfSpeech.PRON -> "PRON"
-        PartOfSpeech.ADP -> "ADP"
-        PartOfSpeech.CONJ -> "CONJ"
-        PartOfSpeech.PART -> "PART"
-        PartOfSpeech.DET -> "DET"
-        PartOfSpeech.NUM -> "NUM"
-        PartOfSpeech.PROPN -> "PROPN"
-        PartOfSpeech.INTJ -> "INTJ"
-        PartOfSpeech.AUX -> "AUX"
-        PartOfSpeech.UNKNOWN -> "UNK"
-    }
-
-    fun formatLatency(elapsedUs: ULong): String {
-        val us = elapsedUs.toLong()
-        return if (us < 1000L) {
-            "$us µs"
-        } else {
-            String.format(java.util.Locale.US, "%.1f ms", us / 1000.0)
-        }
     }
 }
 

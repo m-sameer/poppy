@@ -251,55 +251,6 @@ class PackDownloader(
                 approxSizeLabel = "~11 MB",
                 datasetsNote = "Kaikki Wiktionary • UniMorph • Apertium",
             ),
-            RemotePackEntry(
-                language = Language.HE,
-                code = "he",
-                displayName = "Hebrew",
-                approxSizeLabel = "~5 MB",
-                datasetsNote = "UniMorph • Kaikki Wiktionary",
-            ),
-            RemotePackEntry(
-                language = Language.HI,
-                code = "hi",
-                displayName = "Hindi",
-                approxSizeLabel = "~15 MB",
-                datasetsNote = "Kaikki Wiktionary",
-            ),
-            RemotePackEntry(
-                language = Language.AZ,
-                code = "az",
-                displayName = "Azerbaijani",
-                approxSizeLabel = "~2 MB",
-                datasetsNote = "Kaikki Wiktionary • UniMorph",
-            ),
-            RemotePackEntry(
-                language = Language.SD,
-                code = "sd",
-                displayName = "Sindhi",
-                approxSizeLabel = "~2 MB",
-                datasetsNote = "Kaikki Wiktionary • Apertium",
-            ),
-            RemotePackEntry(
-                language = Language.PA,
-                code = "pa",
-                displayName = "Punjabi",
-                approxSizeLabel = "~4 MB",
-                datasetsNote = "Kaikki Wiktionary",
-            ),
-            RemotePackEntry(
-                language = Language.BN,
-                code = "bn",
-                displayName = "Bengali",
-                approxSizeLabel = "~10 MB",
-                datasetsNote = "Kaikki Wiktionary • UniMorph • Apertium",
-            ),
-            RemotePackEntry(
-                language = Language.TR,
-                code = "tr",
-                displayName = "Turkish",
-                approxSizeLabel = "~27 MB",
-                datasetsNote = "Kaikki Wiktionary • UniMorph",
-            ),
         )
 
         /**

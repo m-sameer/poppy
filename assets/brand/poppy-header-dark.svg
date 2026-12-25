@@ -64,7 +64,7 @@
 
   <!-- Brand Wordmark & Tagline -->
   <text x="292" y="168" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="-2.5" fill="#F8FAFC">Poppy</text>
-  <text x="296" y="218" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="500" fill="#94A3B8">Offline morphology for 12 languages</text>
+  <text x="296" y="218" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="500" fill="#94A3B8">Offline morphology for 5 languages</text>
 
   <!-- Right: Multi-script morpheme chips showcase -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans', 'Geeza Pro', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Mukta Mahee', sans-serif" font-size="18" font-weight="600">

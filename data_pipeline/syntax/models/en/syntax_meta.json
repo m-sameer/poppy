@@ -1,0 +1,123 @@
+{
+  "syntax_bin_sha256": "215f82be3429fc5a895687ec20db5b0478b1d7c1589d44d40db4b0522d38144a",
+  "labels": [
+    "root",
+    "acl",
+    "acl:relcl",
+    "advcl",
+    "advcl:relcl",
+    "advmod",
+    "amod",
+    "appos",
+    "aux",
+    "aux:pass",
+    "case",
+    "cc",
+    "cc:preconj",
+    "ccomp",
+    "compound",
+    "compound:prt",
+    "conj",
+    "cop",
+    "csubj",
+    "csubj:outer",
+    "csubj:pass",
+    "dep",
+    "det",
+    "det:predet",
+    "discourse",
+    "dislocated",
+    "expl",
+    "fixed",
+    "flat",
+    "goeswith",
+    "iobj",
+    "list",
+    "mark",
+    "nmod",
+    "nmod:desc",
+    "nmod:npmod",
+    "nmod:poss",
+    "nmod:tmod",
+    "nsubj",
+    "nsubj:outer",
+    "nsubj:pass",
+    "nummod",
+    "obj",
+    "obl",
+    "obl:agent",
+    "obl:npmod",
+    "obl:tmod",
+    "orphan",
+    "parataxis",
+    "reparandum",
+    "vocative",
+    "xcomp"
+  ],
+  "pack_meta_syntax": {
+    "format": 1,
+    "language": "en",
+    "uas_dev": 83.24,
+    "uas_dev_fp32": 83.25,
+    "las_dev": 78.98,
+    "features": "engine",
+    "quantization": "int8-symmetric",
+    "dataset": "UD v2.14 English-EWT (r2.14)",
+    "dataset_license": "CC BY-SA 4.0",
+    "train_split_sha256": {
+      "train": "c081876811507cb9437000ea5e6a1741795d8fe8755537ef024bd3b4a713ff14"
+    },
+    "dev_split_sha256": "dd514122385fd3374dd10051ddaf477c957d3da0bba48931d6f969820ece233f",
+    "tokens_cap": 128,
+    "window": 15,
+    "train_seed": 20261221,
+    "n_params": 875797,
+    "reference": {
+      "sentence": "From the AP comes this story",
+      "tokens": [
+        {
+          "surface": "From",
+          "upos": "ADP",
+          "feats": "",
+          "head": 3,
+          "relation": "case"
+        },
+        {
+          "surface": "the",
+          "upos": "ADV|ADP|DET",
+          "feats": "",
+          "head": 3,
+          "relation": "det"
+        },
+        {
+          "surface": "AP",
+          "upos": "",
+          "feats": "",
+          "head": 4,
+          "relation": "nsubj"
+        },
+        {
+          "surface": "comes",
+          "upos": "NOUN|VERB",
+          "feats": "Num=1|Person=1",
+          "head": 0,
+          "relation": "root"
+        },
+        {
+          "surface": "this",
+          "upos": "NOUN|ADV|DET|INTJ|PRON",
+          "feats": "Num=1",
+          "head": 6,
+          "relation": "det"
+        },
+        {
+          "surface": "story",
+          "upos": "NOUN|VERB|INTJ",
+          "feats": "Num=1",
+          "head": 4,
+          "relation": "obj"
+        }
+      ]
+    }
+  }
+}

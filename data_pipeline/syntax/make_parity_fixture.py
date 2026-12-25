@@ -25,7 +25,7 @@ import numpy as np
 
 from data_pipeline.syntax import export as E
 from data_pipeline.syntax import format as fmt
-from data_pipeline.syntax.features import UPOS_INDEX, char_buckets, coarse_bits_from_feats
+from data_pipeline.syntax.features import char_buckets, coarse_bits_from_feats, upos_indices
 
 ARCH = {
     "seq_len_cap": 16,
@@ -112,8 +112,7 @@ def _cands(logits: np.ndarray, tn: int) -> list[int]:
 
 def x_row(form: str, upos: str, feats: str, char_w: np.ndarray, arch: dict) -> np.ndarray:
     row = np.zeros(arch["input_dim"], np.float32)
-    u = UPOS_INDEX.get(upos)
-    if u is not None:
+    for u in upos_indices(upos):
         row[arch["emb_dim"] + u] = 1.0
     for f, b in enumerate(coarse_bits_from_feats(feats)):
         if b:

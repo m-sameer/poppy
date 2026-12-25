@@ -1,9 +1,9 @@
 {
   "lang": "ur",
   "pack_version": "0.1.0",
-  "schema_version": "1.1.0",
-  "built_at": "2026-12-20T16:03:11Z",
-  "total_bytes": 12496496,
+  "schema_version": "1.2.0",
+  "built_at": "2026-12-23T21:04:51Z",
+  "total_bytes": 12156936,
   "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
   "datasets": [
     {
@@ -43,16 +43,22 @@
       "sha256": "f490254977247369f7f01c6064423f561c80fa289dd63f79f031942ba8988365"
     },
     "lexicon.db": {
-      "size_bytes": 11935744,
-      "sha256": "50fd952a05442da1c770e879de2c9be14a98070522b1dc241106284604449aee"
+      "size_bytes": 11595776,
+      "sha256": "986214446f018ead77f0737bf8c56d8240ecdc1977a5cb8cd106b42435b9fc85"
     },
     "stems.fst": {
-      "size_bytes": 186465,
-      "sha256": "0595667672521131233b2f1454dccdef94d0d33c2006c2c375dcc1fd2cc3672e"
+      "size_bytes": 186570,
+      "sha256": "ac94f54afe33b2df81f52a17f982f532da379d558f96f08df8782062986e3a1c"
     },
     "surface.fst": {
-      "size_bytes": 372833,
-      "sha256": "a90158feb4b36437012916b7418b247f237521a539361102ed408e840a72101f"
+      "size_bytes": 373136,
+      "sha256": "8ff55632c86795f4815c7f32f254a0258b5ac4eb8cc839b26b9c4b85a673cd01"
     }
+  },
+  "counts": {
+    "lemmas": 16710,
+    "morph_forms": 119640,
+    "etymologies": 6614,
+    "literary_examples": 720
   }
 }

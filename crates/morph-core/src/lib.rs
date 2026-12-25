@@ -3,33 +3,107 @@
 //! Zero network I/O, zero OS/UI dependencies, zero embedded pack data.
 
 pub mod analyzers;
+pub mod labels;
+mod lstm;
 pub mod normalize;
 pub mod pack;
 pub mod ranker;
+pub mod sarf;
 pub mod schema;
 pub mod script;
 pub mod syntax;
 pub mod tokenize;
 pub mod transducer;
+pub mod vocalize;
+pub mod vowels;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use crate::normalize::{clean_query_token, normalize_for_language};
+use crate::normalize::{clean_query_token, normalize_for_language, strip_arabic_diacritics};
 use crate::pack::LoadedPack;
 use crate::ranker::rank_and_dedup;
 use crate::schema::{
-    AnalysisResponse, CandidateParse, Language, MorphError, PackInfo, PartOfSpeech,
-    SentenceAnalysisResponse, SentenceSplit, TokenAnalysis, TokenSyntax,
+    AnalysisResponse, CandidateParse, ClassicalArticle, Language, MorphError, MorphemeType,
+    PackInfo, PartOfSpeech, Phrase, SentenceAnalysisResponse, SentenceSplit, TextSpan,
+    TokenAnalysis, TokenSyntax, Vocalization,
 };
 use crate::script::{detect_script, rank_languages};
+use crate::syntax::features::LexicalFeatures;
 use crate::tokenize::{split_sentences, tokenize_sentence};
+use crate::vocalize::candidates::{is_fully_marked, with_parses, Candidate};
+
+/// What the parser is told about a word.
+#[derive(Debug, Clone)]
+pub struct SyntaxInput {
+    pub spelling: String,
+    pub lexical: LexicalFeatures,
+}
+
+/// What one written word gives, before its place in the sentence is considered.
+struct WordAnalysis {
+    normalized_surface: String,
+    parses: Vec<CandidateParse>,
+    lexical: LexicalFeatures,
+    /// Arabic only.
+    forms: Vec<Candidate>,
+}
+
+/// Moves the article reading to the front for a word the parser links as one:
+/// alone, German `die` ranks as a pronoun ("who") before the article ("the").
+fn prefer_determiner(parses: &mut [CandidateParse]) {
+    if let Some(at) = parses.iter().position(|p| p.pos == PartOfSpeech::Det) {
+        parses[..=at].rotate_right(1);
+        for (i, parse) in parses[..=at].iter_mut().enumerate() {
+            parse.rank = i as u8 + 1;
+        }
+    }
+}
+
+/// Move the reading behind the chosen vowels to the front, with the case or mood it has here.
+fn prefer_vocalized(parses: &mut Vec<CandidateParse>, chosen: &CandidateParse, text: &str) {
+    let parts = |p: &CandidateParse| -> Vec<(MorphemeType, String)> {
+        p.morphemes
+            .iter()
+            .map(|m| (m.morpheme_type, m.surface.clone()))
+            .collect()
+    };
+    let same = |p: &CandidateParse| {
+        p.language == chosen.language
+            && p.lemma == chosen.lemma
+            && p.pos == chosen.pos
+            && parts(p) == parts(chosen)
+    };
+    let mut reading = match parses.iter().position(same) {
+        Some(at) => parses.remove(at),
+        None => chosen.clone(),
+    };
+    reading.vocalized = Some(text.to_string());
+    reading.unimorph_tags.clone_from(&chosen.unimorph_tags);
+    reading.pattern.clone_from(&chosen.pattern);
+    reading.notes.clone_from(&chosen.notes);
+    parses.insert(0, reading);
+    for (i, parse) in parses.iter_mut().enumerate() {
+        parse.rank = (i + 1).min(u8::MAX as usize) as u8;
+    }
+}
+
+/// Links the parser gives a lower probability than this are marked as doubtful.
+const UNCERTAIN_LINK: f32 = 0.7;
+const MAX_THREADS: usize = 4;
+/// Below this, starting threads costs more than it saves.
+const MIN_WORDS_PER_THREAD: usize = 4;
+
+/// Readings per word that feed the dependency parser.
+const SYNTAX_READINGS: u8 = 10;
 
 /// Shared offline morphological engine holding memory-mapped language packs.
 pub struct Engine {
     packs: HashMap<Language, LoadedPack>,
+    skipped_packs: Vec<String>,
 }
 
 impl Engine {
@@ -43,6 +117,7 @@ impl Engine {
         }
 
         let mut packs = HashMap::new();
+        let mut skipped_packs = Vec::new();
         let entries = fs::read_dir(root).map_err(|e| MorphError::Internal {
             message: format!("failed reading packs directory {}: {e}", root.display()),
         })?;
@@ -55,7 +130,12 @@ impl Engine {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            if !name.ends_with(".pack") {
+            let Some(code) = name.strip_suffix(".pack") else {
+                continue;
+            };
+            // Left behind by a version that supported more languages: not a broken pack.
+            if Language::parse_code(code).is_none() {
+                skipped_packs.push(name.to_string());
                 continue;
             }
             let loaded = LoadedPack::open(&path)?;
@@ -68,7 +148,16 @@ impl Engine {
             });
         }
 
-        Ok(Self { packs })
+        skipped_packs.sort();
+        Ok(Self {
+            packs,
+            skipped_packs,
+        })
+    }
+
+    /// Names of `<lang>.pack` directories ignored because this version does not support `<lang>`.
+    pub fn skipped_packs(&self) -> &[String] {
+        &self.skipped_packs
     }
 
     /// Return metadata for all loaded language packs.
@@ -76,6 +165,32 @@ impl Engine {
         let mut infos: Vec<PackInfo> = self.packs.values().map(|p| p.info.clone()).collect();
         infos.sort_by_key(|i| i.language.as_code());
         infos
+    }
+
+    /// Medieval dictionary articles on an Arabic root, as given in `CandidateParse::root`.
+    /// Fetched on request: they are long and most lookups never open them.
+    pub fn classical_articles(&self, root: &str) -> Result<Vec<ClassicalArticle>, MorphError> {
+        match self.packs.get(&Language::Ar) {
+            Some(pack) => pack.classical_articles(root),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Traditional morphology of an Arabic reading: its dictionary entry (`Origin::lemma_id`),
+    /// tags and pattern. `None` when the pack has nothing to say. Fetched on request.
+    pub fn sarf(
+        &self,
+        lemma_id: i64,
+        tags: &[String],
+        pattern: Option<&str>,
+    ) -> Result<Option<schema::Sarf>, MorphError> {
+        let Some(pack) = self.packs.get(&Language::Ar) else {
+            return Ok(None);
+        };
+        let entry = pack.sarf_entry(lemma_id)?;
+        Ok(entry
+            .zip(pack.arabic_tables.as_ref())
+            .and_then(|(entry, tables)| sarf::describe(&entry, tables, tags, pattern)))
     }
 
     /// Analyze a surface token without surrounding sentence context.
@@ -112,6 +227,33 @@ impl Engine {
         _cursor_utf16_offset: Option<u32>,
         language_hint: Option<Language>,
         max_parses: u8,
+    ) -> Result<AnalysisResponse, MorphError> {
+        let start = Instant::now();
+        let mut response =
+            self.rank_readings(raw_surface, context, language_hint, max_parses, None)?;
+        self.attach_details(&mut response.parses);
+        response.elapsed_us = start.elapsed().as_micros() as u64;
+        Ok(response)
+    }
+
+    /// Add etymologies, examples, and source names to the readings that will be shown.
+    fn attach_details(&self, parses: &mut [CandidateParse]) {
+        self.hydrate_parses_by_language(parses, 2);
+        for parse in parses {
+            if let Some(pack) = self.packs.get(&parse.language) {
+                parse.sources = pack.source_names(parse.origin.source_mask);
+            }
+        }
+    }
+
+    /// Ranked readings without their display details.
+    fn rank_readings(
+        &self,
+        raw_surface: &str,
+        context: Option<&str>,
+        language_hint: Option<Language>,
+        max_parses: u8,
+        marked_forms: Option<&mut Vec<Candidate>>,
     ) -> Result<AnalysisResponse, MorphError> {
         let start = Instant::now();
         let cleaned = clean_query_token(raw_surface);
@@ -157,24 +299,27 @@ impl Engine {
         let normalized_surface = normalize_for_language(&cleaned, primary_lang);
 
         let mut all_parses: Vec<CandidateParse> = Vec::new();
+        let mut arabic_forms = Vec::new();
         for &lang in &langs_to_run {
             let Some(pack) = self.packs.get(&lang) else {
                 continue;
             };
-            let lang_parses = match lang {
+            let mut lang_parses = match lang {
                 Language::De => analyzers::german::analyze(pack, &cleaned, context)?,
                 Language::En => analyzers::english::analyze(pack, &cleaned, context)?,
-                Language::Ar => analyzers::arabic::analyze(pack, &cleaned, context)?,
+                Language::Ar => {
+                    let (parses, forms) = vocalize::candidates::readings(pack, &cleaned)?;
+                    let first = all_parses.len();
+                    arabic_forms = forms;
+                    arabic_forms.iter_mut().for_each(|(_, at)| *at += first);
+                    all_parses.extend(parses);
+                    continue;
+                }
                 Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
                 Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
-                Language::He => analyzers::hebrew::analyze(pack, &cleaned, context)?,
-                Language::Hi => analyzers::hindi::analyze(pack, &cleaned, context)?,
-                Language::Sd => analyzers::sindhi::analyze(pack, &cleaned, context)?,
-                Language::Az => analyzers::azerbaijani::analyze(pack, &cleaned, context)?,
-                Language::Pa => analyzers::punjabi::analyze(pack, &cleaned, context)?,
-                Language::Bn => analyzers::bengali::analyze(pack, &cleaned, context)?,
-                Language::Tr => analyzers::turkish::analyze(pack, &cleaned, context)?,
             };
+            vowels::apply_final_ezafe(&cleaned, lang, &mut lang_parses);
+            vowels::apply_vowel_evidence(&cleaned, lang, &mut lang_parses);
             all_parses.extend(lang_parses);
         }
 
@@ -182,8 +327,10 @@ impl Engine {
             .iter()
             .map(|ls| (ls.language, ls.score))
             .collect();
-        let mut parses = rank_and_dedup(all_parses, &lang_priors, limit);
-        self.hydrate_parses_by_language(&mut parses, 2);
+        let parses = rank_and_dedup(&all_parses, &lang_priors, limit);
+        if let Some(out) = marked_forms {
+            *out = with_parses(arabic_forms, all_parses);
+        }
 
         Ok(AnalysisResponse {
             query_surface: raw_surface.to_string(),
@@ -219,38 +366,59 @@ impl Engine {
 
         let limit = (max_parses_per_token as usize).clamp(1, 10);
         let max_tokens = 128usize;
-        let mut tokens = Vec::with_capacity(token_spans.len().min(max_tokens));
+        let spans: Vec<_> = token_spans.into_iter().take(max_tokens).collect();
+        // A word is analyzed once per sentence, however often it occurs.
+        let mut distinct: Vec<(&str, Option<Language>)> = Vec::new();
+        let mut index_of: HashMap<(&str, Option<Language>), usize> = HashMap::new();
+        let word_of: Vec<usize> = spans
+            .iter()
+            .map(|span| {
+                // Only apply sentence-level dominant language if the token shares the same script
+                // (allows code-switching inside mixed-script sentences).
+                let same_script = span.script == detected_script;
+                let hint = language_hint.or(dominant_language.filter(|_| same_script));
+                *index_of
+                    .entry((span.surface.as_str(), hint))
+                    .or_insert_with_key(|word| {
+                        distinct.push(*word);
+                        distinct.len() - 1
+                    })
+            })
+            .collect();
+        let words = self.analyze_words(text, &distinct, dominant_language)?;
 
-        for span in token_spans.into_iter().take(max_tokens) {
-            // Only apply sentence-level dominant language if the token shares the same script
-            // (allows code-switching inside mixed-script sentences).
-            let per_token_hint = language_hint.or_else(|| {
-                let dom = dominant_language?;
-                if span.script == detected_script {
-                    Some(dom)
-                } else {
-                    None
-                }
-            });
-            let analysis = self.analyze_internal(
-                &span.surface,
-                Some(text),
-                Some(span.span.utf16_start),
-                per_token_hint,
-                limit as u8,
-            )?;
-            tokens.push(TokenAnalysis {
+        // What stands between a word and the next space, such as a comma.
+        let after = |span: &TextSpan| {
+            let rest = &text[span.byte_end as usize..];
+            let end = rest
+                .find(|c: char| c.is_whitespace() || c.is_alphanumeric())
+                .unwrap_or(rest.len());
+            rest[..end].to_string()
+        };
+        let mut tokens: Vec<TokenAnalysis> = spans
+            .iter()
+            .zip(&word_of)
+            .map(|(span, at)| TokenAnalysis {
+                after: after(&span.span),
                 index: span.index,
-                surface: span.surface,
-                normalized_surface: analysis.normalized_surface,
+                surface: span.surface.clone(),
+                normalized_surface: words[*at].normalized_surface.clone(),
                 span: span.span,
                 detected_script: span.script,
-                parses: analysis.parses,
+                parses: words[*at].parses.clone(),
                 syntax: None,
-            });
-        }
+                vocalization: None,
+            })
+            .collect();
 
-        self.attach_syntax(&mut tokens, &sentences, dominant_language);
+        let lexical: Vec<LexicalFeatures> = word_of.iter().map(|at| words[*at].lexical).collect();
+        let forms: Vec<&[Candidate]> = word_of.iter().map(|at| &words[*at].forms[..]).collect();
+        let inputs = self.syntax_inputs(text, &mut tokens, &lexical, &forms, dominant_language);
+        for token in &mut tokens {
+            token.parses.truncate(limit);
+            self.attach_details(&mut token.parses);
+        }
+        let phrases = self.attach_syntax(&mut tokens, &inputs, &sentences, dominant_language);
 
         Ok(SentenceAnalysisResponse {
             text: text.to_string(),
@@ -259,29 +427,231 @@ impl Engine {
             language_candidates,
             sentences,
             tokens,
+            phrases,
             elapsed_us: start.elapsed().as_micros() as u64,
         })
+    }
+
+    /// Analyze the distinct words of a sentence, spread over a few threads when there are many.
+    fn analyze_words(
+        &self,
+        text: &str,
+        words: &[(&str, Option<Language>)],
+        dominant_language: Option<Language>,
+    ) -> Result<Vec<WordAnalysis>, MorphError> {
+        let analyze = |(surface, hint): &(&str, Option<Language>)| {
+            let mut forms = Vec::new();
+            let ranked = self.rank_readings(
+                surface,
+                Some(text),
+                *hint,
+                SYNTAX_READINGS,
+                Some(&mut forms),
+            )?;
+            Ok(WordAnalysis {
+                // Syntax uses every reading, so arcs do not depend on how many are shown.
+                lexical: dominant_language.map_or_else(LexicalFeatures::default, |lang| {
+                    LexicalFeatures::from_parses(&ranked.parses, lang)
+                }),
+                normalized_surface: ranked.normalized_surface,
+                parses: ranked.parses,
+                forms,
+            })
+        };
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let share = words.len().div_ceil(threads.min(MAX_THREADS));
+        if share <= MIN_WORDS_PER_THREAD {
+            return words.iter().map(analyze).collect();
+        }
+        // Words differ a lot in cost, so each thread takes the next one when it is free.
+        let next = AtomicUsize::new(0);
+        let work = || {
+            let mut done = Vec::with_capacity(share);
+            loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(word) = words.get(i) else { break };
+                done.push((i, analyze(word)?));
+            }
+            Ok::<_, MorphError>(done)
+        };
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..words.len().div_ceil(share))
+                .map(|_| scope.spawn(work))
+                .collect();
+            let mut out = Vec::with_capacity(words.len());
+            for worker in workers {
+                out.extend(worker.join().map_err(|_| MorphError::Internal {
+                    message: "word analysis thread panicked".to_string(),
+                })??);
+            }
+            out.sort_unstable_by_key(|(i, _)| *i);
+            Ok(out.into_iter().map(|(_, analysis)| analysis).collect())
+        })
+    }
+
+    /// Parser inputs for an already tokenized sentence, exactly as `analyze_sentence`
+    /// computes them. Used to build training data.
+    pub fn syntax_features(
+        &self,
+        words: &[&str],
+        language: Language,
+    ) -> Result<Vec<SyntaxInput>, MorphError> {
+        let text = words.join(" ");
+        let queries: Vec<_> = words.iter().map(|w| (*w, Some(language))).collect();
+        let analyzed = self.analyze_words(&text, &queries, Some(language))?;
+        let mut start = 0;
+        let mut tokens: Vec<TokenAnalysis> = words
+            .iter()
+            .zip(&analyzed)
+            .enumerate()
+            .map(|(i, (word, analysis))| {
+                let span = TextSpan::from_byte_range(&text, start, start + word.len());
+                start += word.len() + 1;
+                TokenAnalysis {
+                    index: i as u32,
+                    surface: word.to_string(),
+                    normalized_surface: analysis.normalized_surface.clone(),
+                    span,
+                    detected_script: detect_script(word),
+                    parses: analysis.parses.clone(),
+                    after: String::new(),
+                    syntax: None,
+                    vocalization: None,
+                }
+            })
+            .collect();
+        let lexical: Vec<LexicalFeatures> = analyzed.iter().map(|w| w.lexical).collect();
+        let forms: Vec<&[Candidate]> = analyzed.iter().map(|w| &w.forms[..]).collect();
+        Ok(self.syntax_inputs(&text, &mut tokens, &lexical, &forms, Some(language)))
+    }
+
+    /// Vowel the words if the text is Arabic, and return what the parser sees of each word.
+    fn syntax_inputs(
+        &self,
+        text: &str,
+        tokens: &mut [TokenAnalysis],
+        lexical: &[LexicalFeatures],
+        forms: &[&[Candidate]],
+        language: Option<Language>,
+    ) -> Vec<SyntaxInput> {
+        if language != Some(Language::Ar) {
+            let inputs = tokens.iter().zip(lexical);
+            return inputs
+                .map(|(token, lexical)| SyntaxInput {
+                    spelling: token.surface.clone(),
+                    lexical: *lexical,
+                })
+                .collect();
+        }
+        let spellings = self.attach_vocalization(text, tokens, forms);
+        tokens
+            .iter()
+            .zip(lexical)
+            .zip(spellings)
+            .map(|((token, lexical), spelling)| SyntaxInput {
+                spelling,
+                lexical: lexical.with_chosen(token.parses.first()),
+            })
+            .collect()
+    }
+
+    /// Every marked form the Arabic pack allows for one word. Used to build training data.
+    pub fn vocalization_candidates(
+        &self,
+        surface: &str,
+    ) -> Result<Vec<vocalize::candidates::Candidate>, MorphError> {
+        match self.packs.get(&Language::Ar) {
+            Some(pack) => vocalize::candidates::candidates(pack, surface),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Write out the vowels of every Arabic word, and put the reading they stand for first.
+    /// Returns each word without vowels, in today's spelling.
+    fn attach_vocalization(
+        &self,
+        text: &str,
+        tokens: &mut [TokenAnalysis],
+        options: &[&[Candidate]],
+    ) -> Vec<String> {
+        let plain = |text: &str| strip_arabic_diacritics(text).replace('ٱ', "ا");
+        let Some(model) = self
+            .packs
+            .get(&Language::Ar)
+            .and_then(|p| p.vocalizer.as_ref())
+        else {
+            return tokens.iter().map(|t| plain(&t.surface)).collect();
+        };
+        let mut end = 0usize;
+        let words: Vec<vocalize::model::Word> = tokens
+            .iter()
+            .zip(options)
+            .map(|(t, candidates)| {
+                let gap = text.get(end..t.span.byte_start as usize).unwrap_or("");
+                end = t.span.byte_end as usize;
+                vocalize::model::Word {
+                    surface: &t.surface,
+                    gap,
+                    candidates,
+                }
+            })
+            .collect();
+        let choices = model.choose(&words);
+        let spellings = tokens
+            .iter()
+            .zip(&choices)
+            .map(|(t, choice)| plain(choice.as_ref().map_or(&t.surface, |c| &c.marked)))
+            .collect();
+        // In a text its editor vowelled, a mark left off was left off on purpose.
+        let edited = 2 * tokens
+            .iter()
+            .filter(|t| is_fully_marked(&t.surface))
+            .count()
+            > tokens.len();
+        for i in 0..tokens.len() {
+            let Some(choice) = &choices[i] else {
+                continue;
+            };
+            let next = choices.get(i + 1).and_then(Option::as_ref);
+            // The writer's own vowels and spelling are never changed.
+            let surface = &tokens[i].surface;
+            let own_vowels =
+                is_fully_marked(surface) || (edited && vowels::has_vowel_marks(surface));
+            let text = match next {
+                _ if own_vowels || plain(&choice.marked) != plain(surface) => surface.clone(),
+                Some(next) => vocalize::candidates::join_to_wasla(&choice.marked, &next.marked),
+                None => choice.marked.clone(),
+            };
+            if let Some(candidate) = choice.candidate.map(|c| &options[i][c]) {
+                prefer_vocalized(&mut tokens[i].parses, &candidate.parse, &text);
+            }
+            tokens[i].vocalization = Some(Vocalization {
+                text,
+                confidence: if own_vowels { 1.0 } else { choice.confidence },
+                uncertain: choice.uncertain && !own_vowels,
+            });
+        }
+        spellings
     }
 
     /// Attach dependency syntax (S1) to the tokens of each sentence whose
     /// dominant language has a syntax component. Sentences need >= 2 tokens;
     /// sentences longer than the model cap are parsed for their first
     /// `seq_len_cap` tokens. Tokens without a parse degrade gracefully
-    /// (surface char n-grams carry the load).
+    /// (surface char n-grams carry the load). A model with a scope leaves other texts alone.
     fn attach_syntax(
         &self,
         tokens: &mut [TokenAnalysis],
+        inputs: &[SyntaxInput],
         sentences: &[SentenceSplit],
         dominant: Option<Language>,
-    ) {
-        let Some(lang) = dominant else {
-            return;
-        };
-        let Some(pack) = self.packs.get(&lang) else {
-            return;
-        };
-        let Some(model) = &pack.syntax else {
-            return;
+    ) -> Vec<Phrase> {
+        let mut phrases = Vec::new();
+        let model = dominant
+            .and_then(|lang| self.packs.get(&lang))
+            .and_then(|pack| pack.syntax.as_ref());
+        let Some(model) = model else {
+            return phrases;
         };
 
         for sent in sentences {
@@ -301,19 +671,15 @@ impl Engine {
             let feats: Vec<crate::syntax::model::TokenFeatures> = idxs
                 .iter()
                 .take(cap)
-                .map(|&ti| {
-                    let top = tokens[ti]
-                        .parses
-                        .iter()
-                        .find(|p| p.language == lang)
-                        .or_else(|| tokens[ti].parses.first());
-                    crate::syntax::model::TokenFeatures {
-                        surface: &tokens[ti].surface,
-                        upos: top.and_then(|p| crate::syntax::features::upos_for_pos(p.pos)),
-                        tags: top.map(|p| p.unimorph_tags.as_slice()).unwrap_or(&[]),
-                    }
+                .map(|&ti| crate::syntax::model::TokenFeatures {
+                    surface: &inputs[ti].spelling,
+                    lexical: inputs[ti].lexical,
                 })
                 .collect();
+            let words: Vec<&str> = feats.iter().map(|f| f.surface).collect();
+            if model.scope.as_ref().is_some_and(|s| !s.covers(&words)) {
+                continue;
+            }
             let parse = model.parse_sentence(&feats);
             for k in 0..cap {
                 let ti = idxs[k];
@@ -323,6 +689,9 @@ impl Engine {
                     0 => k as u32,
                     h => (h - 1) as u32,
                 };
+                if parse[k].relation == "det" {
+                    prefer_determiner(&mut tokens[ti].parses);
+                }
                 let (pos, pos_score) = tokens[ti]
                     .parses
                     .first()
@@ -332,9 +701,19 @@ impl Engine {
                     relation: parse[k].relation.clone(),
                     pos,
                     pos_score,
+                    confidence: parse[k].confidence,
+                    uncertain: parse[k].confidence < UNCERTAIN_LINK,
+                    short_label: labels::short_relation_label(&parse[k].relation),
+                    source: labels::link_source(
+                        &parse[k].relation,
+                        parse[k].confidence,
+                        &model.source,
+                    ),
                 });
             }
+            phrases.extend(syntax::phrases::phrases(tokens, &idxs[..cap]));
         }
+        phrases
     }
 
     fn hydrate_parses_by_language(&self, parses: &mut [CandidateParse], max_examples: usize) {

@@ -12,7 +12,7 @@ Header:
     8       1     format version (= 1)
     9       2     ISO-639-1 language code
     11      6     reserved (zero)
-    17      2     flags (unused, zero)
+    17      2     flags (1 = a scope section follows the tensors)
     19      4     seq_len_cap
     23      4     window (arc candidate radius)
     27      4     hidden (per LSTM direction; arc input = 2*hidden)
@@ -49,6 +49,9 @@ Tensors (tensor order is fixed; each entry = u32 elem_count + int8 bytes):
     18 off_bias        n_offsets
     19 rel_bias        n_labels
     20 root_vec        2*hidden
+
+Scope section (flag 1): f32 min_share, u32 size, `size` bytes of Bloom filter over
+neighbouring word pairs. Sentences with a smaller share of known pairs are not parsed.
 
 Quantization: per-tensor symmetric int8 (q = clamp(round(w/scale), -127, 127));
 inference dequantizes q * scale to f32 (the file is int8, memory is f32).
@@ -92,6 +95,7 @@ TENSOR_NAMES: tuple[str, ...] = (
     "root_vec",
 )
 
+FLAG_SCOPE = 1
 _HEADER_STRUCT = struct.Struct("<8sB2s6sH8I8s")  # placeholder; real packing below
 
 
@@ -116,6 +120,7 @@ class SyntaxBin:
     labels: list[str]
     scales: list[float] = field(default_factory=list)
     tensors: dict[str, bytes] = field(default_factory=dict)
+    scope: tuple[float, bytes] | None = None
 
 
 def tensor_counts(arch: dict[str, int], n_labels: int) -> list[tuple[str, int]]:
@@ -171,8 +176,13 @@ def write_syntax_bin(
     train_seed: int,
     scales: list[float],
     tensors: dict[str, bytes],
+    scope: tuple[float, bytes] | None = None,
 ) -> None:
-    """Serialize a SyntaxBin. `tensors` values are raw int8 bytes (len = elem_count)."""
+    """Serialize a SyntaxBin. `tensors` values are raw int8 bytes (len = elem_count).
+
+    `scope` limits the model to the texts it was trained for: the least share of neighbouring
+    word pairs that must be in the Bloom filter, and the filter (features.scope_bits).
+    """
     expected = dict(tensor_counts(arch, len(labels)))
     for name, count in expected.items():
         if name not in tensors or len(tensors[name]) != count:
@@ -190,7 +200,7 @@ def write_syntax_bin(
         SYNTAX_FORMAT_VERSION,
         lang.encode("ascii"),
         b"\x00" * 6,
-        0,
+        FLAG_SCOPE if scope else 0,
     )
     out += struct.pack(
         "<8I",
@@ -214,6 +224,8 @@ def write_syntax_bin(
     for name, count in expected.items():
         out += struct.pack("<I", count)
         out += tensors[name]
+    if scope:
+        out += struct.pack("<fI", scope[0], len(scope[1])) + scope[1]
     path.write_bytes(bytes(out))
 
 
@@ -279,6 +291,14 @@ def parse_syntax_bin(data: bytes) -> SyntaxBin:
             raise ValueError(f"tensor '{name}': count {count} != expected {counts[name]}")
         tensors[name] = data[off : off + count]
         off += count
+    scope = None
+    if flags & FLAG_SCOPE:
+        min_share, size = struct.unpack_from("<fI", data, off)
+        off += 8
+        if not size or len(data) - off < size:
+            raise ValueError("invalid scope")
+        scope = (min_share, data[off : off + size])
+        off += size
     if off != len(data):
         raise ValueError(f"trailing bytes: parsed {off}, file {len(data)}")
 
@@ -300,6 +320,7 @@ def parse_syntax_bin(data: bytes) -> SyntaxBin:
         labels=labels,
         scales=scales,
         tensors=tensors,
+        scope=scope,
     )
 
 

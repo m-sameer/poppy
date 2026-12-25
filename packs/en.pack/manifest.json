@@ -1,10 +1,10 @@
 {
   "lang": "en",
   "pack_version": "0.1.0",
-  "schema_version": "1.1.0",
-  "built_at": "2026-12-20T16:03:41Z",
-  "total_bytes": 39913952,
-  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0 / GFDL",
+  "schema_version": "1.2.0",
+  "built_at": "2026-12-25T16:57:32Z",
+  "total_bytes": 40500144,
+  "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL",
   "datasets": [
     {
       "id": "unimorph-eng",
@@ -25,24 +25,64 @@
       "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
       "sha256": "4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99",
       "size_bytes": 534186395
+    },
+    {
+      "id": "ud-en-ewt-train",
+      "name": "Universal Dependencies English-EWT (UD v2.14) (train)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-train.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies English-EWT (UD v2.14)",
+      "sha256": "c081876811507cb9437000ea5e6a1741795d8fe8755537ef024bd3b4a713ff14",
+      "size_bytes": 13906685
+    },
+    {
+      "id": "ud-en-ewt-dev",
+      "name": "Universal Dependencies English-EWT (UD v2.14) (dev)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-dev.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies English-EWT (UD v2.14)",
+      "sha256": "dd514122385fd3374dd10051ddaf477c957d3da0bba48931d6f969820ece233f",
+      "size_bytes": 1764449
+    },
+    {
+      "id": "ud-en-ewt-test",
+      "name": "Universal Dependencies English-EWT (UD v2.14) (test)",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14/en_ewt-ud-test.conllu",
+      "pinned_ref": "r2.14",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Universal Dependencies English-EWT (UD v2.14)",
+      "sha256": "5e0044aa9b786bfb81dbd5687400583a61635a65839e747b59b2ec907c8ab662",
+      "size_bytes": 1765008
     }
   ],
   "files": {
     "LICENSE-en.txt": {
-      "size_bytes": 1063,
-      "sha256": "7eec798ad0a09fc53fcd138939e1249d7afa0d0b07ee59f9c21ab9055d1ba847"
+      "size_bytes": 2194,
+      "sha256": "edb1e5d8751eeb8b9d79639251fd3ec2442480a2a86cee8590a9371c49389830"
     },
     "lexicon.db": {
-      "size_bytes": 37494784,
-      "sha256": "f971c5deae9f0233bd88b211f542f331a343eede9cfa381509641fa9b16da14b"
+      "size_bytes": 37224448,
+      "sha256": "f3f603e7b51c8d97c0090fdd2f6c429a9be26d4c9756c1fdea3a918a8b62eacd"
     },
     "stems.fst": {
-      "size_bytes": 799088,
-      "sha256": "c7f8a74999f7facc9611d50a09da0092ca165781fe88a046755cda7dc9a94b76"
+      "size_bytes": 795687,
+      "sha256": "311c6ab187def26232d3fe410c039829c9ac1e2713ea455f5ad9efd6eb208c8c"
     },
     "surface.fst": {
-      "size_bytes": 1619017,
-      "sha256": "9c6ed3e8e30edb81ab8ff9d694ea9200d8334b6674e6fc68b98056313dd83466"
+      "size_bytes": 1601388,
+      "sha256": "e51b768adcfffb4520ac7aecac757b796e98c6ef3292b92fd8f5d764cf83675a"
+    },
+    "syntax.bin": {
+      "size_bytes": 876427,
+      "sha256": "215f82be3429fc5a895687ec20db5b0478b1d7c1589d44d40db4b0522d38144a"
     }
+  },
+  "counts": {
+    "lemmas": 90000,
+    "morph_forms": 240167,
+    "etymologies": 14617,
+    "literary_examples": 22668
   }
 }

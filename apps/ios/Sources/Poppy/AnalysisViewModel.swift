@@ -4,87 +4,89 @@ import WidgetKit
 import PoppyCore
 import PoppyBridge
 
-/// Observable state driving the analysis UI (`SPEC.md §8.3`). Contains **no** morphological logic —
+/// Observable state driving the reading screen (`SPEC.md §8.3`). Contains **no** morphological logic —
 /// it only shells out to the UniFFI bridge and maps typed `MorphError` variants to readable text.
 public final class AnalysisViewModel: ObservableObject {
     public enum Status: Equatable {
         case idle
         case loading(surface: String)
-        case loaded(AnalysisResponse)
+        case loaded(Reading)
         case error(title: String, detail: String)
     }
 
     @Published public var status: Status = .idle
-    @Published public var selectedParseIndex: Int = 0
+    @Published public var tab: ReadingTab = .word
+    @Published public var showSources = false
+    @Published public var openArticle: String?
 
     /// Holds the coordinator (not a captured bridge) so the view model always uses the engine the
-    /// coordinator currently has open — the engine may be re-opened from the Packs tab.
+    /// coordinator currently has open — the engine may be re-opened from the Languages tab.
     private let coordinator: AppCoordinator
     private let queue = DispatchQueue(label: "org.poppy.ios.analysis", qos: .userInitiated)
+    /// Changes with every lookup, so a slow one never replaces a later one.
+    private var lookupID = UUID()
     /// Shared recent-lookups history (app-group suite; also read by the
-    /// future Share extension and Today widget).
+    /// Share extension and Today widget).
     private let recentLookups = RecentLookupStore()
 
     init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
     }
 
-    public func present(_ response: AnalysisResponse) {
-        self.selectedParseIndex = 0
-        self.status = .loaded(response)
-        if let top = response.parses.first {
+    public func lookUp(_ text: String, languageHint: Language?) {
+        guard let bridge = coordinator.engineBridge else {
+            status = .error(title: "No languages installed", detail: "Choose Languages to add one.")
+            return
+        }
+        let lookup = UUID()
+        lookupID = lookup
+        tab = .word
+        showSources = false
+        openArticle = nil
+        status = .loading(surface: text)
+        queue.async {
+            let result = Result { try Reading.lookUp(text, in: bridge, languageHint: languageHint) }
+            Task { @MainActor [weak self] in
+                guard let self, self.lookupID == lookup else { return }
+                switch result {
+                case .success(let reading): self.present(reading)
+                case .failure(let error):
+                    self.status = .error(title: "The lookup failed", detail: Self.describe(error))
+                }
+            }
+        }
+    }
+
+    public func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try coordinator.engineBridge?.classicalArticles(root: root) ?? []
+    }
+
+    public func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try coordinator.engineBridge?.sarf(of: parse)
+    }
+
+    public func selectParse(_ index: Int) {
+        guard case .loaded(var reading) = status else { return }
+        reading.selectedParseIndex = index
+        status = .loaded(reading)
+    }
+
+    public func selectToken(_ index: Int) {
+        guard case .loaded(var reading) = status else { return }
+        reading.selectToken(index)
+        status = .loaded(reading)
+    }
+
+    private func present(_ reading: Reading) {
+        status = .loaded(reading)
+        if let top = reading.active {
             recentLookups.record(
-                surface: response.querySurface,
+                surface: reading.response.querySurface,
                 language: top.language,
                 lemma: top.lemma
             )
             // Keep the Today widget's recent-lookups timeline fresh.
             WidgetCenter.shared.reloadAllTimelines()
-        }
-    }
-
-    /// Analyzes `surface` on a background queue and publishes the result on the main actor.
-    /// Typed `MorphError` variants are surfaced as readable errors (`AGENTS.md §6.3`).
-    public func analyze(surface: String, contextSentence: String? = nil, languageHint: Language? = nil, maxParses: UInt8 = 5) {
-        guard let bridge = coordinator.engineBridge else {
-            self.status = .error(title: "Packs Not Loaded", detail: "No language packs are loaded. Open a packs folder from the Packs tab.")
-            return
-        }
-        let hint = languageHint
-        let context = contextSentence
-        let max = maxParses
-        self.status = .loading(surface: surface)
-
-        queue.async {
-            let result: Result<AnalysisResponse, Error>
-            do {
-                if let context, !context.isEmpty {
-                    result = .success(try bridge.analyzeWithContext(
-                        surface: surface,
-                        contextSentence: context,
-                        cursorUtf16Offset: nil,
-                        languageHint: hint,
-                        maxParses: max
-                    ))
-                } else {
-                    result = .success(try bridge.analyze(
-                        surface: surface,
-                        languageHint: hint,
-                        maxParses: max
-                    ))
-                }
-            } catch {
-                result = .failure(error)
-            }
-
-            Task { @MainActor [weak self] in
-                switch result {
-                case .success(let response):
-                    self?.present(response)
-                case .failure(let error):
-                    self?.status = .error(title: "Analysis Error", detail: Self.describe(error))
-                }
-            }
         }
     }
 
@@ -104,35 +106,5 @@ public final class AnalysisViewModel: ObservableObject {
         }
         // Any unexpected (non-engine) error should still surface — never swallowed.
         return error.localizedDescription
-    }
-}
-
-/// Shared sample queries (one representative per language) plus a few golden-test lemma expectations,
-/// surfaced as quick-tap chips so users can explore all 12 scripts without typing.
-public enum QuickSamples {
-    public struct Sample {
-        public let language: Language
-        public let surface: String
-        public let context: String?
-    }
-
-    /// One representative query per supported language, taken from `tests/golden_tests.json`.
-    public static let all: [Sample] = [
-        Self.sample(.de, "Arbeitsvertragsrecht", "Das Arbeitsvertragsrecht regelt die Beziehungen zwischen Arbeitgeber und Arbeitnehmer."),
-        Self.sample(.en, "unbelievably", "The view from the summit was unbelievably clear."),
-        Self.sample(.ar, "أفإستسقيناكموها", "أفإستسقيناكموها من قبل؟"),
-        Self.sample(.fa, "میروم", "فردا صبح به دانشگاه میروم."),
-        Self.sample(.ur, "لڑکوں", "لڑکوں نے کتاب پڑھی۔"),
-        Self.sample(.he, "הספר", "הספר נמצא על השולחן."),
-        Self.sample(.sd, "ڪتاب", "مان ڪتاب پڙهي رهيو آهيان."),
-        Self.sample(.hi, "राम", "राम एक प्रसिद्द पात्र है।"),
-        Self.sample(.bn, "মানুষ", "মানুষ বুদ্ধিমান জীব।"),
-        Self.sample(.pa, "ਰੰਗ", "ਰੰਗ ਇੱਕ ਵੇਧਨਯੋਗ ਵਸਤੂ ਹੈ।"),
-        Self.sample(.tr, "okudum", "Dün bir kitabı okudum."),
-        Self.sample(.az, "ev", "Ev büyük."),
-    ]
-
-    private static func sample(_ language: Language, _ surface: String, _ context: String?) -> Sample {
-        Sample(language: language, surface: surface, context: context)
     }
 }

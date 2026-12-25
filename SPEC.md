@@ -70,6 +70,7 @@ poppy/
 │   │       ├── schema.rs            # OntoLex-Morph–inspired AST & UniMorph types
 │   │       ├── pack.rs              # Pack loader (SQLite mmap + FST mmap)
 │   │       ├── script.rs            # Unicode script detection & AR/FA/UR disambiguation
+│   │       ├── labels.rs            # Plain-language wording shared by all shells
 │   │       ├── normalize.rs         # Per-language orthographic & ZWNJ normalization
 │   │       ├── transducer.rs        # TransducerBackend trait (rustfst / hfst-rs)
 │   │       ├── ranker.rs            # Frequency + context + morphological plausibility ranker
@@ -122,8 +123,9 @@ poppy/
 │   │   │   │   └── HotkeyManager.swift         # Global hotkey registration
 │   │   │   ├── UI/
 │   │   │   │   ├── FloatingPanel.swift         # Non-activating NSPanel positioning
-│   │   │   │   ├── PopupContentView.swift      # Ranked parses, lemma, gloss, tags
-│   │   │   │   └── MorphemeChipBar.swift       # BiDi-isolated RTL/LTR morpheme chips
+│   │   │   │   ├── PopupContentView.swift      # Popup header, shortcuts and states
+│   │   │   │   ├── BiDiFormatting.swift        # Isolation, direction, fonts
+│   │   │   │   └── Reading/                    # Shared reading view (linked into apps/ios)
 │   │   │   └── Bridge/
 │   │   │       └── MorphEngineBridge.swift     # Thin wrapper over UniFFI generated Swift
 │   │   └── Tests/
@@ -133,18 +135,19 @@ poppy/
 │       ├── app/src/main/
 │       │   ├── AndroidManifest.xml  # ACTION_PROCESS_TEXT intent filter
 │       │   └── kotlin/com/poppy/
-│       │       ├── ProcessTextActivity.kt      # Translucent dialog/bottom-sheet host
+│       │       ├── ProcessTextActivity.kt      # Popup sheet that becomes the app
+│       │       ├── ReadingSession.kt           # Lookup state shared by popup and app
 │       │       ├── capture/
 │       │       │   └── TextCaptureProvider.kt  # Interface + future AccessibilityService hook
 │       │       ├── ui/
-│       │       │   ├── MorphBottomSheet.kt     # Compose ModalBottomSheet
-│       │       │   └── MorphemeChipRow.kt      # BiDi-isolated RTL/LTR Compose chips
+│       │       │   ├── PoppyShell.kt           # Search field, pages, navigation
+│       │       │   └── ReadingView.kt          # Sentence, word and outline
 │       │       └── bridge/
 │       │           └── MorphEngineBridge.kt    # Thin wrapper over UniFFI generated Kotlin
 │       └── app/src/test/
 │           └── kotlin/com/poppy/SmokeTest.kt
 └── tests/
-    └── golden_tests.json            # IMMUTABLE 50-case linguistic test oracle (10 per language)
+    └── golden_tests.json            # IMMUTABLE 51-case linguistic test oracle (de: 11; en/ar/fa/ur: 10 each)
 ```
 
 ---
@@ -176,6 +179,10 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   - `root: Option<String>` — Consonantal root for Semitic non-concatenative parses (e.g., `"ك-ت-ب"`).
   - `pattern: Option<String>` — Morphological template/wazn for Semitic parses (e.g., `"فِعَال"` or `"اِسْتِفْعَال"`).
   - `notes: Option<String>` — Optional linguistic note (e.g., `"Broken plural"`, `"Separable verb: auf|machen"`, `"ZWNJ restored"`).
+  - `evidence: Evidence` — How the reading is supported ([§3.3](#33-evidence-and-sources)).
+  - `sources: Vec<String>` — Names of the datasets behind the lemma and form, in pack order. Empty for packs older than schema 1.2.0.
+  - `vocalized: Option<String>` — Fully marked form: the analyzed surface for `ar`, the headword for `fa`/`ur`.
+  - `translit: Option<String>` — Romanized headword as the source gives it (`fa`/`ur`).
 
 - **`Morpheme`**:
   - `morpheme_type: MorphemeType` — Enum:
@@ -196,13 +203,15 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   - `features: Vec<String>` — Morpheme-local UniMorph tags (e.g., `["3", "PL", "MASC", "POSS"]`).
 
 - **Sentence-level analysis** (`analyze_sentence`, added with the sentence ribbon; syntax fields added in S1 — see [§10](#10-syntactic-analysis-dependency-parsing)):
-  - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`. At most 128 tokens are analyzed per response.
-  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field).
+  - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`, `phrases: Vec<Phrase>` (default empty; §8.4). At most 128 tokens are analyzed per response.
+  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field), `vocalization: Option<Vocalization>` (`text`, `confidence: f32`, `uncertain: bool`; Arabic only, §4.5), `after: String` (punctuation written right after the word).
   - `TokenSyntax` — dependency attachment for one token, present only when the sentence was parsed by a syntax-enabled pack ([§10](#10-syntactic-analysis-dependency-parsing)):
     - `head: u32` — 0-based index **within the sentence** of the head token; root tokens point to themselves.
-    - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`).
+    - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`); for `ar` a label of traditional grammar (`irab:subj`, §10.8).
     - `pos: PartOfSpeech` — POS of the chosen morphological parse for this token.
     - `pos_score: f32` — score of that chosen parse.
+    - `confidence: f32`, `uncertain: bool` (§10.6), `short_label: String` ("object") and `source: String` (technical label, score and training data, for display).
+  - `Phrase` — words that play one part in a clause: `first_token`, `last_token` (inclusive, global), `role: PhraseRole` (`subject`, `predicate`, `object`, `recipient`, `detail`, `connector`), `label` (for display), `clause: u32` (its main word), `clause_label`, `depth: u32` (0 for a main clause).
   - Single-word `analyze` / `analyze_with_context` responses never carry syntax by definition (no sentence context is parsed).
 
 ### 3.2 Concrete JSON Examples
@@ -279,6 +288,22 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 
 ---
 
+### 3.3 Evidence and Sources
+
+Readers who cite a reading need to know how it was reached. Every `CandidateParse` carries one label:
+
+| `Evidence` | Meaning | Examples |
+| :--- | :--- | :--- |
+| `Attested` | A dataset lists this surface under this lemma | `morph_forms` rows; Arabic stems without affixes |
+| `Derived` | Regular rules applied to a listed lemma | Arabic stem + clitics or endings; Persian suffixes; separable verbs; ezafe between two listed words |
+| `Conjectured` | The word is not listed; the analysis is inferred from its parts | Unlisted German compounds; unlisted English derivations; Nastaliq splits; stacked classical and colloquial Arabic fallbacks |
+
+- When one parse of a surface is `Attested`, other parses of the same surface with the same language, lemma and POS take that label too, since they only add a finer segmentation. Arabic is excluded.
+- A `Conjectured` word has no dictionary definition, so its gloss must say what it is: `literally: hand + writing + …` (de) or `formed from contextual: …` (en).
+- Shells show the label in plain language, followed by `sources`.
+
+---
+
 ## 4. Linguistic Analysis Architecture by Family
 
 ### 4.1 German (`de`) & English (`en`)
@@ -286,9 +311,13 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   1. **Direct Inflection Lookup**: Exact surface lookup in `surface.fst` → `morph_forms` table (built from DEMorphy + UniMorph `deu` + Kaikki `de`). Handles umlaut alternations (`Haus→Häuser`, `groß→größeren`) and strong verb ablaut (`schreiben→geschrieben`) directly without lossy stemming.
   2. **Separable Verb Prefix Resolution**: Detects `ge-` and `-zu-` infixation after known separable prefixes (`ab-`, `an-`, `auf-`, `aus-`, `ein-`, `mit-`, `nach-`, `vor-`, `weg-`, `zu-`, `zurück-`, `zusammen-`, etc.), reconstructing `<prefix> + <base_verb>` (e.g., `aufgemacht → auf- + ge- + mach + -t`, lemma `aufmachen`; `zurückzukommen → zurück- + zu- + komm + -en`, lemma `zurückkommen`).
   3. **Recursive Compound Splitting with *Fugenlaute***: Uses a Rust port of **CharSplit**'s character n-gram boundary probability scorer (`charsplit.fst`) combined with `stems.fst` lexical validation. Tests split points with candidate linking elements (`∅`, `s`, `es`, `n`, `en`, `er`, `e`) recursively down to minimum stem length 3, validating that the right-most head determines POS, gender, and inflectional case/number.
+     - Derivational endings (`-schaft`, `-heit`, `-ung`) are suffixes, never compound heads: `Sprachwissenschaft` is Sprach + wissen + schaft.
+     - A first part that lost its final `-e` (`Sprach-` from `Sprache`) is accepted only when no other split exists, and only at the outermost level. Applied more widely it over-splits (`Mitt+elb+ein`).
+     - Verb forms are never split as noun compounds.
   4. **Derivational Decomposition**: Strips productive prefixes (`un-`, `ver-`, `be-`, `ent-`, `er-`, `miss-`, `zer-`) and suffixes (`-heit`, `-keit`, `-ung`, `-schaft`, `-lich`, `-bar`, `-ig`, `-isch`) when the inner stem is verified in `stems.fst`.
 - **English (`analyzers/english.rs`)**:
   1. **Direct Inflection & Irregulars**: Exact lookup in `surface.fst` → `morph_forms` (UniMorph `eng` + Kaikki `en`) for irregular verbs/plurals (`went`, `brought`, `children`) and orthographic allomorphy (`running`, `happiest`).
+     Of the 90,000 entries, words that occur more than once in the English-EWT training split are kept whatever their rank, because everyday words (`because`, `their`) have short Wiktionary entries; `am`, `these` and US spellings are taken from form-of entries. The reading an everyday word usually has in that treebank ranks first (`his` before the plural of `hi`, `saw` as "see").
   2. **Multi-Affix Derivational Peel**: Iterative prefix/suffix transducer (`morph.rfst` / affix rules) validated against `stems.fst` with orthographic restoration rules (silent-`e` restoration, `i↔y`, consonant doubling) so words like `unbelievably` (`un- + believe + -able + -ly`) and `misunderstandings` (`mis- + under- + stand + -ing + -s`) decompose accurately into their full morpheme chain.
 
 ### 4.2 Arabic (`ar`)
@@ -301,8 +330,25 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
     2. **Suffix Segmentation**: Enumerate valid inflectional suffix + enclitic strings `S` (length `0..=5` chars, e.g., `ون`, `ات`, `هم`, `ها`, `ين`) via a reverse suffix trie (~600 entries).
     3. **Stem Lookup**: Query the remaining substring `M` in `stems.fst` → SQLite `arabic_stems` table (handling `ة↔ت` stem-final alternation before suffixes, e.g., `مدرسة + هم → مدرستهم`).
     4. **Compatibility Bitset Check (`AB`, `BC`, `AC`)**: Verify in O(1) using precompiled bitsets loaded into RAM (~150 KB) that `(prefix_cat, stem_cat) ∈ AB`, `(stem_cat, suffix_cat) ∈ BC`, and `(prefix_cat, suffix_cat) ∈ AC`.
+       CAMeL keys fold `ة` to `ه`. Lookup uses the folded key, and a typed `ة` then accepts only rows whose vocalized ending has `ة`. A typed `ه` accepts both, because the dots are often left out.
     5. **Root, Pattern & Broken Plural Extraction**: Join each valid stem entry with its pre-extracted `root` (e.g., `ك-ت-ب`, `د-ر-س`, `خ-ر-ج`), `pattern` (e.g., `فِعَال`, `مَفَاعِل`, `اِسْتِفْعَال`), and `is_broken_plural` flag from `arabic_stems` + `lemmas`.
-  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by corpus unigram log-frequency + POS/context compatibility.
+  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by `log P(lemma, class)` minus three costs, all in natural-log units:
+    - *Frequency:* CAMeL's own `pos_lex_logprob` corpus counts, stored in `lemmas.log_freq`. CAMeL classes that share one UPOS are summed. Lemmas without counts get −14.0 if Wiktionary or Apertium lists them, else −15.0 (one occurrence is −13.13).
+    - *Spelling:* a letter that contradicts the reading costs 6; a left-off hamza 1; undotted `ة`/`ي` 2.
+    - *Affixes and rare forms:* each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`). A ة that belongs to the dictionary form (`مُقَدِّمَة`) costs half as much as one added to another word (`مُقَدَّم` + ة).
+    - Context is not used yet. Tried on the tuning half and rejected because they rank worse: favouring verbs at the start of a sentence, a cost for broken plurals, and sharing one count between numbered homographs.
+  - **Order of meanings**: CAMeL lists a lemma's English meanings alphabetically, and a pack keeps three. `data_pipeline/common/gloss_order.py` first sorts them by how many senses of that English word Wiktionary translates with this Arabic word, then by the sense order of the Arabic Wiktionary entry. It never adds a meaning. Without evidence the source order stays.
+  - **Measured** with `data_pipeline/common/score_readings.py` on the held-out half of UD PUD (the same sentences in both languages; names, numerals and symbols not scored): first reading right in lemma and word class `ar` 80.3 %, `de` 71.1 %; lemma alone 93.0 % and 84.9 %. Before this ranking `ar` scored 52.8 %. Much of the remaining `ar` gap is labelling: CAMeL calls `مع`, `بعد`, `خلال` nouns, UD prepositions.
+
+#### 4.2.1 Traditional Morphology (ṣarf, `sarf.rs`)
+
+`Engine::sarf(lemma_id, tags, pattern)` describes an Arabic reading the way Arabic grammars do. Nothing in it is a guess: whatever the pack does not record is left out.
+
+- **Facts**, each with its Arabic term and a plain English note: this form (`فعل مضارع مرفوع`), build (`ثلاثي مجرد`), verb family (`باب نَصَرَ يَنْصُرُ`), measure (`فَعَلَ يَفْعُلُ`), root type (`أجوف واوي`), and for nouns their kind (`اسم فاعل`, `مصدر`, `اسم تفضيل`) and number (`جمع تكسير`).
+- **Short conjugation** of verbs: past, present, verbal noun, participles, both passives, command, prohibition. For nouns: singular and plurals with their measures.
+- **Fourteen persons** in the past, present and command, in the traditional order.
+- **Sources**: verb forms are assembled from CAMeL's own prefixes, stems and suffixes through the compatibility tables of §4.2, the same path that reads them. Middle vowels, verbal nouns and participles come from Wiktionary, else from CAMeL nouns on the measure that is reserved for them (`data_pipeline/common/sarf.py`). The command of `أَفْعَلَ` is derived from the jussive (`تُحْزِنْ` → `أَحْزِنْ`), because CAMeL's command stems give `اِحْزِنْ`.
+- **Measured** against Wiktionary's conjugation tables, for the 5,453 verbs found in both: 139,791 of 140,119 forms agree (99.8 %). Most differences are verbs with two accepted spellings or vowels.
 
 ### 4.3 Persian (`fa`) & Urdu (`ur`)
 - **Character Normalization (`normalize.rs`)**:
@@ -310,11 +356,35 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 - **Persian (`analyzers/persian.rs`)**:
   1. **`ZWNJ` (`U+200C`) Tolerance & Restoration**: Queries both the original form and a ZWNJ-stripped/restored lattice. Recognizes `می` / `نمی` verb prefixes, plural `ها` / `های`, comparative `تر` / `ترین`, and present perfect enclitics `ام` / `ای` / `است` / `ایم` / `اید` / `اند` regardless of whether the writer typed a `ZWNJ`, a regular space, or concatenated them (`میروم` ↔ `می‌روم`, `کتابها` ↔ `کتاب‌ها`).
   2. **Clitics & *Ezafe***: Strips enclitic pronouns (`م/ت/ش/مان/تان/شان`), indefinite/ezafe `ی` (`دانشگاه‌های`), and copula clitics, validating the remaining stem via `morph.rfst` (compiled from `apertium-pes`) + `stems.fst` (Hazm + Kaikki `fa`).
+     The past has no ending for "he/she" (`گفت`, `می‌کرد`). When nothing else explains a word, `ی` is read as ezafe after `ا`/`و` (`جای`) and otherwise as "a, some" (`مدتی`, `کسانی`, `کتابهایی`).
   3. **Light Verb / Compound Recognition**: Uses the optional surrounding context window to detect Persian compound/light verbs (e.g., `انجام دادن`, `شروع کردن`, `استفاده کردن`) when the selected token is the nominal preverb or light verb.
 - **Urdu (`analyzers/urdu.rs`)**:
   1. **Direct / Oblique / Vocative Inflections**: Uses `morph.rfst` (compiled from `apertium-urd`) + UniMorph `urd` + Kaikki `ur` to distinguish direct vs. oblique singular/plural (`لڑکا / لڑکے / لڑکوں`, `کتاب / کتابیں / کتابوں`, `شہر / شہروں`).
   2. ***Ezafe* Constructions**: Detects both explicit kasra (`وزیرِاعظم`, `قابلِتوجہ`) and unmarked/space-separated ezafe bigrams in context, tagging the ezafe linker (`Enclitic`, gloss `"of (ezafe)"`, feature `EZ`).
   3. **Nastaliq Space-Omission Handling**: In Urdu digital text, non-joining final characters (`ا د ڈ ذ ر ڑ ز ژ و ے`) visually separate words in Nastaliq without an ASCII space, causing writers to omit spaces (`اسنے` for `اس نے`, `پڑھتاہے` for `پڑھتا ہے`, `ہوجاتا` for `ہو جاتا`). When direct lookup fails or has low confidence, the analyzer runs a constrained 2-way/3-way split at non-joining character boundaries validated by `stems.fst` + closed-class postposition/auxiliary set (`نے، کو، سے، میں، پر، کا، کی، کے، ہے، ہیں، تھا، تھی، تھے، گا، گی، گے`).
+
+### 4.4 Typed Vowel Marks (`vowels.rs`)
+Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same candidates. Marks the reader typed are then compared with each candidate, letter by letter:
+- **Evidence:** short vowels, sukun, tanwin (by vowel quality), shadda, and in Arabic a written `أ`/`إ`/`آ`. A mark missing on either side is neutral. So is shadda on a sun letter after the article.
+- **Scoring:** each contradiction multiplies the score by 0.55 (at most three times). A reading that confirms no mark keeps 94 % of its score. Contradicted readings rank lower but are never removed.
+- **Comparison form:** the vocalized form when the pack has one, otherwise the romanization (`fa`, some `ur`). Romanized comparison stops at the first letter it cannot place, so an uncertain alignment never counts against a reading.
+- **Final kasra (`fa`/`ur`):** `کتابِ` marks ezafe. Nominal readings get an `EZ` enclitic; others rank lower.
+- **Medial kasra (`ur`):** it is read as ezafe only if both sides have at least two letters, and, when the whole word is itself listed, only if both sides are listed too.
+
+With no marks typed, scores are unchanged.
+
+### 4.5 Vowels for Whole Sentences (`vocalize/`, `ar`)
+`analyze_sentence` writes out every vowel of an Arabic sentence, case and mood endings (iʿrāb) included, as `TokenAnalysis.vocalization`. The letters stay as typed.
+- **Candidates:** the dictionary lists every marked form a word can have (§4.2). For the 0.5 % of words it lacks, mostly names, `vocalize.bin` holds forms seen at least three times in the training texts. The model only chooses among these; it never makes up a form. A word with neither stays unvowelled (`None`).
+- **Model:** a one-layer BiLSTM (96 per direction) reads the unvowelled sentence and scores each candidate from its features plus its dictionary score. Probabilities of analyses that share a form are added. Marks the reader typed are kept.
+- **Unfamiliar text:** the training texts are classical. When more than 10 % of a sentence's words never occur in them, the dictionary's word frequencies gain weight. Without this, the first reading on modern text fell from 79.3 % to 76.3 % right (tuning half of PUD).
+- **Joining:** before a word starting with hamzat al-wasl the helping vowel is written (`قَالَتِ الْمَرْأَةُ`).
+- **Readings:** the reading behind the chosen form moves to the front and shows the case it has here. Among words written alike with the same vowels (`طَالِب` "student", "requesting") the commoner one wins.
+- **Quranic spelling:** `ٱلْكِتَٰبُ`, `ٱلصَّلَوٰةَ` and `ءَامَنَ` are looked up in today's spelling (`الْكِتَاب`), and a vocative `يَٰ` is taken off the word it is written onto. A word the writer vowelled is shown exactly as typed; when most of a sentence is vowelled, so is every word that carries any mark.
+- **Doubt:** `uncertain` is set when the form's probability is under 0.85.
+- **Measured** (share of words with any wrong vowel; `data_pipeline/vocalize/score.py`, through the engine): Tashkeela benchmark test split **7.7 %**, 4.7 % ignoring the ending. 7.9 % of words are flagged as uncertain and 45 % of those are wrong; the flag catches 46 % of all errors. Systems published with the benchmark, scored the same way: Shakkala 10.9 %, Farasa 33.4 %, Mishkal 35.9 %. Poppy was trained on the same kind of text as this test, which favours it.
+- **Modern text** is weaker: on UD Arabic-PUD the case of nouns and adjectives is right 81 % of the time. No fully vowelled modern text with a usable licence was found to train on or to measure whole words.
+- **Failure:** a pack without `vocalize.bin` gives `None`; a damaged file fails the pack load.
 
 ---
 
@@ -326,13 +396,14 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 
 | File | Purpose | Typical Size | Loading Strategy |
 | :--- | :--- | :--- | :--- |
-| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses | `< 4 KB` | Read once on open |
+| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses, row counts | `< 4 KB` | Read once on open |
 | `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 26 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
 | `surface.fst` | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset) | `1 – 6 MB` | `memmap2::Mmap` (zero-copy) |
 | `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |
 | `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
 | `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
 | `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
+| `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v1 (`POPVOC1\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~7 MB` | Read once on pack open |
 | **Total** | | **`11 – 38 MB`** | **Hard cap: `40 MB` enforced by `verify_pack.py`** |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
@@ -358,7 +429,10 @@ CREATE TABLE lemmas (
     gloss             TEXT NOT NULL,          -- Concise English gloss
     root              TEXT,                   -- Semitic root (e.g. 'ك-ت-ب')
     pattern           TEXT,                   -- Default pattern (e.g. 'فِعَال')
-    log_freq          REAL NOT NULL DEFAULT -10.0
+    log_freq          REAL NOT NULL DEFAULT -10.0,
+    vocalized         TEXT,                   -- Fully marked headword (UR, some FA; 1.2.0)
+    translit          TEXT,                   -- Romanized headword from the source (FA/UR; 1.2.0)
+    source_mask       INTEGER NOT NULL DEFAULT 0 -- Bit i = entry i of datasets_json (1.2.0)
 );
 CREATE INDEX idx_lemmas_unvoc ON lemmas(lemma_unvocalized) WHERE lemma_unvocalized IS NOT NULL;
 
@@ -368,8 +442,9 @@ CREATE TABLE morph_forms (
     surface_norm      TEXT NOT NULL,
     lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
     unimorph_tags     TEXT NOT NULL,          -- Semicolon-delimited UniMorph 4.0 tags, e.g. 'N;PL;GEN'
-    morphemes_json    TEXT NOT NULL,          -- Compact JSON array of pre-segmented morphemes
-    score_prior       REAL NOT NULL DEFAULT 0.0
+    morphemes_json    TEXT NOT NULL,          -- Compact morpheme arrays, see below (1.2.0)
+    score_prior       REAL NOT NULL DEFAULT 0.0,
+    source_mask       INTEGER NOT NULL DEFAULT 0 -- Datasets that list this form (1.2.0)
 );
 CREATE INDEX idx_morph_forms_surface ON morph_forms(surface_norm);
 
@@ -398,6 +473,7 @@ CREATE TABLE arabic_stems (
     score_prior       REAL NOT NULL DEFAULT 0.0
 );
 CREATE INDEX idx_ar_stems_surf ON arabic_stems(surface_norm);
+CREATE INDEX idx_ar_stems_lemma ON arabic_stems(lemma_id);  -- crate::sarf
 
 -- Precompiled compatibility matrices (AB, BC, AC) stored as compact binary bitsets
 CREATE TABLE arabic_compat (
@@ -406,6 +482,34 @@ CREATE TABLE arabic_compat (
     cols              INTEGER NOT NULL,
     bitset_blob       BLOB NOT NULL
 ) WITHOUT ROWID;
+
+-- Medieval dictionary articles, by root (Arabic only; optional, schema stays 1.2.0)
+CREATE TABLE classical_articles (
+    id                INTEGER PRIMARY KEY,
+    title             TEXT NOT NULL,
+    author            TEXT NOT NULL,          -- Name and year of death
+    text_z            BLOB NOT NULL           -- zlib UTF-8; lines separated by \n
+);
+CREATE TABLE classical_roots (
+    root              TEXT NOT NULL,          -- As in lemmas.root ('ك-ت-ب')
+    article_id        INTEGER NOT NULL REFERENCES classical_articles(id),
+    PRIMARY KEY (root, article_id)
+) WITHOUT ROWID;
+
+-- Traditional morphology (Arabic only; optional, schema stays 1.2.0). Lists are joined with '،'.
+CREATE TABLE sarf_verbs (
+    lemma_id          INTEGER PRIMARY KEY REFERENCES lemmas(id),
+    vowels            TEXT,                   -- Middle vowels, past~present: 'a~u'; NULL if unknown
+    masdars           TEXT NOT NULL,
+    active            TEXT NOT NULL,          -- Participles
+    passive           TEXT NOT NULL
+);
+CREATE TABLE sarf_derived (
+    lemma_id          INTEGER NOT NULL REFERENCES lemmas(id),
+    kind              TEXT NOT NULL CHECK (kind IN ('masdar', 'active', 'passive', 'elative')),
+    verb_id           INTEGER REFERENCES lemmas(id),  -- NULL for 'elative'
+    UNIQUE (lemma_id, kind, verb_id)
+);
 
 -- Light-verb / multi-word expression patterns (Persian, Urdu, German separable verbs)
 CREATE TABLE mwe_patterns (
@@ -418,6 +522,12 @@ CREATE TABLE mwe_patterns (
 );
 CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
 ```
+
+**Schema 1.2.0** (the engine still loads 1.0.0 and 1.1.0 packs, without sources or vowel data):
+- `source_mask` lets every reading name its datasets. `verify_pack.py` rejects rows without a valid mask.
+- `classical_roots` is computed when the pack is built. The dictionaries spell doubled, hollow and weak roots their own way (`عد`, `دار`, `علا`); where such a spelling could belong to another root, the link is made only if the article itself uses the root's letters (`data_pipeline/common/classical.py`).
+- `morph_forms.morphemes_json` holds arrays, `[code, surface]` or `[code, surface, gloss]`, with `S` = Stem, `P` = Prefix, `X` = Suffix and any other type spelled out. A stem gloss is left out when it equals the lemma's short gloss (its first clause, at most 32 characters). An empty string means no stored segmentation. This is lossless and makes room for etymologies in the `de` and `en` packs. `arabic_affixes.morphemes_json` keeps the object form.
+- In `fa` and `ur`, words that share a spelling and POS but not an etymology (`گل` *gol* "flower", *gel* "clay") have separate `lemmas` rows. Only their citation forms are listed for each; inflected forms stay with the first.
 
 ### 5.3 Binary FST Loading Strategy
 1. **Zero-Copy Index (`fst` crate)**: `surface.fst`, `stems.fst`, and `charsplit.fst` are opened with `memmap2::Mmap` and wrapped in `fst::Map<Mmap>`. Lookups take `< 5 µs` with zero heap allocation and OS-managed page caching.
@@ -521,6 +631,12 @@ pub struct CandidateParse {
     pub morphemes: Vec<Morpheme>,
     pub unimorph_tags: Vec<String>,
     pub notes: Option<String>,
+    pub etymology: Option<EtymologyEntry>,
+    pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,          // Attested | Derived | Conjectured
+    pub sources: Vec<String>,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -585,12 +701,30 @@ impl MorphEngine {
         language_hint: Option<Language>,
         max_parses: u8,
     ) -> Result<AnalysisResponse, MorphError>;
+
+    /// Medieval dictionary articles (title, author, text) on an Arabic root.
+    pub fn classical_articles(&self, root: String) -> Result<Vec<ClassicalArticle>, MorphError>;
+    /// Traditional morphology of an Arabic reading (§4.2.1), found by `CandidateParse.entry_id`.
+    pub fn sarf(&self, parse: CandidateParse) -> Result<Option<Sarf>, MorphError>;
 }
 ```
 
 ### 7.2 Swift & Kotlin Consumption
 - **Swift (macOS)**: `let engine = try MorphEngine(packsDir: packsURL.path)` → `let res = try engine.analyzeWithContext(surface: word, contextSentence: sentence, cursorUtf16Offset: offset, languageHint: nil, maxParses: 5)`. Called on a background `Task.detached` so the main UI thread never blocks (even though `< 5 ms`).
 - **Kotlin (Android)**: `val engine = MorphEngine(packsDir)` (singleton in `Application`) → `engine.analyze(surface = selectedText, languageHint = null, maxParses = 5u)` called on `Dispatchers.Default`.
+
+### 7.3 Plain-Language Labels
+
+Interface wording lives once, in `morph-core/src/labels.rs`, so every shell says the same thing. UniFFI exports it as free functions:
+
+| Function | Example |
+| :--- | :--- |
+| `word_class(pos)` | `Noun` → "noun" |
+| `form_label(language, pos, tags)` | `N MASC SG` → "noun, masculine singular" |
+| `part_label(gloss)` | a long dictionary gloss → the short label under a word part |
+| `relation_label(relation)` | `nsubj` → "Subject of" (the shell appends the head word) |
+
+These are wording only. They never change a parse; raw codes stay available under "Source and codes".
 
 ---
 
@@ -604,102 +738,64 @@ impl MorphEngine {
   2. Read `kAXSelectedTextAttribute` (the selected word).
   3. Attempt to read `kAXValueAttribute` + `kAXSelectedTextRangeAttribute` to extract the surrounding sentence (±120 chars bounded by sentence punctuation `. ! ? ؟ \n`) and compute `cursor_utf16_offset`.
   4. **Pasteboard Fallback (`PasteboardFallback.swift`)**: If the focused app does not expose `AXSelectedText` (e.g., certain Electron/PDF/browser canvas views) or returns empty, snapshot the current `NSPasteboard.general` items, synthesize `⌘C` via `CGEvent`, wait up to `80 ms` for `changeCount` increment, read the string, and restore the original pasteboard contents. Never trigger on password fields (`kAXSubroleAttribute == kAXSecureTextFieldSubrole`).
-  5. **Multi-word Selection Interpretation**: A selection containing ≥ 2 whitespace-separated words is **never** analyzed as a single surface. `AccessibilityCapture.lookupTarget(from:)` rewrites it: the lookup surface becomes the **first word**, the context becomes the extracted surrounding sentence (which always contains the full selection) or, when none was available, the selection itself anchored at UTF-16 offset 0. Every selected word is listed individually in the sentence ribbon, which is attached for multi-word selections regardless of the "Show Sentence Ribbon" setting (and without its 600-char incidental-context bound); the ribbon preselects the first word and clicking any word swaps the popup to that word's parses.
+  5. **Multi-word Selection Interpretation**: A selection containing ≥ 2 whitespace-separated words is **never** analyzed as a single surface. `AccessibilityCapture.lookupTarget(from:)` rewrites it: the lookup surface becomes the **first word**, the context becomes the extracted surrounding sentence (which always contains the full selection) or, when none was available, the selection itself anchored at UTF-16 offset 0. Every selected word is listed individually in the sentence ribbon, which is attached for multi-word selections regardless of the "Show Sentence Ribbon" setting (and without its 600-char incidental-context bound); the sentence preselects the first word and clicking any word swaps the popup to that word's parses.
 - **Floating Popup (`FloatingPanel.swift`)**:
   - `NSPanel` subclass with style mask `[.nonactivatingPanel, .titled, .fullSizeContentView]` (titlebar hidden), `level = .floating`, `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]`.
   - Positioned near the selection bounding box (`kAXBoundsForRangeParameterizedAttribute`), falling back to `NSEvent.mouseLocation`, clamped to the active `NSScreen.visibleFrame`.
   - Dismisses on `Esc`, outside click, or focus loss (unless pinned by user).
+  - Header: language read, Guide, Settings, Pin, Close. `←`/`→` step through the readings and `⌘1`–`⌘9` pick one. Below it is the shared reading view (§8.3).
+  - "Show lookup details" (off by default) adds rank, score and lookup time under Source; they appear nowhere else.
 
 ### 8.2 Android Shell (`apps/android/`)
 - **Zero-Permission Entry Point (`ProcessTextActivity.kt`)**:
   - Registers `<intent-filter>` for `android.intent.action.PROCESS_TEXT` with `mimeType="text/plain"`.
   - Uses `@style/Theme.Poppy.Translucent` (`windowIsTranslucent = true`, no title bar) so the underlying app remains visible behind the scrim.
-  - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)`, trims surrounding punctuation, invokes `MorphEngine.analyze()`, and renders a Jetpack Compose `ModalBottomSheet`.
-  - Finishes immediately (`finish()`) when the bottom sheet is dismissed.
-   - **Sentence ribbon with dependency arcs (S1, §8.4)**: after the single-word result, if `CapturedText.context` is non-null (multi-word selection per `SelectionTrimmer`), `ProcessTextActivity` runs `MorphEngine.analyzeSentence(context)` on `Dispatchers.Default` (with an `isFinishing` guard) and attaches the word ribbon with drawn dependency arcs. A typed `MorphException` surfaces as a caption in the ribbon slot — never swallowed (`AGENTS.md §6.3`) — and the single-word result stays visible either way.
+  - Reads `intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)` and trims surrounding punctuation.
+- **Popup and app are one surface**:
+  - `ReadingSession` (held by `PoppyApplication`) owns the lookup, the open tab and the selected word. Popup and app both draw it with `PoppyShell`, so nothing is recomputed or reset between them.
+  - The popup is an in-window `BottomSheetScaffold` with three rests: hidden, 60 % and full height. As it rises past 60 % its handle turns into the app's search field and the bottom navigation comes in.
+  - At full height with no finger down, `ProcessTextActivity` starts `MainActivity` without an animation (`NEW_TASK | CLEAR_TOP | SINGLE_TOP | NO_ANIMATION`) and finishes in `onStop`, once the app covers it. The two frames are identical, so no hand-over is visible. `Theme.Poppy` sets `windowDisablePreview` to keep a starting window from flashing in between.
+  - Back from the app returns to the app the text came from. Swiping the popup down, tapping outside or pressing Back closes it.
+- **Two-phase lookup**: the single word first, then `analyzeSentence(context)` when several words were selected. A typed `MorphException` from the second phase is shown above the word, which stays (`AGENTS.md §6.3`).
 - **Future `AccessibilityService` Hook (`TextCaptureProvider.kt`)**:
   - All capture sources implement `interface TextCaptureProvider { fun capture(): CapturedText? }` (where `CapturedText(val surface: String, val context: String?)`).
-  - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `MorphBottomSheet` or `MorphEngineBridge`.
+  - Phase 5 implements `ProcessTextCaptureProvider`. A future optional `AccessibilityCaptureProvider` can plug into the exact same ViewModel/UI without touching `ReadingView` or `MorphEngineBridge`.
 
-### 8.3 RTL / BiDi Morpheme Chip Rendering Rules (macOS & Android)
+### 8.3 The Reading View (all platforms)
 
-Rendering mixed-script morphological breakdowns (e.g., Arabic/Persian/Urdu chips with English glosses and Latin UniMorph tags) will break visually unless strict BiDi isolation is enforced:
+One layout serves every language and both the popup and the app. Android draws it in `ui/ReadingView.kt`; macOS and iOS share `apps/macos/Sources/UI/Reading/`, which `apps/ios/Sources/PoppyCore/Reading/` links to.
 
-1. **Flow Direction Follows Target Language**:
-   - For `de` and `en`: Morpheme chip row flows **Left-to-Right (LTR)** (`Environment(\.layoutDirection, .leftToRight)` in SwiftUI; `LayoutDirection.Ltr` in Compose).
-   - For `ar`, `fa`, and `ur`: Morpheme chip row flows **Right-to-Left (RTL)** (`LayoutDirection.rightToLeft` / `LayoutDirection.Rtl`) so the first proclitic (`وـ`) appears on the **right** and the final enclitic (`ـهم`) appears on the **left**, matching natural reading order of the surface word.
-2. **Per-Chip Unicode BiDi Isolation**:
-   - Every chip's surface text MUST be wrapped in Unicode First-Strong Isolate characters: `"\u{2068}\(morpheme.surface)\u{2069}"` (`FSI` ... `PDI`) so punctuation, hyphens (`-s-`, `ك-ت-ب`), or mixed-script glosses never reorder adjacent chips.
-3. **Color-Coded Morpheme Roles** (consistent across macOS & Android, accessible WCAG AA contrast):
-   - `Proclitic` / `Prefix`: Blue tint
-   - `Stem`: Neutral/Primary surface highlight
-   - `Root` (non-concatenative): Amber/Gold badge (e.g., `ك-ت-ب`) — no `√` prefix: maintainer feedback (2026-12-21) that the square-root glyph reads as a math symbol and confuses users; the amber ROOT role badge already identifies the morpheme type
-   - `Pattern` (non-concatenative): Purple/Indigo badge (e.g., `فِعَال`)
-   - `LinkingElement`: Muted Slate/Gray (`-s-`)
-   - `Suffix` / `Enclitic`: Teal/Green tint
-4. **Non-Concatenative Root + Pattern Layout (Arabic)**:
-   - Because `Root` and `Pattern` are intercalated over the same stem span, they render as a **stacked vertical pair** inside a single stem slot in the RTL chip bar (Top: `Root` `ك-ت-ب`, Bottom: `Pattern` `فِعَال`), flanked on the right by `Proclitic`/`Prefix` chips and on the left by `Suffix`/`Enclitic` chips.
-5. **Typography**:
-   - Urdu (`ur`) chips and lemmas prefer Mehr Nastaliq (`Mehr Nastaliq Web` / `Mehr Nastaliq`), falling back to `Noto Nastaliq Urdu`, then `Geeza Pro`, with increased line height (`1.6x`) so descenders/ascenders never clip inside rounded chips.
-   - Arabic (`ar`) prefers Amiri (fallbacks `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`); Persian (`fa`) prefers IranNastaliq (same fallbacks); Sindhi (`sd`) keeps `Geeza Pro` / `Noto Naskh Arabic` / `Vazirmatn`. Arabic/Persian line height `1.35x`.
+1. **Order**: the sentence with tappable words and one line saying what the current word does; then two tabs.
+   - **Word**: headword, meaning, form in plain words, how it is built, other readings ("It could also be"), origin, one quotation, then "Source and codes".
+   - **Sentence**: the outline of §8.4.
+   - A single-word lookup shows the Word content without tabs.
+2. **No bare numbers or codes**: match percentages and lookup times are not shown. Evidence (§3.3), notes and UniMorph codes sit under "Source and codes".
+3. **Word parts**: each part is its written letters over a short meaning, with a coloured line on top: red for the part that carries the meaning, blue for what is attached to it, grey for linking sounds. An Arabic root and pattern share the same letters, so they form **one** part; the root and pattern are named below the row. (This replaces the stacked chip pair: the pair hid the letters actually written.) The root has no `√` prefix (maintainer feedback, 2026-12-21).
+4. **Other readings** that would look identical to one already listed are left out; readings with the same word and meaning are told apart by their form.
+5. **Classical dictionaries** (Arabic, before "Source and codes"): what medieval dictionaries say about the word's root, one closed row per dictionary with author and date. Fetched on request with `classical_articles(root)`, never with a parse, because articles run to thousands of words.
+   **Traditional grammar** (Arabic, after "How it is built"): the facts and short conjugation of §4.2.1, also fetched on request. All fourteen persons open on tap. Terms are set in Noto Sans Arabic, word forms in Amiri.
+6. **Origin** lists ancestors only. Cognates are relatives, not ancestors, and stay in the prose.
+7. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
+8. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
+9. **Vowelled Arabic**: the sentence, its outline and the headword show the vowels of §4.5. Uncertain words are grey and say "Vowels uncertain"; the outline ends with a caution that vowels are chosen automatically.
+10. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
+11. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). Arabic grammar terms use Noto Sans Arabic. These fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
 
-### 8.4 Dependency Ribbon Rendering (macOS & Android)
+### 8.4 Sentence Links (all platforms)
 
-When a multi-word selection is analyzed, the sentence ribbon (a row of BiDi-isolated
-word chips, §8.3) is rendered **with the S1 dependency arc band** drawn above it.
-The arc mapping is pure UI-side index arithmetic — the native shells never
-re-parse or store linguistic rules (`AGENTS.md §2`):
+The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed each other, needed UD codes as labels, and left languages without a model looking like a different app.
 
-1. **Arc model** — `DependencyArcs.build(tokens, sentences)` (Android
-   `com.poppy.ui.DependencyArcs`; macOS `DependencyArcs` in `UI/DependencyArcs.swift`)
-   maps the engine's `SentenceAnalysisResponse` to drawable edges.
-   `TokenSyntax.head` is a 0-based index **within the token's own sentence**
-   (root tokens point at themselves, and the root's relation label is not
-   guaranteed to be `"root"`); the builder resolves it to a **global** token
-   index using the sentence UTF-16 spans, mirroring `morph-core`'s token/sentence
-   overlap test in `attach_syntax`. A token is structurally a root when `head`
-   equals its position within the sentence. Sentences with < 2 tokens, tokens
-   with `syntax == null` (e.g. beyond the model `seq_len_cap`), and out-of-range
-   heads produce no arc.
-2. **Arc band** — reserved above the chips **only when at least one arc
-   exists** (Android 52 dp over a horizontally scrollable chip row; macOS 48 pt
-   over the existing wrapping `FlowLayout` — no horizontal scrolling). Zero arcs
-   → the ribbon renders exactly as before.
-3. **Strokes**:
-   - All arcs: quadratic Bézier from dependent chip top-center to head chip
-     top-center, 1.2 dp/pt, outline/primary at 40% opacity; the control point
-     sits at mid-X with a height proportional to the horizontal span, clamped
-     to the band.
-   - **Selected token's arc** (the token currently swapped into the parse
-     panel): 2 dp/pt, theme primary/accent, and the UD relation label at the
-     Bézier midpoint (t = 0.5) in monospace 10 sp/pt on a small pill background.
-   - **Root**: no curve — a short tick at the chip top-center; the `"root"`
-     label appears only when the root is the selected token.
-   - The head chip of the selected arc gets a 1.5 dp/pt primary border.
-   - macOS wrapped rows: arc endpoints clamp to the band bottom; the control
-     point lifts above the higher endpoint, plus a fixed lift per row of
-     vertical separation.
-4. **Measurement** — chip centers are measured, not assumed: Android
-   `onGloballyPositioned` (chip position in the band's coordinate space), macOS
-   `onGeometryChange(for: CGRect.self)` in the ribbon's named coordinate space.
-   State writes are guarded (< 0.5 px delta is a no-op). Arc geometry is
-   physical-coordinate based → direction-agnostic (RTL ribbons need no
-   special-casing); relation labels are ASCII (drawn LTR, no isolates); chip
-   surfaces keep their `FSI`/`PDI` isolation (§8.3).
-5. **Interaction** — tapping/clicking a chip swaps the parse panel to that
-   token's `AnalysisResponse` (`token.surface`/`normalizedSurface`/`detectedScript`
-   + `sentence.languageCandidates` + `token.parses` + the original single-word
-   lookup's `elapsedUs`), resets the ranked-parse selection to 0, and updates
-   `selectedTokenIndex`. Preselection on attach: the first token whose surface
-   or normalized surface equals the originally looked-up word, else token 0.
-6. **Android two-phase attach** — phase 1 = single-word
-   `analyzeWithContext`/`analyze` (sheet useful immediately); phase 2 =
-   `analyzeSentence(context)` only when `captured.context != null` (multi-word
-   selections per `SelectionTrimmer`), on `Dispatchers.Default`, with an
-   `isFinishing` guard.
-7. **macOS attach** — `PopupViewModel.attachSentence` additionally stores
-   `sentenceArcs` (reset in `present`/`presentError`); the ribbon's `onResize`
-   already refits the panel, so no extra plumbing.
+0. **Sentence map** (design approved 2026-12-25): in place of the outline whenever a sentence has links. One line per clause, inside clauses indented. Each phrase is tinted by its role with the role's name below. The stroke under it differs per role (subject 3 px, verb 6 px, object double, indirect object dashed, circumstance dotted, connector 1 px), so colour is never the only sign. Curves join the current word to its head (thick) and its dependents (thin). `morph-core` groups the words (`syntax/phrases.rs`); the shells only draw.
+   - **Doubtful links** carry a `?` and a dashed curve (§10.6).
+   - **Details** stay pinned below the map: the word, its role, its meaning, the words that belong to it (tap to go there), a notice on a doubtful link, and the technical label with its source. The Android popup leaves out the meaning and the source, so the map has room; they grow in as it opens.
+   - **Grammar terms** in Arabic (`مفعول به` beside "Object") are set in Noto Sans Arabic Medium, which stays legible at label size.
+1. **Links**: `DependencyArcs.build(tokens, sentences)` turns `TokenSyntax.head`, a 0-based index **within the token's own sentence**, into a global token index using the sentence UTF-16 spans, like `attach_syntax` in `morph-core`. A token is a root when `head` equals its own position, whatever its label. Sentences with fewer than two tokens, tokens without `syntax` and out-of-range heads give no link.
+2. **Outline** (sentences without a map): each word sits indented under the word it belongs to, siblings in sentence order. Words without a link stay at the margin. Links that form a loop are cut, so every word appears exactly once.
+3. **In the sentence**: a solid line marks the word the current one belongs to; dotted lines mark the words that belong to it. The line below says it in words ("Subject of verlangt").
+4. **Caution**: whenever links are shown, the view says "Links are automatic and can be wrong. Check them before citing." It is not dismissible. Evidence labels describe word readings only; without this a reader could take links to be equally well sourced.
+5. **Arabic outside the Quran** gets the flat outline with "Sentence links for Arabic cover only the Quran so far." **Languages without a model** (Urdu, §10) get the same layout, with "Sentence links are not available for <language> yet." and a flat outline showing each word's form.
+6. **Selecting** a word shows that token's parses and returns to its first reading. When the sentence arrives, the looked-up word is shown as read in the sentence, unless the reader already picked another reading: looked up alone, German "Die" can win as English "die". macOS uses the cursor offset to tell repeated words apart.
+7. **Articles**: when the parser links a word as `det`, `attach_syntax` moves its first determiner reading to the front, so a linked article is not glossed as a pronoun.
 
 ---
 
@@ -717,24 +813,30 @@ re-parse or store linguistic rules (`AGENTS.md §2`):
 | **German (`de`)** | **Universal Dependencies `German-HDT` r2.14** (`UniversalDependencies/UD_German-HDT`) | Additional dependency-syntax training data (4 train files, 153,035 sentences; dev/test not used) | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `de.pack`; file SHA-256s pinned in `pack_meta.syntax` |
 | **English (`en`)** | **UniMorph `eng`** (`unimorph/eng`) | Inflectional paradigms & irregulars | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `en.pack` |
 | **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
+| **English (`en`)** | **Universal Dependencies `English-EWT` r2.14** (`UniversalDependencies/UD_English-EWT`) | Trains and tests `syntax.bin`; its training words are never cut from the lexicon | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `en.pack`. **Other English treebanks (GUM, LinES, ParTUT) are non-commercial and must never be ingested** |
 | **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
+| **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
+| **Arabic (`ar`)** | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019) | Vowelled classical texts that train and test `vocalize.bin` | Benchmark: **MIT**; Tashkeela corpus: **GPL-2.0** | Added 2026-12-25, Approved by the maintainer 2026-12-25. Only model weights and 5,744 word forms are distributed; split SHA-256s pinned in `pack_meta.vocalize` |
+| **Arabic (`ar`)** | **Extended Quranic Treebank** (pinned commit `e791af7`) | Trains and tests the Arabic `syntax.bin` | Repository: **MIT**, data **CC BY 4.0**; built on the **Quranic Arabic Corpus** (Kais Dukes): **GNU GPL** | Approved by the maintainer 2026-12-25. **Open question:** the corpus file says it may not be changed, so it is unclear whether the treebank's authors could relicense it. Only model weights and a filter of hashed word pairs are distributed |
 | **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
 | **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
+| **Arabic (`ar`)** | **Maqāyīs al-Lugha** (Ibn Fāris, d. 1004), **al-Ṣiḥāḥ** (al-Jawharī, d. c. 1003), **Mufradāt Alfāẓ al-Qurʾān** (al-Rāghib al-Iṣfahānī, d. c. 1108), read from `wizsk/arabic_lexicons` | Articles by root, shown as "Classical dictionaries" | Texts: **public domain**; digital copy: **GPL-3.0** | Approved by the maintainer 2026-12-24. Modern editors' notes are removed. **The same file also holds modern, copyrighted dictionaries (Hans Wehr, al-Muʿāṣira, al-Ghanī, al-Wasīṭ, "al-Muḥīṭ"): these must never be ingested**; `verify_pack.py` rejects any other title |
 | **Persian (`fa`)** | **Hazm** (`roshan-research/hazm`) | Persian verb/noun lexicons & ZWNJ normalization lists | **MIT** | Permissive |
 | **Persian (`fa`)** | **Apertium `apertium-pes`** | Persian inflectional/clitic FST | **GPL-3.0** | Copyleft; isolated inside `fa.pack` |
 | **Persian (`fa`)** | **UniMorph `fas`** + **Kaikki.org `fa`** | UniMorph tags, English glosses, light verb MWEs | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack` |
+| **Persian (`fa`)** | **Universal Dependencies `Persian-PerDT` r2.14** (`UniversalDependencies/UD_Persian-PerDT`) | Trains and tests `syntax.bin` | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack`. `Persian-Seraji` labels links differently and is not mixed in |
 | **Urdu (`ur`)** | **Apertium `apertium-urd`** | Urdu direct/oblique/verb FST | **GPL-3.0** | Copyleft; isolated inside `ur.pack` |
 | **Urdu (`ur`)** | **UniMorph `urd`** + **Kaikki.org `ur`** | UniMorph tags, English glosses, ezafe/compound entries | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `ur.pack` |
 
 ### 9.2 Core Software Libraries
-- **`morph-core` / `morph-uniffi` / `morph-cli`**: Dual-licensed **MIT OR Apache-2.0**.
+- **Poppy itself** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): **GPL-3.0-or-later** since 0.4.0; earlier releases were MIT OR Apache-2.0. Rationale: the packs already contain GPL-3.0 and CC BY-SA data, so copyleft code gives readers of the whole app one consistent promise, that every version stays free. CC BY-SA 4.0 may be adapted into GPL-3.0 works, and all libraries below are compatible with it. The packs stay separate files under their own licences.
 - **Rust Crates**: `uniffi` (MPL-2.0), `rusqlite` with `bundled` SQLite (MIT / Public Domain), `fst` (Unlicense / MIT), `memmap2` (MIT / Apache-2.0), `rustfst` (Apache-2.0 / MIT), `unicode-normalization` (MIT / Apache-2.0), `serde` / `serde_json` (MIT / Apache-2.0), `criterion` (Apache-2.0 / MIT).
 
 ---
 
 ## 10. Syntactic Analysis (Dependency Parsing)
 
-**Status:** implemented in S1 as a pilot for German (`de`); the design is language-generic and the S1 exit criteria gate on `de` only.
+**Status:** German (`de`) since S1; Arabic (`ar`) for the text of the Quran since 0.3.0 (§10.8); English (`en`) and Persian (`fa`) since 0.4.0 (§10.9). Urdu has no parser yet.
 
 Poppy attaches **Universal-Dependencies-style dependency syntax** to each token of a parsed sentence: head token + relation label. The analysis comes from a small learned parser (BiLSTM encoder + factorized bilinear arc scorers) trained on Universal Dependencies treebanks, exported to a per-language int8 `syntax.bin` pack component, and inferred in pure Rust inside `morph-core` (see `crates/morph-core/src/syntax/`). This satisfies the layering rules: the weights are compiled linguistic data (same species as the FSTs), loaded from disk, offline, zero network — not rules, regex, or hardcoded lookups (AGENTS.md §1, §2).
 
@@ -742,9 +844,9 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
 
 ### 10.1 Component Definition & Absence Semantics
 
-- Optional per-language pack component: `syntax.bin` + a `pack_meta.syntax` key (below). Absent for packs of languages without a trained parser; **required for `de`** since S1.
+- Optional per-language pack component: `syntax.bin` + a `pack_meta.syntax` key (below). Absent for packs of languages without a trained parser; **required for `de`, `ar`, `en` and `fa`**.
 - `Engine::analyze_sentence` parses each sentence of the input (≥ 2 tokens) when the **dominant language's** pack has a syntax component, and fills `TokenAnalysis.syntax: Option<TokenSyntax>` ([§3.1](#31-core-data-structures)). Sentences longer than `seq_len_cap` (128) are parsed for their first 128 tokens; remaining tokens carry `syntax: None`.
-- **Absence semantics:** `None` means "no syntax available" (pack lacks the component, sentence < 2 tokens, or token beyond the cap) — never an inference failure. Single-word `analyze` / `analyze_with_context` responses never carry syntax.
+- **Absence semantics:** `None` means "no syntax available" (pack lacks the component, sentence < 2 tokens, or token beyond the cap, or the text is outside the model's scope, §10.8) — never an inference failure. Single-word `analyze` / `analyze_with_context` responses never carry syntax.
 - `TokenSyntax.head` is the 0-based index **within the sentence**; root tokens point to themselves. `TokenSyntax.pos` / `pos_score` describe the chosen morphological parse for that token (top parse of `TokenAnalysis.parses`).
 
 ### 10.2 Data & Training (`de`)
@@ -754,18 +856,17 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
   - `German-HDT` train split — all 4 files `a-1`, `a-2`, `b-1`, `b-2` (153,035 sentences; HDT dev/test are **not** used)
   - Pooled training set: 166,849 sentences. HDT was added in S1 because GSD-only training plateaued below the accuracy gate (see [§10.3](#103-model-architecture--documented-deviation)).
 - **Frozen evaluation split:** `German-GSD` dev (799 sentences). The UAS gate is **always** measured on this frozen split, regardless of how much training data is added.
-- **Reproducibility:** SHA-256 of every train/dev file is recorded in `pack_meta.syntax.train_split_sha256` / `dev_split_sha256`; training seed is recorded in `pack_meta.syntax.train_seed` and the `syntax.bin` header. `data_pipeline/syntax/train.py` (PyTorch, Adam, encoder dropout 0.2, early stopping on frozen-dev UAS, patience 10) is run **at build-machine time only**; CI never trains or downloads — the int8 artifact and its metadata are committed under `data_pipeline/syntax/models/<lang>/` and staged into the pack by `build_pack --lang <lang>`.
+- **Reproducibility:** SHA-256 of every train/dev file is recorded in `pack_meta.syntax.train_split_sha256` / `dev_split_sha256`; training seed is recorded in `pack_meta.syntax.train_seed` and the `syntax.bin` header. `data_pipeline/syntax/train.py` (PyTorch, Adam, CPU, encoder dropout 0.2, up to 20 epochs of GSD twice plus a random half of HDT, early stopping on frozen-dev UAS, patience 6) is run **at build-machine time only**; CI never trains or downloads — the int8 artifact and its metadata are committed under `data_pipeline/syntax/models/<lang>/` and staged into the pack by `build_pack --lang <lang>`.
 
 ### 10.3 Model Architecture & Documented Deviation
 
-The approved design specified an AllenNLP fast-parser recipe: BiLSTM hidden **96** + MLP arc classifier over the ±15 candidate window. The shipped architecture is a **documented deviation** from that recipe, chosen because the original design provably could not meet the hard budgets:
-
-- **Shipped architecture:** single-layer bidirectional LSTM, hidden **64 per direction** (arc context = 128-dim), char n-gram features (3–5, lowercased, FNV-1a into 25,000 buckets, emb dim 10) + UPOS one-hot (18) + 6 coarse morphology feature bits (from the top morphological parse; absent for OOV tokens — char n-grams carry the load). Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same 128-dim context. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
-- **Why not the approved h96 + MLP design (measured, release, M-series macOS):**
-  1. **Pack size is the binding constraint, not the 1 MB file cap.** `de.pack` leaves ~443 KB of headroom under the 40 MB gate, so the int8 model must stay below ~450K params: h64/emb10 = 329,565 params (~330 KB, fits); h96 = 406,173 (~397 KB, fits); a 2-layer model (~733K params at h64) **does not fit**.
-  2. **h96 is disqualified on latency.** h96+dropout dev UAS 84.41 vs h64+dropout 84.26 (+0.15 pt), but h96 syntax-only 128-token latency is 12.0 ms vs ~3.3 ms for h64 — a 2.1× encoder cost for 0.15 pt, violating the 10 ms CI bench guard on the full sentence path.
-  3. **Capacity/regularity forensics:** GSD-only dev UAS was 82.45 (h64, no dropout, overfitting) / 82.24 (h80, worse); a 64-dim exact word-embedding diagnostic plateaued at ~79–80, showing token identity is **not** the bottleneck — encoder dropout plus more training data are what moved the needle. Adding HDT (11× the train sentences) is the remaining capacity lever.
-- **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
+- **Shipped architecture:** single-layer bidirectional LSTM, hidden **96 per direction** (arc context = 192-dim), over char n-gram features (3–5 letters, not bytes, lowercased, FNV-1a into 25,000 buckets, emb dim 24) + a UPOS **set** (18 bits) + 6 coarse morphology bits. Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same context, trained on root arcs too. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
+- **Inputs come from the engine, in training and in use.** The word-class and morphology bits are the union over a word's ten best readings (`Engine::syntax_features`); `data_pipeline/syntax/engine_features.py` asks the engine for them and replaces the treebank's hand-corrected columns. Rationale: the first `de` model was trained and scored on those columns (85.78 UAS) but got only the single top reading in the app, where it scored 50.4 UAS / 25.5 LAS on the same split.
+- **Deviation from the approved recipe** (h96 + MLP arc classifier): bilinear scorers replace the MLP to meet the latency budget. Hidden 96 had been ruled out on latency; vectorised inference removed that obstacle.
+- **Possessives:** HDT labels possessive determiners `det`, GSD `det:poss`. HDT's are relabelled on loading (`conllu.with_gsd_possessives`), otherwise the parser learns both.
+- **Averaged weights:** `de` ships an exponential moving average of the training steps (decay 0.9995). Accuracy equals the best single epoch within 0.1 points.
+- **Capacity (engine inputs, GSD dev; before the two changes above):** h64/emb32 82.88 UAS / 76.07 LAS (891K params); h96/emb24 83.32 / 76.64 (767K params, shipped). Both had levelled off.
+- **Numeric contract:** the Rust implementation must be **bit-identical** to the PyTorch/numpy reference (`data_pipeline/syntax/export.py::NumpyParser`) on the parity fixture (5 sentences, exact head + relation; hidden states within 1e-4). Every arc logit, the root included, adds its offset bias. Non-root arc logits use `A_i = H_i · W_head` (row-major reference term order); the root logit uses the transposed bilinear `H_i · (root_vec · W_head)`; both conventions are pinned by the fixture. Out-of-range arc candidates carry the fill value `f32_min/4`; argmax is first-max-wins.
 
 ### 10.4 `syntax.bin` Binary Layout (v1)
 
@@ -774,6 +875,7 @@ Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mi
 - Header: magic `POPSYN1\0`, format version, language, arch params (seq cap, window, hidden, embedding dims, offset/label counts, train seed), label table, then per-tensor int8 scales.
 - 21 tensors in fixed order (char embedding, 8 LSTM weight/bias tensors for both directions, head scorer `head_W`/`head_u`/`head_v`/`head_r`, relation head `rel_U`/`rel_V`/`rel_q`/`rel_p`/`rel_r`, offset bias, relation bias, `root_vec`); each tensor = `u32` element count + int8 payload.
 - **Quantization:** per-tensor symmetric int8 (dequantized to f32 in RAM at load; the file stays int8). LSTM gate order `[i, f, g, o]` for both input and recurrent biases (torch 2.16 ATen convention; consumers must not reindex).
+- **Scope (optional, header flag 1):** a Bloom filter of neighbouring word pairs after the tensors; see §10.8.
 - Loaded once per pack open (eager, with the rest of the pack); `morph-core` performs no I/O after open.
 
 ### 10.5 `pack_meta.syntax` Keys
@@ -784,7 +886,9 @@ Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mi
 | :--- | :--- |
 | `format` | `syntax.bin` format version (`1`) |
 | `language` | ISO-639-1 code (`de`) |
-| `uas_dev` | int8 model UAS on the frozen dev split (the gate value) |
+| `uas_dev` | int8 model UAS on the frozen dev split with engine inputs (the gate value) |
+| `las_dev` | int8 model LAS (head and relation both right), same conditions |
+| `features` | `engine`: inputs came from the engine, not the treebank. `verify_pack` rejects anything else |
 | `uas_dev_fp32` | pre-quantization UAS (quantization-drop audit) |
 | `quantization` | `int8-symmetric` |
 | `dataset` | Human-readable training-data description |
@@ -803,23 +907,51 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 
 | Gate | Requirement | Where |
 | :--- | :--- | :--- |
-| **Dev UAS floor** | `de` ≥ 85.0, `en` ≥ 94.0, `ar` ≥ 85.0 on the frozen dev split (thresholds in `data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). The `de` floor was approved at 92.0 and re-scoped to 85.0 during S1 with maintainer approval (2026-12-22): the h64 architecture — envelope fixed by the ≤ 1 MB int8 and 10 ms CI-guard latency budgets, which disqualify `hidden 96` — plateaus at 85.93 on the frozen GSD dev even with the full GSD+HDT train pool (166,849 sentences). See §11 item 7. | export + verify |
-| **File size** | `syntax.bin` ≤ 1 MB (de ships ~330 KB) | export + verify |
+| **Dev UAS floor** | `de` ≥ 82.0, `en` ≥ 82.0, `ar` ≥ 85.0, `fa` ≥ 85.0 on the frozen dev split **with engine inputs** (`data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). `de` history: 92.0 (design), 85.0 (2026-12-22, on treebank inputs), 82.0 (maintainer-approved 2026-12-23, engine inputs). `en` was 94.0 in the design, a figure for treebank inputs that was never measured. The `en` and `fa` floors are maintainer-approved (2026-12-25). See §11 item 7. | export + verify |
+| **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes about 8.6 ms on an M1 Pro) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
 | **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
 
+**Doubtful links.** `confidence` is the softmax probability of the chosen head. Below 0.7 a link is `uncertain`. Measured through the app:
+
+| Test set | Links marked | Of these wrong | Share of all wrong links caught |
+| :--- | ---: | ---: | ---: |
+| `de` GSD test | 11.2 % | 55.4 % | 37 % |
+| `de` GSD dev | 10.4 % | 57.8 % | 38 % |
+| `ar` held-out chapters | 13.4 % | 51.6 % | 52 % |
+| `en` EWT test | 15.4 % | 52.9 % | 51 % |
+| `fa` PerDT test | 9.1 % | 54.4 % | 42 % |
+
+The notice "more than half of the links marked like this were wrong" depends on this; measure again after retraining. Most wrong `de` links are not marked, hence the general caution.
+
 ### 10.7 Error Handling (zero silent failures)
 
+- A `<lang>.pack` directory for a language this version does not support (left by an older app version) → skipped at `Engine::open` and listed in `Engine::skipped_packs()`; it must not stop the supported packs from loading. A broken pack for a supported language still fails with `MorphError::InvalidPack`.
 - `syntax.bin` **missing** from a pack → no syntax component; sentences carry `syntax: None` (graceful, not an error).
 - `syntax.bin` **corrupt** (bad magic/version/lengths/label table) → `MorphError::InvalidPack` at pack load: a broken component fails the pack load, not a later lookup.
 - Per-sentence inference **failure** → `syntax: None` for that sentence (explicit lookup-level degradation); never a panic, never swallowed.
 
----
+### 10.8 Arabic (`ar`)
 
+- **Data:** the Extended Quranic Treebank, the only Arabic treebank found whose stated licence allows distribution. Trained on whole verses, vowelled and plain; tuned on verses inside the training chapters. Chapters 3, 12, 19, 26, 36, 40, 55, 67 and 78 are held out.
+- **Labels** are those of traditional grammar (`irab:subj` فاعل, `irab:pred` خبر, …), not Universal Dependencies. A verse may have several roots.
+- **Architecture:** as §10.3 with hidden 128 and, as extra inputs, 31 bits of the one reading the vowelling model chose. The vowelling therefore runs first.
+- **Measured** (int8, held-out chapters): UAS **86.75**, LAS **79.69**; through the full app path on printed verses 86.83 / 79.92. Linking every word to the one before it gives about 65–71.
+- **Scope:** on modern sentences (PUD) only about 53 % of links are right, so the model is not used there. `syntax.bin` carries a filter of the word pairs in the Quran; a sentence gets links only when at least half of its pairs are known. This admits every held-out verse, 0.1 % of PUD sentences and 1.1 % of classical test lines, which are mostly quotations of the Quran.
+
+### 10.9 English (`en`) and Persian (`fa`)
+
+- **Data:** English-EWT and Persian-PerDT, r2.14 (§9.1). Trained by `data_pipeline/syntax/train_ud.py`; the test split is scored once and decides nothing.
+- **Words are Poppy's.** Treebanks cut `don't` in two and link commas and numbers; Poppy does neither. `data_pipeline/syntax/treebank.py` cuts the text with the app's tokenizer and carries the links over: words inside one Poppy word merge, skipped words pass their dependents to their head, and sentences where Poppy cuts a treebank word in two are left out (12–15 % of English, mostly single words; under 1 % of Persian).
+- **Object marker:** PerDT calls `را` `case`, like a preposition. A `case` that follows its object is relabelled `case:acc`, the Universal Dependencies name for an object marker.
+- **Architecture:** as §10.3 with hidden 128 and dropout on inputs and words.
+- **Measured** (int8, engine inputs): dev split `en` UAS **83.24** / LAS 78.98, `fa` UAS **86.77** / LAS 82.07. Through the full app path on the test split (`data_pipeline/syntax/score_links.py`) `en` 84.08 / 80.13 and `fa` 88.25 / 83.62; the app path leaves out 62 of 1,717 and 3 of 1,451 test sentences that Poppy splits differently, on top of the ones dropped above.
+
+---
 ## 11. Design Decisions & Open Risks
 
 1. **CLE Urdu & LDC SAMA Arabic Exclusions (Licensing Risk)**
@@ -827,6 +959,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
    - *Mitigation*: Urdu relies on `apertium-urd` (GPL-3.0), UniMorph `urd` (CC BY-SA 3.0), and Kaikki.org Urdu Wiktionary (CC BY-SA 4.0). Arabic uses the open CC BY 4.0 / GPL-2.0 CAMeL Morph MSA databases supplemented by `apertium-ara` and Kaikki.org.
 2. **Copyleft / ShareAlike Data Isolation (GPL-3.0 & CC BY-SA)**
    - *Risk*: Bundling GPL-3.0 (`apertium-*`) or CC BY-SA data directly into the compiled Rust binary could impose copyleft obligations on the application binaries.
+   - *Status*: Poppy itself is GPL-3.0-or-later (§9.2), so this no longer threatens its licence. The separation still keeps each dataset's terms and attribution clear.
    - *Mitigation*: Compiled language packs (`packs/<lang>.pack/`) are **standalone data files** loaded dynamically at runtime via file path—never compiled into `morph-core` via `include_bytes!`. Each pack embeds its exact license list in `pack_meta` and is accompanied by a `LICENSE-<lang>.txt` attribution file.
 3. **Rust FST Crate Trade-Offs (`fst` vs. `rustfst` vs. `divvun/hfst-rs` vs. `libhfst`)**
    - *Trade-off*:
@@ -844,7 +977,8 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 6. **macOS Accessibility Permissions & Non-Standard Text Views**
    - *Risk*: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
    - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
-7. **Syntactic Analysis: h64 Deviation & `de` Gate Outcome (S1)**
-   - *Decision*: The shipped `de` parser is the single-layer h64 BiLSTM + factorized bilinear scorers of [§10.3](#103-model-architecture--documented-deviation), a documented deviation from the approved h96 + MLP arc-classifier recipe. Rationale (all measured): the 40 MB pack gate bounds the int8 model to ~450K params, and h96's 12.0 ms syntax-only 128-token latency violates the 10 ms CI bench guard for a +0.15 pt dev-UAS gain over h64.
-   - *Gate outcome (`de`)*: GSD-only training plateaued at dev UAS 84.26 (h64 + dropout); adding the full German-HDT train split (pool 166,849 sentences) measured **85.93** on the frozen GSD dev (epoch 26 of 36, seed 20261221, MPS) — **below the originally approved 92.0 floor**. Resolution: the floor was **re-scoped to 85.0 with maintainer approval (2026-12-22)** after confirming 92.0 was unreachable within the approved size/latency envelope (SOTA parsers clearing 92 use models several times larger than the ≤ 450K-param / ≤ 10 ms budget allows; `hidden 96` measured 12.0 ms syntax-only and was disqualified). The shipped h64+GSD+HDT model scores 85.93 fp32 (≥ 85.0 floor with ~0.9 pt headroom, before the ≤ 0.5 pt int8 quantization budget) and is 2.5× the nearest-right UAS baseline (34.3%).
-   - *Mitigation*: the gate value, dataset, split SHA-256s, seed, and reference vector are all pinned in `pack_meta.syntax`, so the recorded accuracy is reproducible and auditable end-to-end; the Rust reference-vector test re-runs the reference sentence on the committed artifact on every `cargo test`.
+7. **Syntactic Analysis: accuracy of the `de` parser**
+   - *Risk*: readers may trust or cite arcs that are wrong. About one link in six is.
+   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.31, LAS 77.05. Through the full app path, GSD test: 83.02 / 75.55 (83.07 / 75.26 in 0.3.0, before 0.3.1 aligned the possessive labels; 82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
+   - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
+   - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.

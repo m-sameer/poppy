@@ -12,23 +12,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.poppy.bridge.generated.Language
 import com.poppy.settings.PoppySettings
-import kotlin.math.roundToInt
 
-/**
- * Settings screen for controlling Android popup appearance timing, default language,
- * parse count, and beginner-friendly display toggles.
- */
+/** The Settings page: language, readings per word, grammar codes. */
 @Composable
 fun SettingsContent(
     settings: PoppySettings,
@@ -40,66 +34,7 @@ fun SettingsContent(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 1. Popup window timing
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Popup Window Delay",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = if (settings.popupDelayMs == 0) "Instant" else "${settings.popupDelayMs} ms",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                Text(
-                    text = "Controls how soon Poppy's bottom sheet appears after you tap \"Poppy\" in Android's text-selection menu. Analysis runs in the background while waiting.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Slider(
-                    value = settings.popupDelayMs.toFloat(),
-                    onValueChange = { raw ->
-                        val snapped = ((raw / 50f).roundToInt() * 50)
-                            .coerceIn(PoppySettings.MIN_POPUP_DELAY_MS, PoppySettings.MAX_POPUP_DELAY_MS)
-                        onUpdateSettings(settings.copy(popupDelayMs = snapped))
-                    },
-                    valueRange = PoppySettings.MIN_POPUP_DELAY_MS.toFloat()..PoppySettings.MAX_POPUP_DELAY_MS.toFloat(),
-                    steps = 19,
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(0 to "Instant", 150 to "150 ms", 300 to "300 ms", 500 to "500 ms", 800 to "800 ms")
-                        .forEach { (ms, label) ->
-                            FilterChip(
-                                selected = settings.popupDelayMs == ms,
-                                onClick = { onUpdateSettings(settings.copy(popupDelayMs = ms)) },
-                                label = { Text(label) },
-                            )
-                        }
-                }
-            }
-        }
-
-        // 2. Analysis preferences
+        // 1. Analysis
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -113,12 +48,12 @@ fun SettingsContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Default Language",
+                        text = "Language",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Leave on Auto-detect for automatic script and context recognition, or pin a specific language.",
+                        text = "Auto-detect works from the script and the words around it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -135,13 +70,6 @@ fun SettingsContent(
                             Language.AR to "Arabic",
                             Language.FA to "Persian",
                             Language.UR to "Urdu",
-                            Language.HE to "Hebrew",
-                            Language.HI to "Hindi",
-                            Language.AZ to "Azerbaijani",
-                            Language.SD to "Sindhi",
-                            Language.PA to "Punjabi",
-                            Language.BN to "Bengali",
-                            Language.TR to "Turkish",
                         )
                         options.forEach { (lang, label) ->
                             FilterChip(
@@ -157,7 +85,7 @@ fun SettingsContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Maximum Ranked Parses",
+                        text = "Readings to show per word",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -179,7 +107,7 @@ fun SettingsContent(
             }
         }
 
-        // 3. Display preferences
+        // 2. Display
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -192,19 +120,10 @@ fun SettingsContent(
                 )
 
                 ToggleSettingRow(
-                    title = "Show Grammar Tags (UniMorph)",
-                    subtitle = "Turn off for a simpler view without technical tags like N;MASC;SG;GEN.",
+                    title = "Show grammar codes",
+                    subtitle = "Adds UniMorph codes such as N MASC SG GEN under Source, for citing.",
                     checked = settings.showUniMorphTags,
                     onCheckedChange = { onUpdateSettings(settings.copy(showUniMorphTags = it)) },
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-                ToggleSettingRow(
-                    title = "Show Lookup Speed",
-                    subtitle = "Display the offline engine timing badge (e.g., 42 µs) in the popup header.",
-                    checked = settings.showLatency,
-                    onCheckedChange = { onUpdateSettings(settings.copy(showLatency = it)) },
                 )
             }
         }
@@ -213,7 +132,7 @@ fun SettingsContent(
             onClick = onResetDefaults,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Reset Settings to Defaults")
+            Text("Reset settings")
         }
     }
 }

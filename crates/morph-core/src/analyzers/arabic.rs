@@ -12,8 +12,9 @@ use unicode_normalization::UnicodeNormalization;
 use crate::normalize::{normalize_arabic, strip_arabic_diacritics};
 use crate::pack::{ArabicAffixRow, ArabicStemRow, LoadedPack};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
 };
+use crate::vowels::is_sun_letter;
 
 pub fn analyze(
     pack: &LoadedPack,
@@ -38,6 +39,8 @@ pub fn analyze(
         .collect();
     let n_chars = char_offsets.len() - 1;
 
+    let ends_in_ta_marbuta = norm.ends_with('ة');
+
     let max_p = tables.max_prefix_chars.min(n_chars.saturating_sub(1));
     let mut parses: Vec<CandidateParse> = Vec::new();
 
@@ -57,7 +60,9 @@ pub fn analyze(
             let s_start_char = n_chars - s_chars;
             let s_start_byte = char_offsets[s_start_char];
             let suffix_str = &norm[s_start_byte..];
-            let Some(suffix_rows) = tables.suffixes.get(suffix_str) else {
+            // CAMeL keys fold `ة` to `ه`; the vocalized columns keep the real letter.
+            let suffix_key = suffix_str.replace('ة', "ه");
+            let Some(suffix_rows) = tables.suffixes.get(suffix_key.as_str()) else {
                 continue;
             };
 
@@ -66,12 +71,21 @@ pub fn analyze(
                 continue;
             }
 
+            let wanted = |cat_id: usize| {
+                prefix_rows
+                    .iter()
+                    .any(|p| tables.compat_ab.is_compatible(p.cat_id, cat_id))
+                    && suffix_rows
+                        .iter()
+                        .any(|s| tables.compat_bc.is_compatible(cat_id, s.cat_id))
+            };
+
             // Query stems.fst -> arabic_stems, including `ت -> ة` alternation before suffixes.
-            let mut stem_rows = pack.lookup_arabic_stems(stem_str)?;
+            let mut stem_rows = pack.lookup_arabic_stems(&stem_str.replace('ة', "ه"), wanted)?;
             if s_chars > 0 && stem_str.ends_with('ت') {
                 let mut alt = stem_str[..stem_str.len() - 'ت'.len_utf8()].to_string();
                 alt.push('ة');
-                stem_rows.extend(pack.lookup_arabic_stems(&alt)?);
+                stem_rows.extend(pack.lookup_arabic_stems(&alt, wanted)?);
             }
             if stem_rows.is_empty() {
                 continue;
@@ -86,6 +100,16 @@ pub fn analyze(
                     }
                     for suff in suffix_rows {
                         if !tables.compat_bc.is_compatible(stem.cat_id, suff.cat_id) {
+                            continue;
+                        }
+                        // A typed `ة` cannot be the pronoun `ه`. A typed `ه` stays open to
+                        // both, because the dots are often left out.
+                        let ending = if s_chars == 0 {
+                            &stem.vocalized
+                        } else {
+                            &suff.vocalized
+                        };
+                        if ends_in_ta_marbuta && !ending.contains('ة') {
                             continue;
                         }
                         if !tables.compat_ac.is_compatible(pref.cat_id, suff.cat_id) {
@@ -146,6 +170,9 @@ fn analyze_colloquial_neg_sh(
             parse.unimorph_tags.push("NEG".to_string());
         }
         parse.score *= 0.85;
+        parse.evidence = Evidence::Conjectured;
+        // The dialectal ending is not part of the vocalization we computed.
+        parse.vocalized = None;
         parse.notes = Some(match parse.notes.take() {
             Some(existing) => format!("{existing}; colloquial negation -ش"),
             None => "Colloquial Arabic negation enclitic -ش".to_string(),
@@ -229,7 +256,7 @@ fn analyze_classical_stacked(
         }
     }
 
-    let stems = pack.lookup_arabic_stems(body)?;
+    let stems = pack.lookup_arabic_stems(body, |_| true)?;
     if stems.is_empty() {
         return Ok(results);
     }
@@ -304,8 +331,6 @@ fn analyze_classical_stacked(
 
         let (clean_lemma, clean_lemma_unvoc) = clean_camel_lemma(&stem.lemma, stem.pos);
         results.push(CandidateParse {
-            rank: 0,
-            language: Language::Ar,
             score: 0.72,
             lemma: clean_lemma,
             lemma_unvocalized: Some(clean_lemma_unvoc),
@@ -326,8 +351,7 @@ fn analyze_classical_stacked(
             notes: Some(
                 "Classical Arabic stacked proclitics + double-object enclitics".to_string(),
             ),
-            etymology: None,
-            literary_examples: Vec::new(),
+            ..CandidateParse::base(Language::Ar, Evidence::Conjectured, stem.origin())
         });
     }
 
@@ -555,39 +579,36 @@ fn build_arabic_parse(
         tags.retain(|t| t != "PRS");
     }
 
-    // 5. Composite scoring:
-    // - Lexicon log-frequency
-    // - Exact unvocalized orthographic match bonus (preserves hamza أ/إ/آ and ى!)
-    // - Simplicity preference (whole-stem parses beat spurious proclitic/suffix splits)
-    let reconstructed_unvoc = format!(
-        "{}{}{}",
-        strip_arabic_diacritics(&pref.vocalized),
-        strip_arabic_diacritics(&stem.vocalized),
+    // 5. Score: how likely this reading is, before any context.
+    // Ta marbuta is written as an open ta once a suffix letter follows it.
+    let stem_vocalized = match stem.vocalized.strip_suffix('ة') {
+        Some(open) if suff.surface_norm.starts_with(char::is_alphabetic) => format!("{open}ت"),
+        _ => stem.vocalized.clone(),
+    };
+    let written_prefix = if is_lil_assimilation {
+        "لل".to_string()
+    } else {
+        strip_arabic_diacritics(&pref.vocalized).replace('#', "")
+    };
+    let expected_spelling = format!(
+        "{written_prefix}{}{}",
+        strip_arabic_diacritics(&stem_vocalized),
         strip_arabic_diacritics(&suff.vocalized)
     );
-    let exact_ortho_bonus = if reconstructed_unvoc == unvoc_exact {
-        0.35
-    } else {
-        0.0
-    };
-
-    let freq_term = ((stem.log_freq + 10.0) / 16.0).clamp(0.0, 0.40);
-    let affix_count = morphemes
+    let cost = spelling_cost(&expected_spelling, unvoc_exact)
+        + morphemes
+            .iter()
+            .map(|m| affix_cost(m, clean_lemma_unvoc.ends_with('ة')))
+            .sum::<f32>()
+        + feature_cost(&tags);
+    // Log-probabilities run from about -3 to -15, so this keeps scores apart without
+    // reaching either bound for ordinary words.
+    let score = (1.0 + (stem.log_freq - cost) / 40.0).clamp(0.02, 0.99);
+    let has_affix = pref
+        .morphemes
         .iter()
-        .filter(|m| {
-            matches!(
-                m.morpheme_type,
-                MorphemeType::Proclitic
-                    | MorphemeType::Prefix
-                    | MorphemeType::Suffix
-                    | MorphemeType::Enclitic
-            )
-        })
-        .count();
-    let simplicity = -0.06 * (affix_count as f32);
-    let root_bonus = if stem.root.is_some() { 0.05 } else { 0.0 };
-    let score = (0.45 + freq_term + exact_ortho_bonus + stem.score_prior + root_bonus + simplicity)
-        .clamp(0.05, 1.0);
+        .chain(&suff.morphemes)
+        .any(|m| m.surface != "(null)" && !m.surface.is_empty());
 
     let notes = if stem.is_broken_plural {
         Some("Broken plural".to_string())
@@ -595,9 +616,18 @@ fn build_arabic_parse(
         None
     };
 
+    let evidence = if has_affix {
+        Evidence::Derived
+    } else {
+        Evidence::Attested
+    };
+    let vocalized = write_out_article(&format!(
+        "{}{stem_vocalized}{}",
+        pref.vocalized, suff.vocalized
+    ));
+
     CandidateParse {
-        rank: 0,
-        language: Language::Ar,
+        vocalized: Some(vocalized),
         score,
         lemma: clean_lemma,
         lemma_unvocalized: Some(clean_lemma_unvoc),
@@ -608,21 +638,114 @@ fn build_arabic_parse(
         morphemes,
         unimorph_tags: tags,
         notes,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..CandidateParse::base(Language::Ar, evidence, stem.origin())
     }
+}
+
+// Costs are in natural-log units, the same scale as `lemmas.log_freq`: a cost of 2.3 makes a
+// reading ten times less likely. They were set on half of the UD Arabic-PUD sentences and
+// checked on the other half (`SPEC.md §4.2`).
+
+/// How badly the typed letters fit the spelling a reading implies.
+fn spelling_cost(expected: &str, typed: &str) -> f32 {
+    if expected.chars().count() != typed.chars().count() {
+        return 3.0;
+    }
+    expected
+        .chars()
+        .zip(typed.chars())
+        .map(|pair| match pair {
+            (e, t) if e == t || (e == '\u{0671}' && t == 'ا') => 0.0,
+            // Common in everyday typing: hamza left off, dots of ة and ي left off or added.
+            ('أ' | 'إ' | 'آ', 'ا') => 1.0,
+            ('ة', 'ه') | ('ى', 'ي') => 2.0,
+            // The writer typed a letter that this reading does not have.
+            _ => 6.0,
+        })
+        .sum()
+}
+
+/// `lemma_has_ta`: the dictionary form itself ends in ة, as `مُقَدِّمَة` "introduction" does. Then
+/// the ending is part of the word, not a feminine form of another one, and costs less.
+fn affix_cost(m: &Morpheme, lemma_has_ta: bool) -> f32 {
+    match (m.morpheme_type, m.surface.as_str()) {
+        (MorphemeType::Proclitic, "ال") => 0.7,
+        (MorphemeType::Proclitic, "ل") if m.gloss.starts_with("DEF") => 0.7,
+        (MorphemeType::Proclitic, "أ") => 8.0, // question particle: rare in prose
+        (MorphemeType::Proclitic, "ف") => 4.0,
+        (MorphemeType::Proclitic, "س") => 3.0,
+        (MorphemeType::Proclitic, _) => 2.5,
+        (MorphemeType::Enclitic, _) => 2.5,
+        (MorphemeType::Prefix, _) => 1.0,
+        (MorphemeType::Suffix, "ة") if lemma_has_ta => 0.7,
+        (MorphemeType::Suffix, _) => 1.4,
+        _ => 0.0,
+    }
+}
+
+/// Verb forms and numbers that are rare in expository prose.
+fn feature_cost(tags: &[String]) -> f32 {
+    tags.iter()
+        .map(|t| match t.as_str() {
+            "IMP" => 4.0,
+            "PASS" | "1" | "2" => 2.0,
+            "DU" => 1.5,
+            _ => 0.0,
+        })
+        .sum()
+}
+
+/// CAMeL writes `#` after the article. Remove it and double a following sun letter, as
+/// vocalized text does (`ٱل#شَمْسُ` -> `ٱلشَّمْسُ`).
+fn write_out_article(vocalized: &str) -> String {
+    let mut out = String::with_capacity(vocalized.len());
+    let mut chars = vocalized.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '#' {
+            out.push(ch);
+            continue;
+        }
+        if let Some(next) = chars.next() {
+            out.push(next);
+            if is_sun_letter(next) && !chars.as_str().starts_with('\u{0651}') {
+                out.push('\u{0651}');
+            }
+        }
+    }
+    out
 }
 
 /// Strip CAMeL verb stem-vowel annotations (e.g. `كَتَب-ُ` -> `كَتَبَ`, unvocalized `كتب`).
 fn clean_camel_lemma(raw_lemma: &str, pos: PartOfSpeech) -> (String, String) {
-    let base = raw_lemma.split('-').next().unwrap_or(raw_lemma).trim();
+    // CAMeL numbers homographs (`أَحَد_1`) and marks a verb's stem vowel (`كَتَب-ُ`).
+    let base = raw_lemma
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(raw_lemma)
+        .trim();
     let mut vocalized = base.to_string();
     // Form I/derived Arabic verb citation forms end with final fatha when stripped of CAMeL `-u/-a/-i`.
-    if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && !vocalized.ends_with('\u{064E}') {
+    // دَعَا and رَمَى end in a long vowel and take none.
+    let takes_fatha = !vocalized.ends_with(['\u{064E}', 'ا', 'ى']);
+    if pos == PartOfSpeech::Verb && raw_lemma.contains('-') && takes_fatha {
         vocalized.push('\u{064E}');
     }
     let unvoc = normalize_arabic(&vocalized);
     (vocalized, unvoc)
+}
+
+/// A noun or adjective pattern as readings show it.
+pub(crate) fn written_pattern(raw: &str) -> String {
+    canonicalize_arabic_pattern(raw, "", &[], PartOfSpeech::Noun)
+}
+
+/// A verb entry as readings show it: `كَتَب-ُ` -> `كَتَبَ`.
+pub(crate) fn written_verb(raw: &str) -> String {
+    let mut past = clean_camel_lemma(raw, PartOfSpeech::Verb).0;
+    if !past.ends_with(['\u{064E}', 'ا', 'ى']) {
+        past.push('\u{064E}');
+    }
+    past
 }
 
 /// Canonicalize CAMeL Arabic wazn templates into standard fully-vocalized Arabic patterns:
@@ -657,7 +780,9 @@ fn canonicalize_arabic_pattern(
         }
     }
 
-    let chars: Vec<char> = raw_pattern.chars().collect();
+    // The pack keeps endings apart: مَفْعَل+َة is written مَفْعَلَة.
+    let joined = raw_pattern.replace(['+', '-'], "").replace("اَ", "ا");
+    let chars: Vec<char> = joined.chars().collect();
     let mut out = String::with_capacity(raw_pattern.len() + 6);
     for (i, &ch) in chars.iter().enumerate() {
         // Insert implicit fatha before long alif (`ا`) if preceded by an unvoweled consonant.

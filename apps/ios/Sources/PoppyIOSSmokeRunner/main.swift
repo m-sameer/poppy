@@ -71,18 +71,18 @@ func representativeCases() -> [(language: Language, surface: String, context: St
 // MARK: - Smoke test
 
 func runAllTests() throws {
-    // 1. Engine loads all 12 packs and every representative query resolves to its oracle lemma.
+    // 1. Engine loads all 5 packs and every representative query resolves to its oracle lemma.
     let bridge = try MorphEngineBridge(packsDir: packsDir)
     let packs = bridge.loadedPacks()
     let loadedLanguages = Set(packs.map(\.language))
-    let expectedLanguages: Set<Language> = [.de, .en, .ar, .fa, .ur, .he, .sd, .hi, .bn, .pa, .tr, .az]
+    let expectedLanguages: Set<Language> = [.de, .en, .ar, .fa, .ur]
     assertCheck(loadedLanguages == expectedLanguages,
-                "Expected engine to load all 12 packs; loaded \(loadedLanguages.map(LanguageMapper.code).sorted().joined(separator: ", "))")
+                "Expected engine to load all 5 packs; loaded \(loadedLanguages.map(LanguageMapper.code).sorted().joined(separator: ", "))")
 
     let reps = representativeCases()
     let repLangs = Set(reps.map(\.language))
     assertCheck(repLangs == expectedLanguages,
-                "Golden oracle must cover all 12 languages; missing \(expectedLanguages.subtracting(repLangs).map(LanguageMapper.code).sorted().joined(separator: ", "))")
+                "Golden oracle must cover all 5 languages; missing \(expectedLanguages.subtracting(repLangs).map(LanguageMapper.code).sorted().joined(separator: ", "))")
 
     var perLang: [String: (surface: String, context: String?, expectedLemma: String?)] = [:]
     for r in reps {
@@ -124,7 +124,7 @@ func runAllTests() throws {
             exit(1)
         }
     }
-    assertCheck(analyzed == 12, "Expected to analyze 12 languages, analyzed \(analyzed)")
+    assertCheck(analyzed == 5, "Expected to analyze 5 languages, analyzed \(analyzed)")
 
     // 2. Typed MorphError.PackNotFound surfaces for an invalid packs directory (AGENTS.md §6.3).
     var gotPackNotFound = false
@@ -138,26 +138,20 @@ func runAllTests() throws {
     }
     assertCheck(gotPackNotFound, "Expected MorphError.PackNotFound for invalid packsDir")
 
-    // 3. Hard-rule line-height mapping (AGENTS.md §6.2): ur 1.6; ar fa sd hi bn pa 1.35; rest 1.15.
-    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ur) == 1.6, "ur line-height must be 1.6")
-    for rtlLang in [Language.ar, .fa, .sd, .hi, .bn, .pa] {
-        assertCheck(BiDiFormatting.lineHeightMultiplier(for: rtlLang) == 1.35, "\(LanguageMapper.code(for: rtlLang)) line-height must be 1.35")
-    }
-    for restLang in [Language.de, .en, .he, .tr, .az] {
-        assertCheck(BiDiFormatting.lineHeightMultiplier(for: restLang) == 1.15, "\(LanguageMapper.code(for: restLang)) line-height must be 1.15")
+    // 3. Hard-rule line-height mapping (SPEC.md §8.3): ur 2.7; fa 2.4; ar 1.76; rest 1.2.
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ur) == 2.7, "ur line-height must be 2.7")
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .fa) == 2.4, "fa line-height must be 2.4")
+    assertCheck(BiDiFormatting.lineHeightMultiplier(for: .ar) == 1.76, "ar line-height must be 1.76")
+    for restLang in [Language.de, .en] {
+        assertCheck(BiDiFormatting.lineHeightMultiplier(for: restLang) == 1.2, "\(LanguageMapper.code(for: restLang)) line-height must be 1.2")
     }
 
     // 4. Layout direction + mandatory U+2068..U+2069 isolation on every chip surface.
     assertCheck(BiDiFormatting.layoutDirection(for: .de) == .leftToRight, "de must be LTR")
     assertCheck(BiDiFormatting.layoutDirection(for: .ar) == .rightToLeft, "ar must be RTL")
     assertCheck(BiDiFormatting.layoutDirection(for: .ur) == .rightToLeft, "ur must be RTL")
-    assertCheck(BiDiFormatting.layoutDirection(for: .sd) == .rightToLeft, "sd must be RTL")
     assertCheck(!BiDiFormatting.isRTL(.de), "de must be LTR (isRTL)")
     assertCheck(BiDiFormatting.isRTL(.fa), "fa must be RTL (isRTL)")
-
-    // Punjabi is dual-script and surface-aware.
-    assertCheck(!BiDiFormatting.isRTL(.pa, surface: "ਰੰਗ"), "Gurmukhi Punjabi is LTR")
-    assertCheck(BiDiFormatting.isRTL(.pa, surface: "رنگ"), "Perso-Arabic Punjabi is RTL")
 
     // Run a real parse and confirm every resulting chip carries FSI/PDI isolation.
     guard let deSurface = perLang["de"]?.surface,
@@ -173,8 +167,8 @@ func runAllTests() throws {
                     "Every DE chip must be wrapped in U+2068..U+2069, got: \(formatted)")
     }
 
-    print("[PASS] Poppy iOS smoke suite: 12/12 languages analyzed offline (lemmas matched oracle), "
-        + "typed MorphError.PackNotFound, line-height 1.6/1.35/1.15, LTR/RTL + Punjabi surface-aware, "
+    print("[PASS] Poppy iOS smoke suite: 5/5 languages analyzed offline (lemmas matched oracle), "
+        + "typed MorphError.PackNotFound, line-height 2.7/2.4/1.76/1.2, LTR/RTL, "
         + "FSI/PDI isolation OK")
 }
 

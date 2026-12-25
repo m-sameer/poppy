@@ -11,8 +11,10 @@
 use crate::normalize::normalize_urdu;
 use crate::pack::{LemmaRow, LoadedPack, MorphFormRow, RawMorphemeJson};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, Origin, PartOfSpeech,
+    TextSpan,
 };
+use crate::vowels::{compare_romanized, compare_vocalized};
 
 /// Closed-class Urdu postpositions & auxiliaries for conservative Nastaliq space-omission splitting.
 const UR_CLITIC_PARTICLES: &[(&str, &str, &str)] = &[
@@ -60,7 +62,7 @@ pub fn analyze(
     }
 
     // 2. Explicit kasra ezafe construction (e.g. وزیرِاعظم, قابلِتوجہ)
-    if norm_kasra.contains('\u{0650}') {
+    if norm_kasra.contains('\u{0650}') && !kasra_is_lexical(surface, &direct_rows) {
         parses.extend(analyze_ezafe(pack, &norm_kasra, &direct_rows)?);
     }
 
@@ -81,6 +83,18 @@ pub fn analyze(
     Ok(parses)
 }
 
+/// True when the typed kasra is a vowel inside a listed word (`عِلْم`), not ezafe.
+fn kasra_is_lexical(surface: &str, direct_rows: &[MorphFormRow]) -> bool {
+    direct_rows.iter().any(|row| {
+        let fit = match (&row.vocalized, &row.translit) {
+            (Some(vocalized), _) => compare_vocalized(surface, vocalized),
+            (None, Some(translit)) => compare_romanized(surface, translit),
+            (None, None) => return false,
+        };
+        fit.agreements > 0 && fit.conflicts == 0 && !row.lemma.contains('\u{0650}')
+    })
+}
+
 fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> Result<CandidateParse, MorphError> {
     let tags: Vec<String> = row
         .unimorph_tags
@@ -89,7 +103,8 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> Result<CandidateParse
         .map(str::to_string)
         .collect();
 
-    let morphemes = if row.morphemes_json.is_empty() || row.morphemes_json == "[]" {
+    let stored = row.stored_morphemes()?;
+    let morphemes = if stored.is_empty() {
         vec![Morpheme {
             morpheme_type: MorphemeType::Stem,
             surface: norm.to_string(),
@@ -100,31 +115,25 @@ fn parse_from_morph_row(norm: &str, row: &MorphFormRow) -> Result<CandidateParse
             features: tags.clone(),
         }]
     } else {
-        let raw_list: Vec<RawMorphemeJson> =
-            serde_json::from_str(&row.morphemes_json).map_err(|e| MorphError::Internal {
-                message: format!("invalid Urdu morphemes_json: {e}"),
-            })?;
-        materialize_morphemes(norm, &raw_list, &row.lemma)
+        materialize_morphemes(norm, &stored, &row.lemma)
     };
 
     let freq_term = ((row.log_freq + 10.0) / 10.0).clamp(0.05, 1.0);
-    let score = (0.52 + 0.25 * freq_term + 0.15 * row.score_prior).clamp(0.1, 0.92);
+    // A word is more likely its own headword than a rare plural of another one
+    // (`کتاب` "book", not the plural of `کاتب` "writer").
+    let headword_bonus = if row.lemma == norm { 0.04 } else { 0.0 };
+    let score =
+        (0.52 + 0.25 * freq_term + 0.15 * row.score_prior + headword_bonus).clamp(0.1, 0.92);
 
     Ok(CandidateParse {
-        rank: 0,
-        language: Language::Ur,
         score,
         lemma: row.lemma.clone(),
         lemma_unvocalized: row.lemma_unvocalized.clone(),
         pos: row.pos,
         gloss: row.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags: tags,
-        notes: None,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..row.parse_base(Language::Ur, Evidence::Attested)
     })
 }
 
@@ -139,13 +148,16 @@ fn analyze_ezafe(
     };
     let left = left_raw.trim();
     let right = right_raw.trim().trim_matches('\u{0650}');
-    if left.is_empty() || right.is_empty() {
+    // A single letter is never an ezafe head or dependent: there the kasra is a vowel.
+    if left.chars().count() < 2 || right.chars().count() < 2 {
         return Ok(out);
     }
 
     let left_lemma = lookup_stem_lemma(pack, left)?;
     let right_lemma = lookup_stem_lemma(pack, right)?;
-    if left_lemma.is_none() && right_lemma.is_none() {
+    // When the whole word is listed, only two listed parts are enough to suggest ezafe.
+    let listed_parts = left_lemma.is_some() as u8 + right_lemma.is_some() as u8;
+    if listed_parts < if direct_rows.is_empty() { 1 } else { 2 } {
         return Ok(out);
     }
 
@@ -233,41 +245,49 @@ fn analyze_ezafe(
         .map(|r| r.gloss.clone())
         .unwrap_or_else(|| format!("{left_gloss} of {right_gloss}"));
 
+    let (evidence, origin) = match direct_rows.first() {
+        Some(row) => (Evidence::Attested, row.origin()),
+        None => (
+            if left_lemma.is_some() && right_lemma.is_some() {
+                Evidence::Derived
+            } else {
+                Evidence::Conjectured
+            },
+            Origin {
+                lemma_id: None,
+                source_mask: [&left_lemma, &right_lemma]
+                    .into_iter()
+                    .flatten()
+                    .fold(0, |mask, lemma| mask | lemma.source_mask),
+            },
+        ),
+    };
+
     // Emit compound ezafe lemma (e.g. وزیرِاعظم, قابلِتوجہ)
     out.push(CandidateParse {
-        rank: 0,
-        language: Language::Ur,
         score: 0.96,
         lemma: norm_kasra.to_string(),
         lemma_unvocalized: Some(format!("{left}{right}")),
         pos,
         gloss: compound_gloss,
-        root: None,
-        pattern: None,
         morphemes: morphemes.clone(),
         unimorph_tags: tags.clone(),
         notes: Some("Ezafe construction".to_string()),
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..CandidateParse::base(Language::Ur, evidence, origin)
     });
 
     // Also emit under the head lemma (e.g. وزیر, قابل)
     if let Some(ll) = left_lemma {
         out.push(CandidateParse {
-            rank: 0,
-            language: Language::Ur,
             score: 0.90,
             lemma: ll.lemma.clone(),
             lemma_unvocalized: ll.lemma_unvocalized.clone(),
             pos,
             gloss: ll.gloss.clone(),
-            root: None,
-            pattern: None,
             morphemes,
             unimorph_tags: tags,
             notes: Some(format!("Ezafe head ({left} + ِ + {right})")),
-            etymology: None,
-            literary_examples: Vec::new(),
+            ..ll.parse_base(Language::Ur, Evidence::Derived)
         });
     }
 
@@ -326,39 +346,40 @@ fn analyze_productive(
                                     short_gloss(&base_verb.gloss, &base_verb.lemma)
                                 )
                             });
+                    let listed = direct_rows.iter().find(|r| r.pos == PartOfSpeech::Verb);
+                    let (evidence, origin) = match listed {
+                        Some(row) => (Evidence::Attested, row.origin()),
+                        None => (
+                            Evidence::Derived,
+                            Origin {
+                                lemma_id: None,
+                                source_mask: base_verb.source_mask,
+                            },
+                        ),
+                    };
                     out.push(CandidateParse {
-                        rank: 0,
-                        language: Language::Ur,
                         score: 0.95,
                         lemma: norm.to_string(),
                         lemma_unvocalized: Some(norm.to_string()),
                         pos: PartOfSpeech::Verb,
                         gloss: caus_gloss,
-                        root: None,
-                        pattern: None,
                         morphemes: morphemes.clone(),
                         unimorph_tags: tags.clone(),
                         notes: Some(format!("Causative of {}", base_verb.lemma)),
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..CandidateParse::base(Language::Ur, evidence, origin)
                     });
 
                     // Emit base verb lemma (e.g. سمجھنا)
                     out.push(CandidateParse {
-                        rank: 0,
-                        language: Language::Ur,
                         score: 0.90,
                         lemma: base_verb.lemma.clone(),
                         lemma_unvocalized: base_verb.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Verb,
                         gloss: base_verb.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: tags,
                         notes: Some("Causative derivation".to_string()),
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..base_verb.parse_base(Language::Ur, Evidence::Derived)
                     });
                 }
             }
@@ -399,20 +420,15 @@ fn analyze_productive(
                         ),
                     ];
                     out.push(CandidateParse {
-                        rank: 0,
-                        language: Language::Ur,
                         score: 0.96,
                         lemma: dl.lemma.clone(),
                         lemma_unvocalized: dl.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Noun,
                         gloss: dl.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: vec!["N".into(), "PL".into(), "OBL".into()],
                         notes: Some(format!("Derived from {} + -ی + -وں", bl.lemma)),
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..dl.parse_base(Language::Ur, Evidence::Derived)
                     });
                 }
             }
@@ -442,20 +458,14 @@ fn analyze_productive(
                         ),
                     ];
                     out.push(CandidateParse {
-                        rank: 0,
-                        language: Language::Ur,
                         score: 0.93,
                         lemma: lemma.lemma.clone(),
                         lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Noun,
                         gloss: lemma.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: vec!["N".into(), "MASC".into(), "PL".into(), "OBL".into()],
-                        notes: None,
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..lemma.parse_base(Language::Ur, Evidence::Derived)
                     });
                 }
             } else if let Some(lemma) = lookup_stem_lemma(pack, before_on)? {
@@ -492,20 +502,14 @@ fn analyze_productive(
                     tags.push("PL".into());
                     tags.push("OBL".into());
                     out.push(CandidateParse {
-                        rank: 0,
-                        language: Language::Ur,
                         score: 0.92,
                         lemma: lemma.lemma.clone(),
                         lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                         pos: PartOfSpeech::Noun,
                         gloss: lemma.gloss.clone(),
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: tags,
-                        notes: None,
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..lemma.parse_base(Language::Ur, Evidence::Derived)
                     });
                 }
             }
@@ -551,20 +555,14 @@ fn analyze_productive(
                             ),
                         ];
                         out.push(CandidateParse {
-                            rank: 0,
-                            language: Language::Ur,
                             score: 0.94,
                             lemma: verb.lemma.clone(),
                             lemma_unvocalized: verb.lemma_unvocalized.clone(),
                             pos: PartOfSpeech::Verb,
                             gloss: verb.gloss.clone(),
-                            root: None,
-                            pattern: None,
                             morphemes,
                             unimorph_tags: extra_tags.iter().map(|s| (*s).to_string()).collect(),
-                            notes: None,
-                            etymology: None,
-                            literary_examples: Vec::new(),
+                            ..verb.parse_base(Language::Ur, Evidence::Derived)
                         });
                     }
                 }
@@ -636,22 +634,17 @@ fn analyze_nastaliq_split(
 
                 emitted_lemmas.insert(lf.lemma.clone());
                 out.push(CandidateParse {
-                    etymology: None,
-                    literary_examples: Vec::new(),
-                    rank: 0,
-                    language: Language::Ur,
                     score: 0.93,
                     lemma: lf.lemma.clone(),
                     lemma_unvocalized: lf.lemma_unvocalized.clone(),
                     pos: lf.pos,
                     gloss: lf.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: tags,
                     notes: Some(format!(
                         "Nastaliq space-omission split ({left} + {particle})"
                     )),
+                    ..lf.parse_base(Language::Ur, Evidence::Conjectured)
                 });
             }
         }
@@ -687,22 +680,17 @@ fn analyze_nastaliq_split(
                     ),
                 ];
                 out.push(CandidateParse {
-                    etymology: None,
-                    literary_examples: Vec::new(),
-                    rank: 0,
-                    language: Language::Ur,
                     score: 0.88,
                     lemma: lemma.lemma.clone(),
                     lemma_unvocalized: lemma.lemma_unvocalized.clone(),
                     pos: lemma.pos,
                     gloss: lemma.gloss.clone(),
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: tags,
                     notes: Some(format!(
                         "Nastaliq space-omission split ({left} + {particle})"
                     )),
+                    ..lemma.parse_base(Language::Ur, Evidence::Conjectured)
                 });
             }
         }

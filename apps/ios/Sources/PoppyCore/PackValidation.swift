@@ -52,7 +52,7 @@ public enum PackValidationError: Error, Equatable, CustomStringConvertible {
 /// morphological analysis — only parsing and schema checks, so it is fully unit-testable on the host.
 public enum PackValidator {
     /// The two manifest schema versions Poppy's engine understands (`SPEC.md §5` / pack `manifest.json`).
-    public static let supportedSchemaVersions = ["1.0.0", "1.1.0"]
+    public static let supportedSchemaVersions = ["1.0.0", "1.1.0", "1.2.0"]
 
     /// Validates raw `manifest.json` bytes and returns the decoded manifest.
     /// Throws a typed `PackValidationError` on any problem (never returns a best-guess default).

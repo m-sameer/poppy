@@ -1,10 +1,10 @@
 {
   "lang": "ar",
   "pack_version": "0.1.0",
-  "schema_version": "1.1.0",
-  "built_at": "2026-12-20T14:07:45Z",
-  "total_bytes": 23835940,
-  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
+  "schema_version": "1.2.0",
+  "built_at": "2026-12-25T16:43:52Z",
+  "total_bytes": 40263111,
+  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
       "id": "camel-morph-msa-v1.0",
@@ -45,16 +45,56 @@
       "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
       "sha256": "b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3",
       "size_bytes": 72370936
+    },
+    {
+      "id": "classical-arabic",
+      "name": "Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
+      "url": "https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+      "pinned_ref": "c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
+      "license": "GPL-3.0",
+      "attribution": "Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
+      "sha256": "cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
+      "size_bytes": 47673651
+    },
+    {
+      "id": "tashkeela-fadel-train",
+      "name": "Tashkeela diacritization benchmark (train)",
+      "url": "https://raw.githubusercontent.com/AliOsm/arabic-text-diacritization/e083579c03e489936200b69d792fd426bb576743/dataset/train.txt",
+      "pinned_ref": "e083579c03e489936200b69d792fd426bb576743",
+      "license": "MIT (benchmark); GPL-2.0 (Tashkeela corpus)",
+      "attribution": "Fadel et al. 2019, from the Tashkeela corpus (Zerrouki and Balla 2017)",
+      "sha256": "f8ce279b6788f6a4fd756075a087616c36d7803de46e48938e81c7d79cfcfcb5",
+      "size_bytes": 34263924
+    },
+    {
+      "id": "quranic-treebank",
+      "name": "Extended Quranic Treebank",
+      "url": "https://raw.githubusercontent.com/NoorBayan/Quranic/e791af79b8e4f853610da455b87442cedec49118/corpus/Quranic.rar",
+      "pinned_ref": "e791af79b8e4f853610da455b87442cedec49118",
+      "license": "MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
+      "attribution": "NoorBayan, Extended Quranic Treebank; builds on the Quranic Arabic Corpus (Kais Dukes)",
+      "sha256": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813",
+      "size_bytes": 4120767
+    },
+    {
+      "id": "kaikki-en",
+      "name": "Kaikki.org English Wiktionary (wiktextract)",
+      "url": "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz",
+      "pinned_ref": "kaikki.org-rolling-2026",
+      "license": "CC BY-SA 4.0 / GFDL",
+      "attribution": "Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
+      "sha256": "4d03b6cba283744756c57ff661c2c6cbfe34fcf8ff513a966576cf7d97e91a99",
+      "size_bytes": 534186395
     }
   ],
   "files": {
     "LICENSE-ar.txt": {
-      "size_bytes": 2006,
-      "sha256": "972526cc8e87528168e244b36d37db0cc3abb7e076360f02c4b2c84e49b99e41"
+      "size_bytes": 3893,
+      "sha256": "031729a73df9a1017b4ffdc4d9e703ecc5feb25e0b0d294d8ca080732850efb0"
     },
     "lexicon.db": {
-      "size_bytes": 23482368,
-      "sha256": "c029b7778eaada2bdbb8639a41216f5b014930d30bb2b26ee7d4e0861f152162"
+      "size_bytes": 32145408,
+      "sha256": "71cd8ddd9a85637f668fa6fc6e591b8c795311f4ea75e169bdcfc5681e169c11"
     },
     "stems.fst": {
       "size_bytes": 285020,
@@ -63,6 +103,20 @@
     "surface.fst": {
       "size_bytes": 66546,
       "sha256": "f38ead26c4cd2ce0afcbd222e6b8689d87ccf30ed3d23caee8f48847d41a03b1"
+    },
+    "syntax.bin": {
+      "size_bytes": 961274,
+      "sha256": "eb712667ded38d9986b9be77592ef64c6decdff3062dbe5748b08a12d7ece7bb"
+    },
+    "vocalize.bin": {
+      "size_bytes": 6800970,
+      "sha256": "f07b1ceff69e908192fa879cce1a3bd2cc9e7d4e68b042bd6f477efb75347e70"
     }
+  },
+  "counts": {
+    "lemmas": 36753,
+    "morph_forms": 25000,
+    "etymologies": 9268,
+    "literary_examples": 5394
   }
 }

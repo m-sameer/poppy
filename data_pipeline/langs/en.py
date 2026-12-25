@@ -13,6 +13,7 @@ import gzip
 import json
 import math
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,7 +24,9 @@ from data_pipeline.common.download import (
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
+from data_pipeline.common.morph_json import compact_morphemes
 from data_pipeline.common.pack_io import write_pack_license_and_manifest
+from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
@@ -31,6 +34,8 @@ from data_pipeline.common.unimorph_map import (
     map_wiktionary_pos,
     normalize_unimorph_tags,
 )
+from data_pipeline.syntax.download import treebank_specs
+from data_pipeline.syntax.stage import stage_syntax
 
 PACK_VERSION = "0.1.0"
 
@@ -55,9 +60,26 @@ EN_DATASETS = [
         attribution="Wiktionary contributors via Kaikki.org (Tatu Ylonen, wiktextract)",
         pinned_ref="kaikki.org-rolling-2026",
     ),
+    # Trained the committed sentence-link parser (data_pipeline/syntax/). Last, because the position
+    # of a dataset is its bit in source masks.
+    *treebank_specs("en"),
 ]
 
 VALID_EN_WORD_RE = re.compile(r"^[A-Za-z][A-Za-z'-]{0,35}$")
+
+# Classes that the pack does not tell apart.
+TREEBANK_CLASSES = {"AUX": "VERB", "SCONJ": "CONJ", "CCONJ": "CONJ"}
+
+# Wiktionary's labels on inflected words -> UniMorph, in the order UniMorph writes them.
+FORM_LABELS = [
+    ("present", "PRS"),
+    ("past", "PST"),
+    ("first-person", "1"),
+    ("second-person", "2"),
+    ("third-person", "3"),
+    ("singular", "SG"),
+    ("plural", "PL"),
+]
 
 POS_TO_CODE = {
     "NOUN": 1,
@@ -119,6 +141,43 @@ def _is_form_of_only(entry: dict) -> bool:
         if not s.get("form_of") and not s.get("alt_of"):
             return False
     return True
+
+
+def _treebank_words(path: Path) -> dict[str, tuple[str, str]]:
+    """Words seen more than once in the training split of the English treebank, each with the
+    base word and class it has most often there: saw -> (see, VERB)."""
+    counts: dict[str, Counter[tuple[str, str]]] = {}
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            fields = line.split("\t")
+            if len(fields) == 10 and fields[0].isdigit():
+                upos = TREEBANK_CLASSES.get(fields[3], fields[3])
+                counts.setdefault(fields[1].lower(), Counter())[fields[2].lower(), upos] += 1
+    return {word: c.most_common(1)[0][0] for word, c in counts.items() if c.total() > 1}
+
+
+def _has_own_meaning(entry: dict, upos: str) -> bool:
+    """Whether an entry that opens with "plural of ..." or "comparative of ..." is also a word of
+    its own: people, better, times. Verb forms are not: the further senses of "is" and "could"
+    are uses of "be" and "can"."""
+    return upos != "VERB" and any(
+        sense.get("glosses") and not sense.get("form_of") and not SKIP_SENSE_TAGS & set(sense.get("tags") or [])
+        for sense in entry.get("senses") or []
+    )
+
+
+def _inflected_form(entry: dict, upos: str) -> tuple[str, list[str]] | None:
+    """Base word and tags of an entry that only inflects another word: these -> this, plural."""
+    for sense in entry.get("senses") or []:
+        base = ((sense.get("form_of") or [{}])[0].get("word") or "").lower()
+        labels = set(sense.get("tags") or [])
+        # chicken "plural of chick" is dialect, sheet for a ruder word a euphemism
+        if not VALID_EN_WORD_RE.match(base) or labels & (SKIP_SENSE_TAGS | {"slang", "euphemistic"}):
+            continue
+        tags = _default_tags_for_pos(upos)[:1]
+        tags += [tag for label, tag in FORM_LABELS if label in labels]
+        return base, tags
+    return None
 
 
 def _is_only_archaic_or_rare(entry: dict) -> bool:
@@ -298,6 +357,15 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # Candidate tuple: (richness_score, word, upos, gloss, log_freq, extra_forms)
     candidates: dict[tuple[str, str], tuple[float, str, str, str, float, list[tuple[str, list[str], float]]]] = {}
 
+    # Wiktionary's short entries for everyday words (because, also, their) rank low by richness,
+    # so words the treebank attests are kept whatever their rank.
+    everyday = _treebank_words(downloaded["ud-en-ewt-train"].path)
+    inflected: list[tuple[str, str, str, list[str]]] = []  # surface, base, class, tags
+    only_forms: set[tuple[str, str]] = set()
+    usual_words: set[tuple[str, str]] = set()
+    base_words = set(everyday.values())
+    sense_counts: dict[tuple[str, str], int] = {}
+
     with gzip.open(downloaded["kaikki-en"].path, "rt", encoding="utf-8") as f:
         for line in f:
             if not line.strip():
@@ -315,9 +383,18 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             upos = map_wiktionary_pos(entry.get("pos") or "")
             if upos not in ALLOWED_POS:
                 continue
-            if _is_form_of_only(entry):
-                continue
-            if _is_only_archaic_or_rare(entry):
+            leads_with_form = bool((entry.get("senses") or [{}])[0].get("form_of"))
+            if _is_form_of_only(entry) or (word in everyday and leads_with_form):
+                # UniMorph covers nouns and regular verbs; am and these are only here.
+                form = _inflected_form(entry, upos) if word in everyday else None
+                if form:
+                    inflected.append((word, form[0], upos, form[1]))
+                is_spelling = any("standard" in (s.get("tags") or []) for s in entry.get("senses") or [])
+                if not (word in everyday and (is_spelling or _has_own_meaning(entry, upos))):  # favorite
+                    if form:
+                        only_forms.add((word, upos))
+                    continue
+            elif _is_only_archaic_or_rare(entry):
                 continue
 
             gloss = _extract_gloss(entry)
@@ -325,8 +402,12 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 continue
 
             key = (word, upos)
-            if key in candidates:
+            # The first entry of a spelling stands for it, unless an everyday word has a far fuller
+            # one: "duck" is the bird before it is a cave passage.
+            is_fuller = key in base_words and len(entry["senses"]) >= 4 * sense_counts.get(key, 0)
+            if key in candidates and not is_fuller:
                 continue
+            sense_counts[key] = len(entry["senses"])
 
             in_um = word in unimorph_lemmas
             is_irreg = word in irregular_lemmas
@@ -334,7 +415,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             has_sounds = 1.0 if entry.get("sounds") else 0.0
             has_etym = 1.0 if entry.get("etymology_text") else 0.0
             has_trans = 1.0 if entry.get("translations") else 0.0
-            richness = (
+            richness = (100.0 if word in everyday else 0.0) + (
                 min(6.0, math.log1p(n_senses) * 2.0)
                 + (2.5 if has_trans else 0.0)
                 + (1.5 if has_sounds else 0.0)
@@ -347,6 +428,10 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 -7.5 + (1.5 if in_um else 0.0) + min(3.5, math.log1p(n_senses)),
                 3,
             )
+
+            base, usual = everyday.get(word, ("", ""))
+            if usual == upos and (base == word or upos in ("PRON", "DET")):  # her: base "she"
+                usual_words.add(key)
 
             extra_forms: list[tuple[str, list[str], float]] = []
             for form_obj in entry.get("forms") or []:
@@ -367,6 +452,13 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
             candidates[key] = (richness, word, upos, gloss, log_freq, extra_forms)
 
+    # The usual reading goes first: "his" is not a plural of "hi", nor "who" a noun. Where another
+    # entry has the word only as a form (media, plural of "medium"), the text may mean that one.
+    for key in usual_words - only_forms:
+        richness, word, upos, gloss, log_freq, extra_forms = candidates[key]
+        candidates[key] = (richness, word, upos, gloss, max(log_freq, -0.5), extra_forms)
+
+    bits = source_bits(downloaded)
     MAX_LEMMAS = 90_000
     ranked_cands = sorted(candidates.values(), key=lambda x: (-x[0], x[1], x[2]))[:MAX_LEMMAS]
 
@@ -374,7 +466,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     lemma_map: dict[tuple[str, str], tuple[int, str, float]] = {}
     lemma_by_word: dict[str, list[tuple[int, str, str]]] = {}
     kaikki_forms: list[tuple[str, int, list[str], float]] = []
-    lemma_batch: list[tuple[int, str, None, str, str, None, None, float]] = []
+    lemma_batch: list[tuple] = []
 
     next_lemma_id = 1
     for _richness, word, upos, gloss, log_freq, extra_forms in ranked_cands:
@@ -382,7 +474,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         next_lemma_id += 1
         lemma_map[(word, upos)] = (lid, gloss, log_freq)
         lemma_by_word.setdefault(word, []).append((lid, upos, gloss))
-        lemma_batch.append((lid, word, None, upos, gloss, None, None, log_freq))
+        lemma_batch.append((lid, word, None, upos, gloss, None, None, log_freq, None, None, bits["kaikki-en"]))
         for f_str, f_tags, f_prior in extra_forms:
             kaikki_forms.append((f_str, lid, f_tags, f_prior))
 
@@ -390,8 +482,8 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
 
     # Insert lemmas
     conn.executemany(
-        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO lemmas (id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, "
+        "vocalized, translit, source_mask) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         lemma_batch,
     )
 
@@ -399,8 +491,17 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     # Keyed by (surface_norm, lemma_id, tags_str) -> (morph_json, score_prior)
     best_form: dict[tuple[str, int, str], tuple[str, float]] = {}
 
+    form_sources: dict[tuple[str, int, str], int] = {}
+
     def add_form(
-        surface: str, lid: int, lemma_str: str, upos: str, gloss: str, tags: list[str], prior: float
+        surface: str,
+        lid: int,
+        lemma_str: str,
+        upos: str,
+        gloss: str,
+        tags: list[str],
+        prior: float,
+        source: int,
     ) -> None:
         tags_str = format_unimorph_tags(tags)
         if not tags_str:
@@ -412,13 +513,14 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             else "[]"
         )
         k = (surface, lid, tags_str)
+        form_sources[k] = form_sources.get(k, 0) | source
         prev = best_form.get(k)
         if prev is None or prior > prev[1]:
             best_form[k] = (morph_json, prior)
 
     # Citation forms
     for (word, upos), (lid, gloss, _lf) in lemma_map.items():
-        add_form(word, lid, word, upos, gloss, _default_tags_for_pos(upos), 0.35)
+        add_form(word, lid, word, upos, gloss, _default_tags_for_pos(upos), 0.35, bits["kaikki-en"])
 
     # UniMorph forms
     um_added = 0
@@ -430,26 +532,50 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not cands:
                 continue
             lid, actual_upos, gloss = cands[0]
-            add_form(surface, lid, lemma, actual_upos, gloss, tags, 0.50)
+            add_form(surface, lid, lemma, actual_upos, gloss, tags, 0.50, bits["unimorph-eng"])
         else:
             lid, gloss, _lf = info
-            add_form(surface, lid, lemma, upos, gloss, tags, 0.55)
+            add_form(surface, lid, lemma, upos, gloss, tags, 0.55, bits["unimorph-eng"])
         um_added += 1
 
     # Kaikki forms (comparatives, superlatives, irregular plurals/pasts not in UniMorph)
     lid_to_info = {lid: (word, upos, gloss) for (word, upos), (lid, gloss, _lf) in lemma_map.items()}
     for surface, lid, tags, prior in kaikki_forms:
         word, upos, gloss = lid_to_info[lid]
-        add_form(surface, lid, word, upos, gloss, tags, prior)
+        add_form(surface, lid, word, upos, gloss, tags, prior, bits["kaikki-en"])
+
+    listed = {(surface, lid) for surface, lid, _tags in best_form}
+    for surface, base, upos, tags in inflected:
+        if (base, upos) in lemma_map and (surface, lemma_map[(base, upos)][0]) not in listed:
+            lid, gloss, _lf = lemma_map[(base, upos)]
+            add_form(surface, lid, base, upos, gloss, tags, 0.50, bits["kaikki-en"])
+
+    # A word that is usually a form of another opens on that: "years" is the plural of "year" before
+    # it is "a very long time", and "asked" the past of "ask" before it is an adjective.
+    for surface, lid, tags_str in best_form:
+        word, upos, _gloss = lid_to_info[lid]
+        if surface == word or everyday.get(surface) != (word, upos):
+            continue
+        # "better" keeps its own entry in front, "higher" has none.
+        if upos in ("NOUN", "VERB") or (upos == "ADJ" and (surface, upos) not in lemma_map):
+            morph_json, _prior = best_form[surface, lid, tags_str]
+            best_form[surface, lid, tags_str] = (morph_json, 3.0)
 
     form_batch = [
-        (surface, lid, tags_str, morph_json, prior)
+        (
+            surface,
+            lid,
+            tags_str,
+            compact_morphemes(morph_json, lid_to_info[lid][0], lid_to_info[lid][2]),
+            prior,
+            form_sources[(surface, lid, tags_str)],
+        )
         for (surface, lid, tags_str), (morph_json, prior) in best_form.items()
     ]
     print(f"[en] Inserting {len(form_batch)} morph_forms ({um_added} from UniMorph) ...")
     conn.executemany(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
         form_batch,
     )
 
@@ -463,6 +589,7 @@ def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         licenses_summary=summarize_licenses(ds_list),
         built_at=built_at,
     )
+    stage_syntax(conn, pack_dir, "en")
     finalize_db(conn)
 
     # 5. Compile surface.fst

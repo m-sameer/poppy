@@ -64,11 +64,11 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
     pack.mkdir()
     conn = init_db(pack / "lexicon.db")
     conn.execute(
-        "INSERT INTO lemmas (id, lemma, pos, gloss) VALUES (1, 'Haus', 'NOUN', 'house')"
+        "INSERT INTO lemmas (id, lemma, pos, gloss, source_mask) VALUES (1, 'Haus', 'NOUN', 'house', 1)"
     )
     conn.execute(
-        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json) "
-        "VALUES ('Haus', 1, 'N;NEUT;SG;NOM', '[]')"
+        "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, source_mask) "
+        "VALUES ('Haus', 1, 'N;NEUT;SG;NOM', '', 1)"
     )
     write_pack_meta(
         conn,
@@ -87,6 +87,7 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
                     "format": 1,
                     "language": "de",
                     "uas_dev": 92.0,
+                    "features": "engine",
                     "uas_dev_fp32": 92.1,
                     "quantization": "int8-symmetric",
                     "dataset": "synthetic",

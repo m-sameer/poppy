@@ -189,53 +189,36 @@ def test_ur_pack_verified_and_linguistically_populated():
         conn.close()
 
 
-def test_he_pack_verified_and_linguistically_populated():
-    pack = REPO_ROOT / "packs" / "he.pack"
-    summary = verify_pack(pack)
-    assert summary["lang"] == "he"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
-    assert summary["lemmas"] > 10_000
-    assert summary["arabic_affixes"] >= 20
-    assert summary["arabic_stems"] > 30_000
-
-    conn = sqlite3.connect(f"file:{pack / 'lexicon.db'}?mode=ro", uri=True)
-    try:
-        roots = conn.execute("SELECT COUNT(*) FROM lemmas WHERE root IS NOT NULL").fetchone()[0]
-        assert roots > 500, f"Expected >500 Hebrew roots from Kaikki, got {roots}"
-        patterns = conn.execute("SELECT COUNT(*) FROM lemmas WHERE pattern IS NOT NULL").fetchone()[0]
-        assert patterns > 100, f"Expected >100 Hebrew binyan patterns from Kaikki, got {patterns}"
-        for pref in ("ה", "ב", "ל", "כ", "ו", "מ", "ש", "מה", "שה", "וה", "בה", "לה", "כש"):
-            row = conn.execute(
-                "SELECT id FROM arabic_affixes WHERE kind='prefix' AND surface_norm=?", (pref,)
-            ).fetchone()
-            assert row is not None, f"Missing Hebrew proclitic: {pref}"
-    finally:
-        conn.close()
-
-
-def test_az_pack_verified_and_morphemes_populated():
-    pack = REPO_ROOT / "packs" / "az.pack"
-    summary = verify_pack(pack)
-    assert summary["lang"] == "az"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
-    assert summary["lemmas"] > 5_000
-    assert summary["morph_forms"] > 5_000
-
-    conn = sqlite3.connect(f"file:{pack / 'lexicon.db'}?mode=ro", uri=True)
-    try:
-        nonempty = conn.execute(
-            "SELECT COUNT(*) FROM morph_forms WHERE morphemes_json != '[]'"
-        ).fetchone()[0]
-        assert nonempty > 0, "Expected non-empty morphemes_json in az.pack after leading-hyphen fix"
-    finally:
-        conn.close()
-
-
-def test_remaining_packs_verified():
-    for lang in ("hi", "bn", "pa", "tr", "sd"):
+def test_all_shipped_packs_verified():
+    for lang in ("de", "en", "ar", "fa", "ur"):
         pack = REPO_ROOT / "packs" / f"{lang}.pack"
         summary = verify_pack(pack)
         assert summary["lang"] == lang
         assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
         assert summary["lemmas"] > 1_000
         assert summary["morph_forms"] > 0
+
+
+def test_ar_pack_carries_traditional_morphology():
+    conn = sqlite3.connect(f"file:{AR_PACK / 'lexicon.db'}?mode=ro", uri=True)
+    try:
+        vowels, masdars, active = conn.execute(
+            "SELECT s.vowels, s.masdars, s.active FROM sarf_verbs s JOIN lemmas l ON l.id = s.lemma_id "
+            "WHERE l.lemma = 'كَتَب-ُ'"
+        ).fetchone()
+        assert vowels == "a~u"
+        assert "كِتَابَة" in masdars.split("،")
+        assert active == "كَاتِب"
+        kinds = dict(conn.execute("SELECT kind, count(*) FROM sarf_derived GROUP BY kind"))
+        assert set(kinds) == {"masdar", "active", "passive", "elative"}
+    finally:
+        conn.close()
+
+
+def test_everyday_english_words_are_not_cut():
+    conn = sqlite3.connect(f"file:{EN_PACK / 'lexicon.db'}?mode=ro", uri=True)
+    try:
+        for word in ("because", "their", "also", "am", "these", "than"):
+            assert conn.execute("SELECT 1 FROM morph_forms WHERE surface_norm = ?", (word,)).fetchone(), word
+    finally:
+        conn.close()

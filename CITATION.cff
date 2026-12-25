@@ -8,11 +8,9 @@ authors:
     alias: m-sameer
 repository-code: "https://github.com/m-sameer/poppy"
 url: "https://github.com/m-sameer/poppy"
-license:
-  - MIT
-  - Apache-2.0
-version: "0.1.0"
-date-released: "2026-12-20"
+license: GPL-3.0-or-later
+version: "0.4.1"
+date-released: "2026-12-25"
 keywords:
   - morphology
   - morphological-analysis

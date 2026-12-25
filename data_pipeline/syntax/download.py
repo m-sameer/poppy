@@ -10,8 +10,12 @@ S1 German:
     split, and HDT dev would add 18K sentences of non-gate signal for no
     evaluation benefit.
 
+English-EWT and Persian-PerDT (UD v2.14, CC BY-SA 4.0, verified likewise) are used whole. The
+other English treebanks with more text (GUM, LinES, ParTUT) are non-commercial and must not be
+used. Persian-Seraji is open too but names many links differently, so it is not mixed in.
+
 Usage:
-    python3 -m data_pipeline.syntax.download de [--cache-dir PATH] [--force]
+    python3 -m data_pipeline.syntax.download de|en|fa [--cache-dir PATH] [--force]
 
 Artifacts land in data_pipeline/.cache/ud/de-gsd/ and de-hdt/ (gitignored).
 Training is a one-off step per language (design §4); CI never downloads these
@@ -38,6 +42,8 @@ UD_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD
 HDT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_German-HDT/r2.14"
 UD_ATTRIBUTION = "Universal Dependencies German-GSD (UD v2.14)"
 HDT_ATTRIBUTION = "Universal Dependencies German-HDT (UD v2.14)"
+EWT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14"
+PERDT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14"
 UD_LICENSE = "CC BY-SA 4.0"
 
 _UD_SPEC = {
@@ -64,7 +70,46 @@ _UD_SPEC = {
             "train-b-2": "de_hdt-ud-train-b-2.conllu",
         },
     },
+    "en": {
+        "id_prefix": "ud-en-ewt",
+        "name": "Universal Dependencies English-EWT (UD v2.14)",
+        "url_base": EWT_BASE,
+        "cache_dir": "en-ewt",
+        "files": {split: f"en_ewt-ud-{split}.conllu" for split in ("train", "dev", "test")},
+    },
+    "fa": {
+        "id_prefix": "ud-fa-perdt",
+        "name": "Universal Dependencies Persian-PerDT (UD v2.14)",
+        "url_base": PERDT_BASE,
+        "cache_dir": "fa-perdt",
+        "files": {split: f"fa_perdt-ud-{split}.conllu" for split in ("train", "dev", "test")},
+    },
 }
+
+
+def treebank_files(lang: str) -> dict[str, Path]:
+    """Where the splits of an English or Persian treebank are cached."""
+    config = _UD_SPEC[lang]
+    root = Path(__file__).resolve().parent.parent / ".cache" / "ud" / config["cache_dir"]
+    return {split: root / name for split, name in config["files"].items()}
+
+
+def treebank_specs(lang: str) -> list[DatasetSpec]:
+    """The same splits as datasets, for the licence list of the pack trained on them."""
+    config = _UD_SPEC[lang]
+    return [
+        DatasetSpec(
+            id=f"{config['id_prefix']}-{split}",
+            name=f"{config['name']} ({split})",
+            lang=f"ud/{config['cache_dir']}",  # the folder treebank_files reads
+            url=f"{config['url_base']}/{name}",
+            filename=name,
+            license=UD_LICENSE,
+            attribution=config["name"],
+            pinned_ref="r2.14",
+        )
+        for split, name in config["files"].items()
+    ]
 
 
 @dataclass(frozen=True)
@@ -138,13 +183,18 @@ def download_ud_de_hdt(cache_dir: Path | None = None, force: bool = False) -> di
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download pinned UD treebank splits.")
-    parser.add_argument("lang", nargs="?", default="de", choices=["de"])
+    parser.add_argument("lang", nargs="?", default="de", choices=["de", "en", "fa"])
     parser.add_argument("--cache-dir", type=Path, default=None)
     parser.add_argument("--force", action="store_true", help="Re-download even if cached")
     args = parser.parse_args(argv)
 
     if args.lang != "de":
-        raise SystemExit(f"Unsupported syntax treebank for {args.lang} in S1 (de only).")
+        if args.cache_dir:
+            parser.error("--cache-dir works for de only: en and fa are read from data_pipeline/.cache")
+        for spec in treebank_specs(args.lang):
+            found = download_dataset(spec, force=args.force)
+            print(f"[ud] {spec.id}: sha256={found.sha256[:12]}... {found.path}")
+        return 0
     gsd = download_ud_de(args.cache_dir, args.force)
     hdt = download_ud_de_hdt(args.cache_dir, args.force)
     arch = ARCHITECTURE["de"]

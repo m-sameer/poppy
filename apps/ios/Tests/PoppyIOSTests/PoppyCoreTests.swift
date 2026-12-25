@@ -10,51 +10,32 @@ final class PoppyCoreTests: XCTestCase {
 
     // MARK: - Line-height hard mapping (AGENTS.md §6.2)
 
-    func testLineHeightUrduIs16() {
-        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 1.6)
+    func testLineHeightFollowsTheScriptFont() {
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 2.7)
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .fa), 2.4)
+        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ar), 1.76)
     }
 
-    func testLineHeightArabicFaSdHiBnPaIs135() {
-        for lang in [Language.ar, .fa, .sd, .hi, .bn, .pa] {
-            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.35, "line-height for \(lang)")
-        }
-    }
-
-    func testLineHeightRestIs115() {
-        for lang in [Language.de, .en, .he, .tr, .az] {
-            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.15, "line-height for \(lang)")
+    func testLineHeightRestIs12() {
+        for lang in [Language.de, .en] {
+            XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.2, "line-height for \(lang)")
         }
     }
 
     // MARK: - BiDi layout direction (SPEC.md §8.3)
 
     func testRTLLanguages() {
-        for lang in [Language.ar, .fa, .ur, .he, .sd] {
+        for lang in [Language.ar, .fa, .ur] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .rightToLeft, "\(lang) must be RTL")
             XCTAssertTrue(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be true")
         }
     }
 
     func testLTRLanguages() {
-        for lang in [Language.de, .en, .hi, .bn, .tr, .az] {
+        for lang in [Language.de, .en] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .leftToRight, "\(lang) must be LTR")
             XCTAssertFalse(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be false")
         }
-    }
-
-    func testPunjabiSurfaceAware() {
-        // Gurmukhi surface (LTR / Latin-ish).
-        XCTAssertFalse(BiDiFormatting.isRTL(.pa, surface: "ਰੰਗ"))
-        // Perso-Arabic (Naskh) surface (RTL).
-        XCTAssertTrue(BiDiFormatting.isRTL(.pa, surface: "رنگ"))
-    }
-
-    func testContainsPersoArabic() {
-        XCTAssertTrue(BiDiFormatting.containsPersoArabic("کتاب"))
-        XCTAssertTrue(BiDiFormatting.containsPersoArabic("رنگ"))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic("Arbeit"))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic(nil))
-        XCTAssertFalse(BiDiFormatting.containsPersoArabic(""))
     }
 
     // MARK: - FSI/PDI isolation
@@ -134,13 +115,15 @@ final class PoppyCoreTests: XCTestCase {
         XCTAssertEqual(pattern.surface, "فِعَال")
     }
 
-    // MARK: - Color palette roles
+    // MARK: - Sentence outline (shared with macOS)
 
-    func testPaletteRoles() {
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .root).roleLabel, "ROOT")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .pattern).roleLabel, "PAT")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .proclitic).roleLabel, "PROCL")
-        XCTAssertEqual(MorphemeChipPalette.palette(for: .linkingElement).roleLabel, "LNK")
+    func testOutlinePutsEveryWordUnderItsHeadOnce() {
+        func arc(_ word: Int, _ head: Int) -> DependencyArc {
+            DependencyArc(dependentIndex: word, headIndex: head, label: "dep", isRoot: word == head)
+        }
+        let rows = ReadingRules.outline(tokenCount: 4, arcs: [arc(0, 1), arc(1, 2), arc(2, 2), arc(3, 2)])
+        XCTAssertEqual(rows.map(\.tokenIndex), [2, 1, 0, 3])
+        XCTAssertEqual(rows.map(\.depth), [0, 1, 2, 1])
     }
 
     // MARK: - Language names / badges
@@ -148,10 +131,10 @@ final class PoppyCoreTests: XCTestCase {
     func testLanguageBadgesAndNames() {
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ar), "AR")
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ur), "UR")
-        XCTAssertEqual(BiDiFormatting.languageBadgeCode(.sd), "SD")
+        XCTAssertEqual(BiDiFormatting.languageBadgeCode(.fa), "FA")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.de), "German")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.ar), "Arabic")
-        XCTAssertEqual(BiDiFormatting.languageDisplayName(.sd), "Sindhi")
+        XCTAssertEqual(BiDiFormatting.languageDisplayName(.fa), "Persian")
     }
 
     // MARK: - Pack validation

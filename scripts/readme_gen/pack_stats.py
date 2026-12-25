@@ -1,7 +1,6 @@
 """Generate the pack statistics table for README.md."""
 
 import json
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -15,37 +14,8 @@ LANG_NAMES = {
     "ar": "Arabic",
     "fa": "Persian",
     "ur": "Urdu",
-    "he": "Hebrew",
-    "hi": "Hindi",
-    "az": "Azerbaijani",
-    "sd": "Sindhi",
-    "pa": "Punjabi",
-    "bn": "Bengali",
-    "tr": "Turkish",
 }
-LANG_ORDER = ("de", "en", "ar", "fa", "ur", "he", "hi", "az", "sd", "pa", "bn", "tr")
-
-
-def _pack_counts(db_path: Path) -> tuple[str, str, str]:
-    """Return (lemmas, etymologies, literary_examples) counts from lexicon.db."""
-    if not db_path.is_file():
-        return "—", "—", "—"
-    conn = sqlite3.connect(str(db_path))
-    try:
-        lemmas = f"{conn.execute('SELECT COUNT(*) FROM lemmas').fetchone()[0]:,}"
-        etym = 0
-        ex = 0
-        tables = {
-            r[0]
-            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
-        if "etymologies" in tables:
-            etym = conn.execute("SELECT COUNT(*) FROM etymologies").fetchone()[0]
-        if "literary_examples" in tables:
-            ex = conn.execute("SELECT COUNT(*) FROM literary_examples").fetchone()[0]
-        return lemmas, f"{etym:,}", f"{ex:,}"
-    finally:
-        conn.close()
+LANG_ORDER = ("de", "en", "ar", "fa", "ur")
 
 
 def _load_manifests() -> list[dict[str, Any]]:
@@ -76,9 +46,10 @@ def build_pack_stats_table() -> str:
         name = LANG_NAMES.get(code, code.upper())
         schema = str(m.get("schema_version", "1.0.0"))
         size_mb = float(m.get("total_bytes", 0)) / (1024 * 1024)
-        lemmas, etym, ex = _pack_counts(PACKS_DIR / f"{code}.pack" / "lexicon.db")
+        counts = m["counts"]
         lines.append(
-            f"| **{name}** (`{code}.pack`) | `{schema}` | **{size_mb:.2f} MB** | {lemmas} | {etym} | {ex} |"
+            f"| **{name}** (`{code}.pack`) | `{schema}` | **{size_mb:.2f} MB** "
+            f"| {counts['lemmas']:,} | {counts['etymologies']:,} | {counts['literary_examples']:,} |"
         )
     lines.append("")
     lines.append(

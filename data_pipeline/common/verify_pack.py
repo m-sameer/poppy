@@ -9,6 +9,7 @@ import struct
 import sys
 from pathlib import Path
 
+from data_pipeline.common.classical import CLASSICAL_SOURCES
 from data_pipeline.common.download import PROHIBITED_PATTERNS, sha256_file
 from data_pipeline.common.schema_sql import REQUIRED_META_KEYS, SCHEMA_VERSION
 
@@ -65,6 +66,10 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
     if sbin.labels[0] != "root":
         raise ValueError("syntax.bin label table must begin with 'root'")
 
+    if lang == "ar" and sbin.scope is None:
+        # Trained on the Quran alone; on modern prose half its links are wrong.
+        raise ValueError("Arabic syntax.bin must carry the scope that limits it to Quranic text")
+
     raw = meta.get("syntax")
     if not raw:
         raise ValueError("pack_meta missing 'syntax' key for a pack with syntax.bin")
@@ -73,6 +78,11 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
         raise ValueError(f"pack_meta.syntax.language '{sms.get('language')}' != pack lang '{lang}'")
     if sms.get("format") != SYNTAX_FORMAT_VERSION:
         raise ValueError("pack_meta.syntax.format mismatch")
+    if sms.get("features") != "engine":
+        raise ValueError(
+            "pack_meta.syntax.features must be 'engine': accuracy measured on treebank "
+            "word classes does not describe the app"
+        )
     uas = sms.get("uas_dev")
     threshold = UAS_THRESHOLD.get(lang)
     if threshold is None:
@@ -106,6 +116,25 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
     }
 
 
+# Most words of the test texts that may be vowelled wrongly, case endings included, measured
+# through the engine (data_pipeline/vocalize/score.py). 7.74 % when the model was added.
+MAX_VOWEL_ERRORS = 8.5
+
+
+def verify_vocalize_component(pack_dir: Path, meta: dict[str, str]) -> dict[str, object]:
+    """Check the Arabic vowelling model's identity and recorded accuracy (SPEC.md §4.5)."""
+    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC1\0"):
+        raise ValueError("vocalize.bin has the wrong magic or version")
+    if "vocalize" not in meta:
+        raise ValueError("pack_meta missing 'vocalize' key for a pack with vocalize.bin")
+    result = json.loads(meta["vocalize"]).get("test_engine")
+    if not result:
+        raise ValueError("pack_meta.vocalize has no engine test score: run data_pipeline.vocalize.score test --record")
+    if result["wer"] > MAX_VOWEL_ERRORS:
+        raise ValueError(f"vowelling error rate {result['wer']} % exceeds {MAX_VOWEL_ERRORS} %")
+    return {"vowel_errors": result["wer"]}
+
+
 def verify_pack(pack_dir: Path) -> dict[str, object]:
     """Run all pack integrity, size, license, SQLite, and FST checks.
 
@@ -133,6 +162,10 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
     if lang == "de":
         required_files.append("charsplit.fst")
         required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
+    if lang == "ar":
+        required_files += ["vocalize.bin", "syntax.bin"]
+    if lang in ("en", "fa"):
+        required_files.append("syntax.bin")
     for fname in required_files:
         if not (pack_dir / fname).is_file():
             raise ValueError(f"Missing required pack file: {fname}")
@@ -216,8 +249,17 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         if lemma_count <= 0:
             raise ValueError("lexicon.db has 0 lemmas")
 
+        # Provenance (schema 1.2.0): every row names at least one known dataset.
+        unknown_bit = 1 << len(datasets)
+        for table in ("lemmas", "morph_forms"):
+            bad = conn.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE source_mask <= 0 OR source_mask >= ?", (unknown_bit,)
+            ).fetchone()[0]
+            if bad:
+                raise ValueError(f"{table} has {bad} rows without a valid source_mask")
+
         extra: dict[str, int] = {}
-        if lang in ("ar", "he"):
+        if lang == "ar":
             ar_affixes = conn.execute("SELECT COUNT(*) FROM arabic_affixes").fetchone()[0]
             ar_stems = conn.execute("SELECT COUNT(*) FROM arabic_stems").fetchone()[0]
             ar_compat = {
@@ -233,6 +275,10 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             for mat in ("AB", "BC", "AC"):
                 if mat not in ar_compat or ar_compat[mat][2] == 0:
                     raise ValueError(f"{lang.upper()} pack missing compatibility matrix '{mat}'")
+            articles = dict(conn.execute("SELECT title, COUNT(*) FROM classical_articles GROUP BY title"))
+            if set(articles) != {source.title for source in CLASSICAL_SOURCES}:
+                raise ValueError(f"ar pack must hold exactly the approved classical dictionaries, got {sorted(articles)}")
+            extra["classical_articles"] = sum(articles.values())
             extra["arabic_affixes"] = ar_affixes
             extra["arabic_stems"] = ar_stems
         else:
@@ -244,6 +290,8 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         # 5b. Syntax component (S1): optional, but verified when present.
         if (pack_dir / "syntax.bin").is_file():
             extra.update(verify_syntax_component(pack_dir, lang, meta))
+        if (pack_dir / "vocalize.bin").is_file():
+            extra.update(verify_vocalize_component(pack_dir, meta))
     finally:
         conn.close()
 

@@ -18,12 +18,23 @@ public final class PopupViewModel: ObservableObject {
     /// lookup; empty for context-free lookups).
     @Published public var sentenceTokens: [TokenAnalysis] = []
     @Published public var sentenceArcs: [DependencyArc] = []
+    @Published public var sentencePhrases: [Phrase] = []
     @Published public var selectedTokenIndex: Int = 0
     @Published public var sentenceText: String = ""
     /// Set when the ribbon was attached for a multi-word selection: the
     /// word list must stay visible regardless of the "Show Sentence Ribbon"
     /// setting and even when the selected token has no parses.
     @Published public var ribbonForced: Bool = false
+    @Published public var sentenceLanguage: Language?
+    @Published public var sentenceError: String?
+
+    /// Which side of the reading is open; a new lookup starts on the word.
+    @Published public var tab: ReadingTab = .word { didSet { if tab != oldValue { onResize?() } } }
+    @Published public var showSources: Bool = false { didSet { if showSources != oldValue { onResize?() } } }
+    @Published public var openArticle: String? { didSet { if openArticle != oldValue { onResize?() } } }
+    /// Set by the app, which owns the engine.
+    public var classicalArticles: (String) throws -> [ClassicalArticle] = { _ in [] }
+    public var sarf: (CandidateParse) throws -> Sarf? = { _ in nil }
 
     private var baseLanguageCandidates: [LanguageScore] = []
     private var baseElapsedUs: UInt64 = 0
@@ -45,9 +56,15 @@ public final class PopupViewModel: ObservableObject {
         self.selectedParseIndex = 0
         self.sentenceTokens = []
         self.sentenceArcs = []
+        self.sentencePhrases = []
         self.selectedTokenIndex = 0
         self.sentenceText = ""
         self.ribbonForced = false
+        self.sentenceLanguage = nil
+        self.sentenceError = nil
+        self.tab = .word
+        self.showSources = false
+        self.openArticle = nil
         self.baseLanguageCandidates = response.languageCandidates
         self.baseElapsedUs = response.elapsedUs
         self.status = .loaded(response)
@@ -57,22 +74,41 @@ public final class PopupViewModel: ObservableObject {
     /// already-presented single-word response, preselecting the token that
     /// was originally looked up. A `forced` ribbon (multi-word selection)
     /// stays visible regardless of the "Show Sentence Ribbon" setting.
+    ///
+    /// The word is then shown as read in its sentence, exactly as clicking it
+    /// would: looked up alone, German "Die" can win as English "die". A
+    /// reading already picked by hand stays.
     public func attachSentence(
         _ sentence: SentenceAnalysisResponse,
         selectedSurface: String,
+        cursorUtf16Offset: UInt32? = nil,
         forced: Bool = false
     ) {
         sentenceTokens = sentence.tokens
+        sentencePhrases = sentence.phrases
         sentenceArcs = DependencyArcs.build(
             tokens: sentence.tokens,
             sentences: sentence.sentences
         )
         sentenceText = sentence.text
-        selectedTokenIndex =
-            sentence.tokens.firstIndex(where: {
-                $0.surface == selectedSurface || $0.normalizedSurface == selectedSurface
-            }) ?? 0
+        sentenceLanguage = sentence.dominantLanguage
         ribbonForced = forced
+        let match = DependencyArcs.tokenIndex(
+            tokens: sentence.tokens,
+            surface: selectedSurface,
+            cursorUtf16Offset: cursorUtf16Offset
+        )
+        selectedTokenIndex = match ?? 0
+        if let match, selectedParseIndex == 0 {
+            selectToken(at: match)
+        } else {
+            onResize?()
+        }
+    }
+
+    /// The sentence could not be analysed; the word stays, with the reason.
+    public func presentSentenceError(_ detail: String) {
+        sentenceError = detail
         onResize?()
     }
 
@@ -95,12 +131,28 @@ public final class PopupViewModel: ObservableObject {
         onResize?()
     }
 
+    /// What `ReadingView` draws for `response`.
+    public func reading(_ response: AnalysisResponse, showSentence: Bool) -> Reading {
+        Reading(
+            response: response,
+            selectedParseIndex: selectedParseIndex,
+            tokens: showSentence ? sentenceTokens : [],
+            arcs: showSentence ? sentenceArcs : [],
+            phrases: showSentence ? sentencePhrases : [],
+            selectedTokenIndex: selectedTokenIndex,
+            sentenceLanguage: showSentence ? sentenceLanguage : nil
+        )
+    }
+
     public func presentError(title: String, detail: String, showAccessibilityAction: Bool = false) {
         sentenceTokens = []
         sentenceArcs = []
+        sentencePhrases = []
         selectedTokenIndex = 0
         sentenceText = ""
         ribbonForced = false
+        sentenceLanguage = nil
+        sentenceError = nil
         self.status = .error(
             title: title,
             detail: detail,
@@ -121,6 +173,8 @@ public final class PopupViewModel: ObservableObject {
             return
         }
         selectedParseIndex = min(max(0, index), response.parses.count - 1)
+        tab = .word
+        onResize?()
     }
 
     /// Advances to the next ranked parse, wrapping from last to first.
@@ -136,78 +190,6 @@ public final class PopupViewModel: ObservableObject {
     }
 }
 
-/// Minimal wrapping layout (rows wrap when they exceed the proposed
-/// width, optionally right-to-left). Shared by the ranked-parse switcher,
-/// morpheme chip bar, UniMorph tag row, and sentence ribbon: horizontal
-/// scrollers nested inside the vertical body scroller do not reliably
-/// scroll on macOS, so the popup contains no horizontal scrolling at all.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 6
-    var isRightToLeft: Bool = false
-
-    private func wrappedRows(maxWidth: CGFloat, subviews: Subviews) -> [[CGSize]] {
-        var rows: [[CGSize]] = []
-        var current: [CGSize] = []
-        var currentWidth: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            let needed = current.isEmpty ? size.width : currentWidth + spacing + size.width
-            if !current.isEmpty && needed > maxWidth {
-                rows.append(current)
-                current = [size]
-                currentWidth = size.width
-            } else {
-                current.append(size)
-                currentWidth = needed
-            }
-        }
-        if !current.isEmpty {
-            rows.append(current)
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let rows = wrappedRows(maxWidth: proposal.width ?? .infinity, subviews: subviews)
-        let rowHeights: [CGFloat] = rows.map { row in
-            let tallest: CGFloat = row.map(\.height).max() ?? 0
-            return tallest
-        }
-        let vSpacing: CGFloat = rows.isEmpty ? 0 : spacing * CGFloat(rows.count - 1)
-        let height = rowHeights.reduce(0, +) + vSpacing
-        let rowWidths: [CGFloat] = rows.map { row in
-            let sum: CGFloat = row.map(\.width).reduce(0, +)
-            let hSpacing: CGFloat = spacing * CGFloat(max(0, row.count - 1))
-            return sum + hSpacing
-        }
-        let widestRow: CGFloat = rowWidths.max() ?? 0
-        return CGSize(width: proposal.width ?? widestRow, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        let rows = wrappedRows(maxWidth: bounds.width, subviews: subviews)
-        var y = bounds.minY
-        var index = 0
-        for row in rows {
-            let rowHeight = row.map(\.height).max() ?? 0
-            var x = isRightToLeft ? bounds.maxX : bounds.minX
-            for size in row {
-                let centeredY = y + (rowHeight - size.height) / 2
-                if isRightToLeft {
-                    x -= size.width
-                    subviews[index].place(at: CGPoint(x: x, y: centeredY), proposal: ProposedViewSize(size))
-                    x -= spacing
-                } else {
-                    subviews[index].place(at: CGPoint(x: x, y: centeredY), proposal: ProposedViewSize(size))
-                    x += size.width + spacing
-                }
-                index += 1
-            }
-            y += rowHeight + spacing
-        }
-    }
-}
-
 /// Main SwiftUI view hosted inside `FloatingPanel` (`SPEC.md §8.1`, `§8.3`).
 public struct PopupContentView: View {
     @ObservedObject public var viewModel: PopupViewModel
@@ -219,307 +201,147 @@ public struct PopupContentView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             headerBar
-
-            Divider()
-
-            // Scrollable body: long parses (etymology / literary examples)
-            // scroll instead of being clipped at the panel's height cap.
-            ScrollView(.vertical, showsIndicators: true) {
-            switch viewModel.status {
-            case .idle:
-                Text("Select a word and press ⌘⇧D to analyze.")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-                    .padding(.vertical, 8)
-
-            case .loading(let surface):
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Analyzing \(BiDiFormatting.isolate(surface))…")
-                        .font(.callout)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.vertical, 8)
-
-            case .error(let title, let detail, let showAccessibilityAction):
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(title, systemImage: "exclamationmark.triangle.fill")
-                        .font(.headline)
-                        .foregroundColor(.orange)
-                    Text(detail)
-                        .font(.callout)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if showAccessibilityAction {
-                        Button("Open Accessibility Settings") {
-                            viewModel.onOpenAccessibilitySettings?()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                    }
-                }
-                .padding(.vertical, 4)
-
-            case .loaded(let response):
-                // The ribbon must survive OOV tokens: a selected word with
-                // no parses is exactly when the other words need to stay
-                // reachable, so it renders in both loaded branches.
-                sentenceRibbon(response: response)
-
-                if response.parses.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("No morphological parses found")
-                            .font(.headline)
-                        Text("Normalized token: \(BiDiFormatting.isolate(response.normalizedSurface))")
-                            .font(.callout)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.vertical, 6)
-                } else {
-                    loadedBody(response: response)
-                }
-            }
-            }
-            .frame(maxHeight: 520)
-        }
-        .padding(14)
-        .frame(width: 480, alignment: .topLeading)
-        .background(.regularMaterial)
-    }
-
-    // MARK: - Subviews
-
-    @ViewBuilder
-    private var headerBar: some View {
-        HStack(alignment: .center, spacing: 8) {
+            // Long readings scroll instead of being clipped at the panel's height cap.
+            ScrollView(.vertical) { content }
+                .frame(maxHeight: 580)
             if case .loaded(let response) = viewModel.status {
-                let topLang = currentParse(in: response)?.language ?? response.languageCandidates.first?.language
-                Text(BiDiFormatting.isolate(response.querySurface))
-                    .font(
-                        topLang.map {
-                            BiDiFormatting.surfaceFont(for: $0, size: 17, weight: .bold, surface: response.querySurface)
-                        } ?? .system(size: 17, weight: .bold)
-                    )
-                    .lineLimit(1)
-
-                if let lang = topLang {
-                    Text(BiDiFormatting.languageBadgeCode(lang))
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                        .foregroundColor(.accentColor)
-                }
-
-                Spacer()
-
-                if settings.debugMode {
-                    Text(formatLatency(response.elapsedUs))
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.secondary)
-                }
-            } else {
-                Text("Poppy")
-                    .font(.headline)
-                Spacer()
-            }
-
-            if let onOpenGuide = viewModel.onOpenGuide {
-                Button(action: onOpenGuide) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Quick Guide")
-                .accessibilityLabel("Quick Guide")
-            }
-
-            if let onOpenSettings = viewModel.onOpenSettings {
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Settings")
-                .accessibilityLabel("Settings")
-            }
-
-            Button(action: { viewModel.togglePin() }) {
-                Image(systemName: viewModel.isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 12))
-                    .foregroundColor(viewModel.isPinned ? .accentColor : .secondary)
-            }
-            .buttonStyle(.plain)
-            .help(viewModel.isPinned ? "Unpin popup" : "Pin popup")
-            .accessibilityLabel(viewModel.isPinned ? "Unpin popup" : "Pin popup")
-
-            Button(action: { viewModel.onDismiss?() }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(.secondary)
-            }
-            .buttonStyle(.plain)
-            .help("Dismiss (Esc)")
-            .accessibilityLabel("Dismiss popup")
-        }
-    }
-
-    /// Sentence token ribbon (contextual lookups only): click any word of
-    /// the surrounding sentence to swap in its breakdown. Shown when the
-    /// setting allows it or the ribbon was forced (multi-word selection).
-    @ViewBuilder
-    private func sentenceRibbon(response: AnalysisResponse) -> some View {
-        if viewModel.sentenceTokens.count > 1,
-           viewModel.ribbonForced || settings.showSentenceRibbon
-        {
-            let language: Language? =
-                currentParse(in: response)?.language
-                    ?? response.languageCandidates.first?.language
-            if let language {
-                SentenceTokenRibbon(
-                    tokens: viewModel.sentenceTokens,
-                    arcs: viewModel.sentenceArcs,
-                    selectedIndex: viewModel.selectedTokenIndex,
-                    language: language,
-                    sentenceText: viewModel.sentenceText,
+                let shown = viewModel.ribbonForced || settings.showSentenceRibbon
+                SentenceDetails(
+                    reading: viewModel.reading(response, showSentence: shown),
+                    tab: viewModel.tab,
                     onSelectToken: { viewModel.selectToken(at: $0) }
                 )
             }
         }
+        .frame(width: 480, alignment: .topLeading)
+        .background(ReadingColor.page)
     }
 
     @ViewBuilder
-    private func loadedBody(response: AnalysisResponse) -> some View {
-        let parses = response.parses
-        let safeIndex = min(max(0, viewModel.selectedParseIndex), parses.count - 1)
-        let active = parses[safeIndex]
+    private var content: some View {
+        switch viewModel.status {
+        case .idle:
+            ReadingMessage("Look up a word or a sentence", "Select it in any app and press the Poppy shortcut.")
 
-        // Ranked parse switcher when multiple candidates exist. Wraps to
-        // multiple rows (no horizontal scrolling needed); ←/→ and ⌘1–⌘9
-        // keyboard shortcuts are attached below.
-        if parses.count > 1 {
-            FlowLayout(spacing: 6) {
-                ForEach(Array(parses.enumerated()), id: \.offset) { index, parse in
-                    let isSelected = index == safeIndex
-                    Button(action: { viewModel.selectParse(at: index) }) {
-                        HStack(spacing: 4) {
-                            if settings.debugMode {
-                                Text("#\(parse.rank)")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            }
-                            Text(BiDiFormatting.isolate(parse.lemma))
-                                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                            Text(posShortName(parse.pos))
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
-                        )
-                        .foregroundColor(isSelected ? .white : .primary)
+        case .loading(let surface):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(BiDiFormatting.isolate(surface)).readingFont()
+            }
+            .padding(ReadingLayout.margin)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel("Looking up \(surface)")
+
+        case .error(let title, let detail, let showAccessibilityAction):
+            VStack(alignment: .leading, spacing: 0) {
+                ReadingMessage(title, detail)
+                if showAccessibilityAction {
+                    Button("Open Accessibility Settings") {
+                        viewModel.onOpenAccessibilitySettings?()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderedProminent)
+                    .padding(.horizontal, ReadingLayout.margin)
+                    .padding(.bottom, ReadingLayout.margin)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+
+        case .loaded(let response):
+            VStack(alignment: .leading, spacing: 0) {
+                if let sentenceError = viewModel.sentenceError {
+                    Text("The sentence couldn’t be analyzed: \(sentenceError)")
+                        .readingFont()
+                        .foregroundColor(ReadingColor.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, ReadingLayout.margin)
+                        .padding(.top, 12)
+                }
+                ReadingView(
+                    reading: viewModel.reading(
+                        response,
+                        showSentence: viewModel.ribbonForced || settings.showSentenceRibbon
+                    ),
+                    tab: $viewModel.tab,
+                    showSources: $viewModel.showSources,
+                    openArticle: $viewModel.openArticle,
+                    showCodes: settings.showUniMorphTags,
+                    showDiagnostics: settings.debugMode,
+                    classicalArticles: viewModel.classicalArticles,
+                    sarf: viewModel.sarf,
+                    onSelectParse: { viewModel.selectParse(at: $0) },
+                    onSelectToken: { viewModel.selectToken(at: $0) }
+                )
+            }
             .background {
-                parseKeyboardShortcuts(count: parses.count)
-            }
-        }
-
-        // Lemma + POS + Gloss section.
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(BiDiFormatting.isolate(active.lemma))
-                    .font(BiDiFormatting.surfaceFont(for: active.language, size: 18, weight: .bold, surface: active.lemma))
-
-                if let unvoc = active.lemmaUnvocalized, !unvoc.isEmpty, unvoc != active.lemma {
-                    Text("(\(BiDiFormatting.isolate(unvoc)))")
-                        .font(BiDiFormatting.surfaceFont(for: active.language, size: 13, weight: .regular, surface: unvoc))
-                        .foregroundColor(.secondary)
-                }
-
-                Text(posShortName(active.pos))
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.16)))
-                    .foregroundColor(.secondary)
-
-                Spacer()
-
-                if settings.debugMode {
-                    Text(String(format: "%.0f%%", active.score * 100))
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundColor(.secondary)
+                if response.parses.count > 1 {
+                    parseKeyboardShortcuts(count: response.parses.count)
                 }
             }
+        }
+    }
 
-            if !active.gloss.isEmpty {
-                Text(active.gloss)
-                    .font(.body)
-                    .foregroundColor(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
+    // MARK: - Header
+
+    private var headerBar: some View {
+        HStack(spacing: 2) {
+            Text(headerTitle)
+                .readingFont(14)
+                .foregroundColor(ReadingColor.quiet)
+            Spacer()
+            if let onOpenGuide = viewModel.onOpenGuide {
+                headerButton("questionmark.circle", "Quick Guide", action: onOpenGuide)
             }
-        }
-
-        // BiDi-isolated morpheme chip bar.
-        MorphemeChipBar(morphemes: active.morphemes, language: active.language)
-
-        // UniMorph 4.0 feature tags (wrapping flow, no horizontal scroll).
-        if settings.showUniMorphTags && !active.unimorphTags.isEmpty {
-            FlowLayout(spacing: 4) {
-                ForEach(active.unimorphTags, id: \.self) { tag in
-                    Text(tag)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(Color.primary.opacity(0.07))
-                        )
-                        .foregroundColor(.secondary)
-                }
+            if let onOpenSettings = viewModel.onOpenSettings {
+                headerButton("gearshape", "Settings", action: onOpenSettings)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            headerButton(
+                viewModel.isPinned ? "pin.fill" : "pin",
+                viewModel.isPinned ? "Unpin popup" : "Pin popup",
+                active: viewModel.isPinned
+            ) { viewModel.togglePin() }
+            headerButton("xmark", "Close (Esc)") { viewModel.onDismiss?() }
         }
+        .padding(.leading, ReadingLayout.margin)
+        .padding(.trailing, 10)
+        .padding(.top, 6)
+        .background(ReadingColor.panel)
+    }
 
-        // Optional linguistic notes (e.g. broken plural, separable verb, compound breakdown).
-        if let notes = active.notes, !notes.isEmpty {
-            Text(notes)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    /// The language read, so a wrong guess is easy to spot.
+    private var headerTitle: String {
+        guard case .loaded(let response) = viewModel.status else { return "Poppy" }
+        let language = viewModel.reading(response, showSentence: false).active?.language
+            ?? viewModel.sentenceLanguage
+            ?? response.languageCandidates.first?.language
+        return language.map(BiDiFormatting.languageDisplayName) ?? "Poppy"
+    }
 
-        // Offline etymology card (schema 1.1.0).
-        if let etym = active.etymology {
-            EtymologyCard(etymology: etym)
+    private func headerButton(
+        _ symbol: String,
+        _ label: String,
+        active: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .foregroundColor(active ? ReadingColor.link : ReadingColor.quiet)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
-
-        // Offline literary example / couplet / idiom card (schema 1.1.0).
-        if let ex = active.literaryExamples.first {
-            LiteraryExampleCard(example: ex, language: active.language)
-        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     /// Invisible keyboard shortcuts (active while the panel is the key
     /// window, e.g. after clicking into it): ←/→ cycle ranked parses and
     /// ⌘1…⌘9 jump directly. Logical order (rank order) is used for every
     /// language, including RTL.
-    @ViewBuilder
     private func parseKeyboardShortcuts(count: Int) -> some View {
         let digitKeys: [KeyEquivalent] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
-        ZStack {
+        return ZStack {
             Button("") { viewModel.selectPreviousParse() }
                 .keyboardShortcut(.leftArrow, modifiers: [])
             Button("") { viewModel.selectNextParse() }
@@ -532,37 +354,5 @@ public struct PopupContentView: View {
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
-    }
-
-    private func currentParse(in response: AnalysisResponse) -> CandidateParse? {
-        guard !response.parses.isEmpty else { return nil }
-        let idx = min(max(0, viewModel.selectedParseIndex), response.parses.count - 1)
-        return response.parses[idx]
-    }
-
-    private func formatLatency(_ elapsedUs: UInt64) -> String {
-        if elapsedUs < 1000 {
-            return "\(elapsedUs) µs"
-        }
-        return String(format: "%.1f ms", Double(elapsedUs) / 1000.0)
-    }
-
-    private func posShortName(_ pos: PartOfSpeech) -> String {
-        switch pos {
-        case .noun: return "NOUN"
-        case .verb: return "VERB"
-        case .adj: return "ADJ"
-        case .adv: return "ADV"
-        case .pron: return "PRON"
-        case .adp: return "ADP"
-        case .conj: return "CONJ"
-        case .part: return "PART"
-        case .det: return "DET"
-        case .num: return "NUM"
-        case .propn: return "PROPN"
-        case .intj: return "INTJ"
-        case .aux: return "AUX"
-        case .unknown: return "UNK"
-        }
     }
 }

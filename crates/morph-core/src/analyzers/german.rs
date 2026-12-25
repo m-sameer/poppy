@@ -9,9 +9,10 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::normalize::normalize_german;
-use crate::pack::{LoadedPack, MorphFormRow, RawMorphemeJson};
+use crate::pack::{LoadedPack, MorphFormRow};
 use crate::schema::{
-    CandidateParse, Language, MorphError, Morpheme, MorphemeType, PartOfSpeech, TextSpan,
+    CandidateParse, Evidence, Language, MorphError, Morpheme, MorphemeType, Origin, PartOfSpeech,
+    TextSpan,
 };
 
 const SEPARABLE_PREFIXES: &[(&str, &str)] = &[
@@ -226,7 +227,9 @@ pub fn analyze(
         // If this is a known noun/adj lemma with a trivial 1-stem morpheme list,
         // enrich its morpheme breakdown via compound splitting or derivational peel.
         if parse.morphemes.len() == 1 && norm.chars().count() >= 6 {
-            if let Some((decomp, note)) = decompose_german_surface(pack, &norm, true)? {
+            // A verb form is never a noun compound (gingen is not Gin + Gen).
+            let compound = row.pos != PartOfSpeech::Verb;
+            if let Some((decomp, note)) = decompose_german_surface(pack, &norm, compound)? {
                 if decomp.len() > 1 {
                     parse.morphemes = decomp;
                     if parse.notes.is_none() {
@@ -302,14 +305,7 @@ fn build_parse_from_form_row(
         }
     }
 
-    let raw_morphs: Vec<RawMorphemeJson> =
-        if row.morphemes_json.trim().is_empty() || row.morphemes_json.trim() == "[]" {
-            Vec::new()
-        } else {
-            serde_json::from_str(&row.morphemes_json).map_err(|e| MorphError::Internal {
-                message: format!("invalid morphemes_json in de morph_forms: {e}"),
-            })?
-        };
+    let raw_morphs = row.stored_morphemes()?;
 
     let mut morphemes = if raw_morphs.is_empty() {
         vec![Morpheme {
@@ -340,20 +336,13 @@ fn build_parse_from_form_row(
     let base_score = 0.70 + row.score_prior + ((row.log_freq + 10.0) / 25.0).clamp(0.0, 0.25);
 
     Ok(CandidateParse {
-        rank: 0,
-        language: Language::De,
         score: base_score,
         lemma: row.lemma.clone(),
-        lemma_unvocalized: None,
         pos: row.pos,
         gloss: row.gloss.clone(),
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags: tags,
-        notes: None,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..row.parse_base(Language::De, Evidence::Attested)
     })
 }
 
@@ -441,21 +430,16 @@ fn try_separable_verb(
                     ];
                     assign_sequential_spans(surface, &mut morphemes);
 
+                    let origin = lemma_origin(pack, &lemma)?;
                     return Ok(Some(CandidateParse {
-                        rank: 0,
-                        language: Language::De,
                         score: 0.96,
                         lemma,
-                        lemma_unvocalized: None,
                         pos: PartOfSpeech::Verb,
                         gloss,
-                        root: None,
-                        pattern: None,
                         morphemes,
                         unimorph_tags: vec!["V".to_string(), "NFIN".to_string()],
                         notes: Some(format!("Separable verb: {pref}|{inf}")),
-                        etymology: None,
-                        literary_examples: Vec::new(),
+                        ..CandidateParse::base(Language::De, Evidence::Derived, origin)
                     }));
                 }
             }
@@ -545,26 +529,31 @@ fn try_separable_verb(
                 ];
                 assign_sequential_spans(surface, &mut morphemes);
 
+                let origin = lemma_origin(pack, &lemma)?;
                 return Ok(Some(CandidateParse {
-                    rank: 0,
-                    language: Language::De,
                     score: 0.96,
                     lemma,
-                    lemma_unvocalized: None,
                     pos: PartOfSpeech::Verb,
                     gloss,
-                    root: None,
-                    pattern: None,
                     morphemes,
                     unimorph_tags: vec!["V".to_string(), "V.PTCP".to_string(), "PST".to_string()],
                     notes: Some(format!("Separable verb: {pref}|{base_inf}")),
-                    etymology: None,
-                    literary_examples: Vec::new(),
+                    ..CandidateParse::base(Language::De, Evidence::Derived, origin)
                 }));
             }
         }
     }
     Ok(None)
+}
+
+/// Pack row and datasets of a listed German lemma; empty when it is not listed.
+fn lemma_origin(pack: &LoadedPack, word: &str) -> Result<Origin, MorphError> {
+    let Some(packed) = pack.stem_lookup(&word.to_lowercase()) else {
+        return Ok(Origin::default());
+    };
+    Ok(pack
+        .lookup_lemma_by_id((packed >> 8) as i64)?
+        .map_or_else(Origin::default, |row| row.origin()))
 }
 
 type Decomposition = (Vec<Morpheme>, Option<String>);
@@ -574,13 +563,16 @@ type Decomposition = (Vec<Morpheme>, Option<String>);
 fn decompose_german_surface(
     pack: &LoadedPack,
     surface: &str,
-    preserve_initial_case: bool,
+    allow_compound: bool,
 ) -> Result<Option<Decomposition>, MorphError> {
     // Try derivational peel first if it yields a multi-affix chain (e.g. Unabhängigkeit).
     let deriv_opt = peel_derivation(pack, surface, 0)?;
     // Also try recursive compound split (e.g. Arbeitsvertragsrecht, Geburtstagskuchen, Straßenverkehrsordnung).
-    let mut memo = HashMap::new();
-    let comp_opt = split_compound_recursive(pack, surface, 0, &mut memo)?;
+    let comp_opt = if allow_compound {
+        split_compound_recursive(pack, surface, 0, &mut HashMap::new())?
+    } else {
+        None
+    };
 
     // Choose the linguistically better decomposition:
     // - Prefer compound split if it finds >= 2 lexical stems (with optional Fugenlaute + head derivation).
@@ -603,9 +595,7 @@ fn decompose_german_surface(
                     }
                 }
             }
-            if preserve_initial_case {
-                restore_initial_case(surface, &mut comp_morphs);
-            }
+            restore_initial_case(surface, &mut comp_morphs);
             assign_sequential_spans(surface, &mut comp_morphs);
             let parts_desc: Vec<String> = comp_morphs
                 .iter()
@@ -624,9 +614,7 @@ fn decompose_german_surface(
 
     if let Some(mut deriv_morphs) = deriv_opt {
         if deriv_morphs.len() >= 2 {
-            if preserve_initial_case {
-                restore_initial_case(surface, &mut deriv_morphs);
-            }
+            restore_initial_case(surface, &mut deriv_morphs);
             assign_sequential_spans(surface, &mut deriv_morphs);
             return Ok(Some((
                 deriv_morphs,
@@ -702,28 +690,28 @@ fn analyze_oov_compound_or_derivation(
         _ => {}
     }
 
-    let gloss = morphemes
+    // No dataset defines this word, so the gloss says only what its parts mean.
+    let mut part_glosses = Vec::new();
+    let mut origin = Origin::default();
+    for stem in morphemes
         .iter()
         .filter(|m| m.morpheme_type == MorphemeType::Stem)
-        .map(|m| m.gloss.as_str())
-        .collect::<Vec<_>>()
-        .join(" + ");
+    {
+        part_glosses.push(stem.gloss.as_str());
+        let word = stem.citation.as_deref().unwrap_or(&stem.surface);
+        origin.source_mask |= lemma_origin(pack, word)?.source_mask;
+    }
+    let gloss = format!("literally: {}", part_glosses.join(" + "));
 
     Ok(Some(CandidateParse {
-        rank: 0,
-        language: Language::De,
         score: 0.88,
         lemma: surface.to_string(),
-        lemma_unvocalized: None,
         pos,
         gloss,
-        root: None,
-        pattern: None,
         morphemes,
         unimorph_tags,
         notes: note,
-        etymology: None,
-        literary_examples: Vec::new(),
+        ..CandidateParse::base(Language::De, Evidence::Conjectured, origin)
     }))
 }
 
@@ -839,7 +827,9 @@ fn split_compound_raw(
                 continue;
             }
 
-            let right_packed = pack.stem_lookup(right_str);
+            // `-schaft`, `-heit` are suffixes there, not the nouns `Schaft`, `Heit`.
+            let is_suffix = DERIVATIONAL_SUFFIXES.iter().any(|d| d.suffix == right_str);
+            let right_packed = pack.stem_lookup(right_str).filter(|_| !is_suffix);
             let mut right_candidates: Vec<(Vec<RawCompoundPart>, f32)> = Vec::new();
 
             if right_str.chars().count() >= 6 && depth < 3 {
@@ -898,12 +888,49 @@ fn split_compound_raw(
         }
     }
 
+    // First parts often drop a final -e (Sprache -> Sprach-, Schule -> Schul-).
+    // Tried last: read freely, these short forms cut unrelated words apart.
+    if best.is_none() && depth == 0 {
+        best = split_after_dropped_e(pack, &chars);
+    }
+
     let result = match best {
         Some((parts, score)) if score >= 0.40 => Some((parts, score)),
         _ => None,
     };
     memo.insert(low, result.clone());
     result
+}
+
+fn split_after_dropped_e(pack: &LoadedPack, chars: &[char]) -> Option<(Vec<RawCompoundPart>, f32)> {
+    let noun = |word: &str| {
+        pack.stem_lookup(word)
+            .filter(|p| PartOfSpeech::from_pos_code((p & 0xFF) as u8) == PartOfSpeech::Noun)
+    };
+    let low: String = chars.iter().collect();
+    (4..=chars.len().saturating_sub(4))
+        .filter_map(|split| {
+            let left: String = chars[..split].iter().collect();
+            let right: String = chars[split..].iter().collect();
+            if DERIVATIONAL_SUFFIXES.iter().any(|d| d.suffix == right) {
+                return None;
+            }
+            let first = noun(&format!("{left}e"))?;
+            let head = noun(&right)?;
+            let score = charsplit_boundary_score(pack, &low, split) + 0.95;
+            let parts = vec![
+                RawCompoundPart::Stem {
+                    surface: left,
+                    packed: first,
+                },
+                RawCompoundPart::Stem {
+                    surface: right,
+                    packed: head,
+                },
+            ];
+            Some((parts, score))
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
 }
 
 /// Compute CharSplit boundary score at character index `split_char_idx` of lowercased `word`.

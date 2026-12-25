@@ -13,13 +13,6 @@ pub enum Language {
     Ar,
     Fa,
     Ur,
-    He,
-    Hi,
-    Az,
-    Sd,
-    Pa,
-    Bn,
-    Tr,
 }
 
 impl From<Language> for morph_core::schema::Language {
@@ -30,13 +23,6 @@ impl From<Language> for morph_core::schema::Language {
             Language::Ar => Self::Ar,
             Language::Fa => Self::Fa,
             Language::Ur => Self::Ur,
-            Language::He => Self::He,
-            Language::Hi => Self::Hi,
-            Language::Az => Self::Az,
-            Language::Sd => Self::Sd,
-            Language::Pa => Self::Pa,
-            Language::Bn => Self::Bn,
-            Language::Tr => Self::Tr,
         }
     }
 }
@@ -49,13 +35,6 @@ impl From<morph_core::schema::Language> for Language {
             morph_core::schema::Language::Ar => Self::Ar,
             morph_core::schema::Language::Fa => Self::Fa,
             morph_core::schema::Language::Ur => Self::Ur,
-            morph_core::schema::Language::He => Self::He,
-            morph_core::schema::Language::Hi => Self::Hi,
-            morph_core::schema::Language::Az => Self::Az,
-            morph_core::schema::Language::Sd => Self::Sd,
-            morph_core::schema::Language::Pa => Self::Pa,
-            morph_core::schema::Language::Bn => Self::Bn,
-            morph_core::schema::Language::Tr => Self::Tr,
         }
     }
 }
@@ -64,11 +43,6 @@ impl From<morph_core::schema::Language> for Language {
 pub enum Script {
     Latin,
     Arabic,
-    Hebrew,
-    Devanagari,
-    Bengali,
-    Gurmukhi,
-    Cyrillic,
     Mixed,
     Unknown,
 }
@@ -78,11 +52,6 @@ impl From<morph_core::schema::Script> for Script {
         match value {
             morph_core::schema::Script::Latin => Self::Latin,
             morph_core::schema::Script::Arabic => Self::Arabic,
-            morph_core::schema::Script::Hebrew => Self::Hebrew,
-            morph_core::schema::Script::Devanagari => Self::Devanagari,
-            morph_core::schema::Script::Bengali => Self::Bengali,
-            morph_core::schema::Script::Gurmukhi => Self::Gurmukhi,
-            morph_core::schema::Script::Cyrillic => Self::Cyrillic,
             morph_core::schema::Script::Mixed => Self::Mixed,
             morph_core::schema::Script::Unknown => Self::Unknown,
         }
@@ -105,6 +74,27 @@ pub enum PartOfSpeech {
     Intj,
     Aux,
     Unknown,
+}
+
+impl From<PartOfSpeech> for morph_core::schema::PartOfSpeech {
+    fn from(value: PartOfSpeech) -> Self {
+        match value {
+            PartOfSpeech::Noun => Self::Noun,
+            PartOfSpeech::Verb => Self::Verb,
+            PartOfSpeech::Adj => Self::Adj,
+            PartOfSpeech::Adv => Self::Adv,
+            PartOfSpeech::Pron => Self::Pron,
+            PartOfSpeech::Adp => Self::Adp,
+            PartOfSpeech::Conj => Self::Conj,
+            PartOfSpeech::Part => Self::Part,
+            PartOfSpeech::Det => Self::Det,
+            PartOfSpeech::Num => Self::Num,
+            PartOfSpeech::Propn => Self::Propn,
+            PartOfSpeech::Intj => Self::Intj,
+            PartOfSpeech::Aux => Self::Aux,
+            PartOfSpeech::Unknown => Self::Unknown,
+        }
+    }
 }
 
 impl From<morph_core::schema::PartOfSpeech> for PartOfSpeech {
@@ -280,6 +270,83 @@ impl From<morph_core::schema::LiteraryExample> for LiteraryExample {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ClassicalArticle {
+    pub title: String,
+    pub author: String,
+    pub text: String,
+}
+
+/// Traditional Arabic morphology of one reading (`SPEC.md §4.2.1`).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Sarf {
+    pub facts: Vec<SarfFact>,
+    pub forms: Vec<SarfForm>,
+    pub persons: Vec<SarfPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfFact {
+    pub label: String,
+    pub term: String,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfForm {
+    pub label: String,
+    pub term: String,
+    pub form: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SarfPerson {
+    pub person: String,
+    pub pronoun: String,
+    pub term: String,
+    pub past: String,
+    pub present: String,
+    pub command: String,
+}
+
+impl From<morph_core::schema::Sarf> for Sarf {
+    fn from(value: morph_core::schema::Sarf) -> Self {
+        let facts = value.facts.into_iter().map(|f| SarfFact {
+            label: f.label,
+            term: f.term,
+            note: f.note,
+        });
+        let forms = value.forms.into_iter().map(|f| SarfForm {
+            label: f.label,
+            term: f.term,
+            form: f.form,
+        });
+        let persons = value.persons.into_iter().map(|p| SarfPerson {
+            person: p.person,
+            pronoun: p.pronoun,
+            term: p.term,
+            past: p.past,
+            present: p.present,
+            command: p.command,
+        });
+        Self {
+            facts: facts.collect(),
+            forms: forms.collect(),
+            persons: persons.collect(),
+        }
+    }
+}
+
+impl From<morph_core::schema::ClassicalArticle> for ClassicalArticle {
+    fn from(value: morph_core::schema::ClassicalArticle) -> Self {
+        Self {
+            title: value.title,
+            author: value.author,
+            text: value.text,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SentenceSplit {
     pub text: String,
     pub span: TextSpan,
@@ -319,6 +386,14 @@ pub struct TokenSyntax {
     pub relation: String,
     pub pos: PartOfSpeech,
     pub pos_score: f32,
+    #[uniffi(default = 0.0)]
+    pub confidence: f32,
+    #[uniffi(default = false)]
+    pub uncertain: bool,
+    #[uniffi(default = "")]
+    pub short_label: String,
+    #[uniffi(default = "")]
+    pub source: String,
 }
 
 impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
@@ -328,6 +403,27 @@ impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
             relation: value.relation,
             pos: value.pos.into(),
             pos_score: value.pos_score,
+            confidence: value.confidence,
+            uncertain: value.uncertain,
+            short_label: value.short_label,
+            source: value.source,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Vocalization {
+    pub text: String,
+    pub confidence: f32,
+    pub uncertain: bool,
+}
+
+impl From<morph_core::schema::Vocalization> for Vocalization {
+    fn from(value: morph_core::schema::Vocalization) -> Self {
+        Self {
+            text: value.text,
+            confidence: value.confidence,
+            uncertain: value.uncertain,
         }
     }
 }
@@ -341,6 +437,9 @@ pub struct TokenAnalysis {
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
     pub syntax: Option<TokenSyntax>,
+    pub vocalization: Option<Vocalization>,
+    #[uniffi(default = "")]
+    pub after: String,
 }
 
 impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
@@ -353,6 +452,59 @@ impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
             detected_script: value.detected_script.into(),
             parses: value.parses.into_iter().map(Into::into).collect(),
             syntax: value.syntax.map(Into::into),
+            vocalization: value.vocalization.map(Into::into),
+            after: value.after,
+        }
+    }
+}
+
+/// What a phrase does in its clause; decides its colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PhraseRole {
+    Subject,
+    Predicate,
+    Object,
+    Recipient,
+    Detail,
+    Connector,
+}
+
+impl From<morph_core::schema::PhraseRole> for PhraseRole {
+    fn from(value: morph_core::schema::PhraseRole) -> Self {
+        use morph_core::schema::PhraseRole as Core;
+        match value {
+            Core::Subject => Self::Subject,
+            Core::Predicate => Self::Predicate,
+            Core::Object => Self::Object,
+            Core::Recipient => Self::Recipient,
+            Core::Detail => Self::Detail,
+            Core::Connector => Self::Connector,
+        }
+    }
+}
+
+/// Neighbouring words that play one part in their clause (`SPEC.md §8.4`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Phrase {
+    pub first_token: u32,
+    pub last_token: u32,
+    pub role: PhraseRole,
+    pub label: String,
+    pub clause: u32,
+    pub clause_label: String,
+    pub depth: u32,
+}
+
+impl From<morph_core::schema::Phrase> for Phrase {
+    fn from(value: morph_core::schema::Phrase) -> Self {
+        Self {
+            first_token: value.first_token,
+            last_token: value.last_token,
+            role: value.role.into(),
+            label: value.label,
+            clause: value.clause,
+            clause_label: value.clause_label,
+            depth: value.depth,
         }
     }
 }
@@ -366,6 +518,8 @@ pub struct SentenceAnalysisResponse {
     pub sentences: Vec<SentenceSplit>,
     pub tokens: Vec<TokenAnalysis>,
     pub elapsed_us: u64,
+    #[uniffi(default = [])]
+    pub phrases: Vec<Phrase>,
 }
 
 impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResponse {
@@ -382,6 +536,25 @@ impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResp
             sentences: value.sentences.into_iter().map(Into::into).collect(),
             tokens: value.tokens.into_iter().map(Into::into).collect(),
             elapsed_us: value.elapsed_us,
+            phrases: value.phrases.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// How a reading is supported (`SPEC.md §3.3`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Evidence {
+    Attested,
+    Derived,
+    Conjectured,
+}
+
+impl From<morph_core::schema::Evidence> for Evidence {
+    fn from(value: morph_core::schema::Evidence) -> Self {
+        match value {
+            morph_core::schema::Evidence::Attested => Self::Attested,
+            morph_core::schema::Evidence::Derived => Self::Derived,
+            morph_core::schema::Evidence::Conjectured => Self::Conjectured,
         }
     }
 }
@@ -402,6 +575,13 @@ pub struct CandidateParse {
     pub notes: Option<String>,
     pub etymology: Option<EtymologyEntry>,
     pub literary_examples: Vec<LiteraryExample>,
+    pub evidence: Evidence,
+    pub sources: Vec<String>,
+    pub vocalized: Option<String>,
+    pub translit: Option<String>,
+    /// The dictionary entry behind the reading, for `sarf`.
+    #[uniffi(default = None)]
+    pub entry_id: Option<i64>,
 }
 
 impl From<morph_core::schema::CandidateParse> for CandidateParse {
@@ -425,6 +605,11 @@ impl From<morph_core::schema::CandidateParse> for CandidateParse {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
+            evidence: value.evidence.into(),
+            sources: value.sources,
+            vocalized: value.vocalized,
+            translit: value.translit,
+            entry_id: value.origin.lemma_id,
         }
     }
 }
@@ -521,6 +706,30 @@ impl From<morph_core::schema::MorphError> for MorphError {
     }
 }
 
+/// Plain words for a part of speech (`SPEC.md §8.3`).
+#[uniffi::export]
+pub fn word_class(pos: PartOfSpeech) -> String {
+    morph_core::labels::word_class(pos.into()).to_string()
+}
+
+/// Plain one-line description of a reading's form.
+#[uniffi::export]
+pub fn form_label(language: Language, pos: PartOfSpeech, tags: Vec<String>) -> String {
+    morph_core::labels::form_label(language.into(), pos.into(), &tags)
+}
+
+/// Plain wording for a morpheme gloss.
+#[uniffi::export]
+pub fn part_label(gloss: String) -> String {
+    morph_core::labels::part_label(&gloss)
+}
+
+/// Plain wording that goes before the head of a dependency link.
+#[uniffi::export]
+pub fn relation_label(relation: String) -> String {
+    morph_core::labels::relation_label(&relation)
+}
+
 #[derive(uniffi::Object)]
 pub struct MorphEngine {
     inner: Arc<morph_core::Engine>,
@@ -586,6 +795,22 @@ impl MorphEngine {
             max_parses_per_token,
         )?;
         Ok(res.into())
+    }
+
+    pub fn classical_articles(&self, root: String) -> Result<Vec<ClassicalArticle>, MorphError> {
+        let articles = self.inner.classical_articles(&root)?;
+        Ok(articles.into_iter().map(Into::into).collect())
+    }
+
+    /// Traditional morphology of an Arabic reading; `None` when the pack has nothing to say.
+    pub fn sarf(&self, parse: CandidateParse) -> Result<Option<Sarf>, MorphError> {
+        let (Language::Ar, Some(id)) = (parse.language, parse.entry_id) else {
+            return Ok(None);
+        };
+        let sarf = self
+            .inner
+            .sarf(id, &parse.unimorph_tags, parse.pattern.as_deref())?;
+        Ok(sarf.map(Into::into))
     }
 
     pub fn tokenize_sentence(

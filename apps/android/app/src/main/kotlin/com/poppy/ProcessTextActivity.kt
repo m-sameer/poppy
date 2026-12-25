@@ -1,201 +1,234 @@
 package com.poppy
 
+import android.app.ActivityOptions
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.poppy.bridge.generated.MorphException
-import com.poppy.capture.CapturedText
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.poppy.capture.ProcessTextCaptureProvider
-import com.poppy.capture.TextCaptureProvider
-import com.poppy.settings.PoppySettings
-import com.poppy.storage.PackStorageException
-import com.poppy.ui.DependencyArcs
-import com.poppy.ui.MorphBottomSheet
-import com.poppy.ui.MorphLookupUiState
+import com.poppy.ui.PoppyShell
 import com.poppy.ui.PoppyTheme
-import com.poppy.ui.selectToken
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * Zero-permission `ACTION_PROCESS_TEXT` entry point (`SPEC.md §8.2`).
+ * The popup behind "Poppy" in Android's text-selection menu (`SPEC.md §8.2`).
  *
- * Uses `@style/Theme.Poppy.Translucent` so the underlying app remains visible behind the
- * Jetpack Compose `ModalBottomSheet`, executes `MorphEngineBridge` on `Dispatchers.Default`,
- * and calls `finish()` immediately on dismissal.
+ * It draws the app's own window in a sheet over the reader's app. Swiped to the
+ * top, the sheet is the app window exactly, and [MainActivity] takes over without
+ * animation from the same [ReadingSession].
  */
 class ProcessTextActivity : ComponentActivity() {
+    private var handedOver = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Phase 5.1: edge-to-edge so the sheet background extends behind the
-        // navigation/gesture bar; content keeps navigationBarsPadding() so
-        // controls stay above the gesture pill. The translucent theme keeps
-        // the underlying app visible behind the sheet scrim.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        val captureProvider: TextCaptureProvider = ProcessTextCaptureProvider(intent)
-        val captured: CapturedText? = captureProvider.capture()
-
+        val captured = ProcessTextCaptureProvider(intent).capture()
         if (captured == null) {
             finish()
             return
         }
-
         val app = application as PoppyApplication
         val settings = app.preferences.load()
+        if (savedInstanceState == null) app.session.lookUp(captured)
 
         setContent {
             PoppyTheme {
-                var uiState by remember {
-                    mutableStateOf<MorphLookupUiState>(MorphLookupUiState.Loading(captured.surface))
-                }
-                var showSheet by remember {
-                    mutableStateOf(settings.popupDelayMs == 0)
-                }
-
-                LaunchedEffect(captured) {
-                    launch {
-                        // Phase 1: single-word result first (sheet is useful
-                        // immediately); phase 2 attaches the sentence ribbon +
-                        // dependency arcs for multi-word selections
-                        // (`SPEC.md §8.4`).
-                        val phase1 = runAnalysis(app, captured, settings)
-                        if (!isFinishing) {
-                            uiState = phase1
-                        }
-                        if (phase1 is MorphLookupUiState.Loaded && !captured.context.isNullOrBlank()) {
-                            val phase2 = attachSentenceRibbon(app, phase1, captured, settings)
-                            if (!isFinishing) {
-                                uiState = phase2
-                            }
-                        }
-                    }
-                    if (settings.popupDelayMs > 0) {
-                        delay(settings.popupDelayMs.toLong())
-                        showSheet = true
-                    }
-                }
-
-                if (showSheet) {
-                    MorphBottomSheet(
-                        state = uiState,
-                        onSelectParse = { index ->
-                            val current = uiState
-                            if (current is MorphLookupUiState.Loaded) {
-                                uiState = current.copy(selectedParseIndex = index)
-                            }
-                        },
-                        onSelectToken = { index ->
-                            val current = uiState
-                            if (current is MorphLookupUiState.Loaded) {
-                                uiState = current.selectToken(index)
-                            }
-                        },
-                        onDismiss = { finish() },
-                        showUniMorphTags = settings.showUniMorphTags,
-                        showLatency = settings.showLatency,
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Phase 2: runs `analyzeSentence` over the surrounding context and attaches
-     * the ribbon + dependency arcs to an already-loaded single-word result
-     * (`SPEC.md §8.4`). Typed engine errors surface in `sentenceError`
-     * rather than being swallowed (`AGENTS.md §6.3`); the single-word result
-     * stays visible either way.
-     */
-    private suspend fun attachSentenceRibbon(
-        app: PoppyApplication,
-        state: MorphLookupUiState.Loaded,
-        captured: CapturedText,
-        settings: PoppySettings,
-    ): MorphLookupUiState.Loaded {
-        val context = captured.context ?: return state
-        return try {
-            val engine = app.getOrOpenEngine()
-            val sentence = withContext(Dispatchers.Default) {
-                engine.analyzeSentence(
-                    text = context,
-                    languageHint = settings.defaultLanguage,
-                    maxParsesPerToken = settings.maxParses.toUByte(),
+                PopupSheet(
+                    session = app.session,
+                    showCodes = settings.showUniMorphTags,
+                    onOpenApp = ::openApp,
+                    onDismissed = ::finish,
                 )
             }
-            state.copy(
-                sentence = sentence,
-                arcs = DependencyArcs.build(sentence.tokens, sentence.sentences),
-                selectedTokenIndex = DependencyArcs.preselectedTokenIndex(
-                    sentence.tokens,
-                    captured.surface,
-                ),
-            )
-        } catch (e: MorphException) {
-            state.copy(sentenceError = e.message ?: e.toString())
         }
     }
 
-    private suspend fun runAnalysis(
-        app: PoppyApplication,
-        captured: CapturedText,
-        settings: PoppySettings,
-    ): MorphLookupUiState {
-        return try {
-            val engine = app.getOrOpenEngine()
-            val response = withContext(Dispatchers.Default) {
-                val context = captured.context
-                if (!context.isNullOrBlank()) {
-                    engine.analyzeWithContext(
-                        surface = captured.surface,
-                        contextSentence = context,
-                        cursorUtf16Offset = null,
-                        languageHint = settings.defaultLanguage,
-                        maxParses = settings.maxParses.toUByte(),
-                    )
-                } else {
-                    engine.analyze(
-                        surface = captured.surface,
-                        languageHint = settings.defaultLanguage,
-                        maxParses = settings.maxParses.toUByte(),
+    private fun openApp() {
+        if (handedOver) return
+        handedOver = true
+        startActivity(
+            Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION,
+            ),
+            ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
+        )
+        // Not finished here: that would uncover the reader's app before MainActivity
+        // has drawn. onStop runs once MainActivity covers this window.
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (handedOver) finish()
+    }
+}
+
+private val SheetCorner = 24.dp
+private const val POPUP_SHARE = 0.6f
+private const val SCRIM_ALPHA = 0.4f
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PopupSheet(
+    session: ReadingSession,
+    showCodes: Boolean,
+    onOpenApp: () -> Unit,
+    onDismissed: () -> Unit,
+) {
+    val sheet = rememberStandardBottomSheetState(SheetValue.Hidden, skipHiddenState = false)
+    val scope = rememberCoroutineScope()
+    var fingerDown by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val close: () -> Unit = {
+        closing = true
+        scope.launch { sheet.hide() }
+    }
+    BackHandler(onBack = close)
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        fingerDown = event.changes.any { it.pressed }
+                    } while (fingerDown)
+                }
+            },
+    ) {
+        val height = constraints.maxHeight.toFloat()
+        val peek: Dp = maxHeight * POPUP_SHARE
+        val peekPx = with(LocalDensity.current) { peek.toPx() }
+        val openness = {
+            ((height - peekPx - sheet.offsetOr(height)) / (height - peekPx)).coerceIn(0f, 1f)
+        }
+
+        LaunchedEffect(sheet) {
+            // A finger that catches the sheet on its way up interrupts the opening. Until
+            // it has arrived once it still counts as hidden, so finish opening it.
+            while (sheet.currentValue == SheetValue.Hidden && !closing) {
+                try {
+                    sheet.partialExpand()
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+                snapshotFlow { fingerDown }.first { !it }
+                // Let a released swipe settle before deciding whether it arrived.
+                snapshotFlow { sheet.isMoving() }.first { !it }
+            }
+            snapshotFlow { sheet.currentValue }.first { it == SheetValue.Hidden }
+            onDismissed()
+        }
+        LaunchedEffect(sheet) {
+            // Wait for the finger to lift: a drag cannot move to another window.
+            snapshotFlow { sheet.offsetOr(height) < 0.5f && !fingerDown }.filter { it }.first()
+            onOpenApp()
+        }
+
+        BottomSheetScaffold(
+            scaffoldState = rememberBottomSheetScaffoldState(sheet),
+            sheetPeekHeight = peek,
+            sheetMaxWidth = Dp.Unspecified,
+            sheetShape = RectangleShape,
+            sheetContainerColor = Color.Transparent,
+            sheetContentColor = MaterialTheme.colorScheme.onSurface,
+            sheetShadowElevation = 0.dp,
+            sheetDragHandle = null,
+            containerColor = Color.Transparent,
+            sheetContent = {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val corner = SheetCorner.toPx() * (1f - openness())
+                            shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+                            clip = true
+                        },
+                ) {
+                    PoppyShell(
+                        session = session,
+                        showCodes = showCodes,
+                        openness = openness,
+                        hiddenBelow = { sheet.offsetOr(height).coerceIn(0f, height - peekPx) },
+                        onPage = { page ->
+                            session.page = page
+                            onOpenApp()
+                        },
                     )
                 }
-            }
-            MorphLookupUiState.Loaded(response = response, selectedParseIndex = 0)
-        } catch (e: UnsatisfiedLinkError) {
-            MorphLookupUiState.Error(
-                title = "Native engine unavailable",
-                detail = e.message ?: "Unable to load libmorph_uniffi on this device.",
-            )
-        } catch (e: PackStorageException) {
-            MorphLookupUiState.Error(
-                title = "Pack storage error",
-                detail = e.message ?: "Unable to prepare offline language packs.",
-            )
-        } catch (e: MorphException.PackNotFound) {
-            MorphLookupUiState.Error(
-                title = "No language packs installed",
-                detail = "Open Poppy to import offline language packs (.poppypack / .zip) into ${app.packStorage.packsRootDir.absolutePath}.",
-            )
-        } catch (e: MorphException) {
-            MorphLookupUiState.Error(
-                title = "Morphological engine error",
-                detail = e.message ?: e.toString(),
-            )
-        } catch (e: Exception) {
-            MorphLookupUiState.Error(
-                title = "Lookup failed",
-                detail = e.message ?: e::class.java.simpleName,
+            },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val shown = (height - sheet.offsetOr(height)) / peekPx
+                        alpha = SCRIM_ALPHA * shown.coerceIn(0f, 1f)
+                    }
+                    .background(MaterialTheme.colorScheme.scrim)
+                    .pointerInput(Unit) {
+                        // A swipe counts as a tap here. One begun while the sheet is
+                        // still rising is meant for the sheet, so it must not close it.
+                        var openAtPress = false
+                        detectTapGestures(
+                            onPress = { openAtPress = sheet.currentValue != SheetValue.Hidden },
+                            onTap = { if (openAtPress) close() },
+                        )
+                    },
             )
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SheetState.isMoving(): Boolean = currentValue != targetValue
+
+/** Distance of the sheet from the top, or [default] before its first layout. */
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SheetState.offsetOr(default: Float): Float = try {
+    requireOffset()
+} catch (_: IllegalStateException) {
+    default
 }

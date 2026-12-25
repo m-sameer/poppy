@@ -6,6 +6,7 @@ import com.poppy.bridge.generated.MorphException
 import com.poppy.settings.PoppyPreferences
 import com.poppy.storage.PackStorageManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,6 +22,10 @@ class PoppyApplication : Application() {
     lateinit var preferences: PoppyPreferences
         private set
 
+    /** The current lookup, shared by the popup and the app. */
+    lateinit var session: ReadingSession
+        private set
+
     private val engineMutex = Mutex()
     @Volatile
     private var cachedEngine: MorphEngineBridge? = null
@@ -29,6 +34,7 @@ class PoppyApplication : Application() {
         super.onCreate()
         packStorage = PackStorageManager.forContext(this)
         preferences = PoppyPreferences.forContext(this)
+        session = ReadingSession(this, MainScope())
     }
 
     /**

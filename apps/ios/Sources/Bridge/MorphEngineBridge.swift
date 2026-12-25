@@ -40,4 +40,26 @@ public final class MorphEngineBridge: @unchecked Sendable {
             maxParses: maxParses
         )
     }
+
+    public func analyzeSentence(
+        text: String,
+        languageHint: Language? = nil,
+        maxParsesPerToken: UInt8 = 5
+    ) throws -> SentenceAnalysisResponse {
+        try engine.analyzeSentence(
+            text: text,
+            languageHint: languageHint,
+            maxParsesPerToken: maxParsesPerToken
+        )
+    }
+
+    /// What the medieval dictionaries say about an Arabic root.
+    public func classicalArticles(root: String) throws -> [ClassicalArticle] {
+        try engine.classicalArticles(root: root)
+    }
+
+    /// Traditional morphology of an Arabic reading; nil when the pack has nothing to say.
+    public func sarf(of parse: CandidateParse) throws -> Sarf? {
+        try engine.sarf(parse: parse)
+    }
 }

@@ -14,13 +14,6 @@ LANG_NAMES = {
     "ar": "Arabic",
     "fa": "Persian",
     "ur": "Urdu",
-    "he": "Hebrew",
-    "hi": "Hindi",
-    "az": "Azerbaijani",
-    "sd": "Sindhi",
-    "pa": "Punjabi",
-    "bn": "Bengali",
-    "tr": "Turkish",
 }
 
 
