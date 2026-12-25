@@ -18,6 +18,7 @@ public final class PopupViewModel: ObservableObject {
     /// lookup; empty for context-free lookups).
     @Published public var sentenceTokens: [TokenAnalysis] = []
     @Published public var sentenceArcs: [DependencyArc] = []
+    @Published public var sentencePhrases: [Phrase] = []
     @Published public var selectedTokenIndex: Int = 0
     @Published public var sentenceText: String = ""
     /// Set when the ribbon was attached for a multi-word selection: the
@@ -54,6 +55,7 @@ public final class PopupViewModel: ObservableObject {
         self.selectedParseIndex = 0
         self.sentenceTokens = []
         self.sentenceArcs = []
+        self.sentencePhrases = []
         self.selectedTokenIndex = 0
         self.sentenceText = ""
         self.ribbonForced = false
@@ -82,6 +84,7 @@ public final class PopupViewModel: ObservableObject {
         forced: Bool = false
     ) {
         sentenceTokens = sentence.tokens
+        sentencePhrases = sentence.phrases
         sentenceArcs = DependencyArcs.build(
             tokens: sentence.tokens,
             sentences: sentence.sentences
@@ -134,6 +137,7 @@ public final class PopupViewModel: ObservableObject {
             selectedParseIndex: selectedParseIndex,
             tokens: showSentence ? sentenceTokens : [],
             arcs: showSentence ? sentenceArcs : [],
+            phrases: showSentence ? sentencePhrases : [],
             selectedTokenIndex: selectedTokenIndex,
             sentenceLanguage: showSentence ? sentenceLanguage : nil
         )
@@ -142,6 +146,7 @@ public final class PopupViewModel: ObservableObject {
     public func presentError(title: String, detail: String, showAccessibilityAction: Bool = false) {
         sentenceTokens = []
         sentenceArcs = []
+        sentencePhrases = []
         selectedTokenIndex = 0
         sentenceText = ""
         ribbonForced = false

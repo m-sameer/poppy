@@ -340,6 +340,23 @@ impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Vocalization {
+    pub text: String,
+    pub confidence: f32,
+    pub uncertain: bool,
+}
+
+impl From<morph_core::schema::Vocalization> for Vocalization {
+    fn from(value: morph_core::schema::Vocalization) -> Self {
+        Self {
+            text: value.text,
+            confidence: value.confidence,
+            uncertain: value.uncertain,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TokenAnalysis {
     pub index: u32,
     pub surface: String,
@@ -348,6 +365,7 @@ pub struct TokenAnalysis {
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
     pub syntax: Option<TokenSyntax>,
+    pub vocalization: Option<Vocalization>,
 }
 
 impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
@@ -360,6 +378,56 @@ impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
             detected_script: value.detected_script.into(),
             parses: value.parses.into_iter().map(Into::into).collect(),
             syntax: value.syntax.map(Into::into),
+            vocalization: value.vocalization.map(Into::into),
+        }
+    }
+}
+
+/// What a phrase does in its clause; decides its colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PhraseRole {
+    Subject,
+    Predicate,
+    Object,
+    Detail,
+    Connector,
+}
+
+impl From<morph_core::schema::PhraseRole> for PhraseRole {
+    fn from(value: morph_core::schema::PhraseRole) -> Self {
+        use morph_core::schema::PhraseRole as Core;
+        match value {
+            Core::Subject => Self::Subject,
+            Core::Predicate => Self::Predicate,
+            Core::Object => Self::Object,
+            Core::Detail => Self::Detail,
+            Core::Connector => Self::Connector,
+        }
+    }
+}
+
+/// Neighbouring words that play one part in their clause (`SPEC.md §8.4`).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Phrase {
+    pub first_token: u32,
+    pub last_token: u32,
+    pub role: PhraseRole,
+    pub label: String,
+    pub clause: u32,
+    pub clause_label: String,
+    pub depth: u32,
+}
+
+impl From<morph_core::schema::Phrase> for Phrase {
+    fn from(value: morph_core::schema::Phrase) -> Self {
+        Self {
+            first_token: value.first_token,
+            last_token: value.last_token,
+            role: value.role.into(),
+            label: value.label,
+            clause: value.clause,
+            clause_label: value.clause_label,
+            depth: value.depth,
         }
     }
 }
@@ -373,6 +441,8 @@ pub struct SentenceAnalysisResponse {
     pub sentences: Vec<SentenceSplit>,
     pub tokens: Vec<TokenAnalysis>,
     pub elapsed_us: u64,
+    #[uniffi(default = [])]
+    pub phrases: Vec<Phrase>,
 }
 
 impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResponse {
@@ -389,6 +459,7 @@ impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResp
             sentences: value.sentences.into_iter().map(Into::into).collect(),
             tokens: value.tokens.into_iter().map(Into::into).collect(),
             elapsed_us: value.elapsed_us,
+            phrases: value.phrases.into_iter().map(Into::into).collect(),
         }
     }
 }

@@ -291,6 +291,9 @@ fn code_word(code: &str) -> Option<&'static str> {
 /// Words that go before the head of a dependency link: `nsubj` -> `Subject of`.
 /// The root has no head, so callers never ask for it.
 pub fn relation_label(relation: &str) -> String {
+    if let Some(role) = relation.strip_prefix("irab:") {
+        return arabic_role_label(role);
+    }
     let full = match relation {
         "nsubj:outer" => "Topic of",
         "det:poss" | "nmod:poss" => "Says whose:",
@@ -331,6 +334,51 @@ pub fn relation_label(relation: &str) -> String {
         _ => return format!("Linked ({relation}) to"),
     }
     .to_string()
+}
+
+/// The traditional Arabic role with its own name, which readers know from grammar books:
+/// `subj` -> `Subject (فاعل) of`. Codes come from `data_pipeline/syntax/quranic.py`.
+fn arabic_role_label(role: &str) -> String {
+    let Some((english, arabic, link)) = arabic_term(role) else {
+        return "Linked to".to_string();
+    };
+    // Isolated, so the Arabic term never reorders the English around it.
+    format!("{english} (\u{2068}{arabic}\u{2069}) {link}")
+        .trim_end()
+        .to_string()
+}
+
+/// English name, traditional name, and the word that links them to the head.
+pub(crate) fn arabic_term(role: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    Some(match role {
+        "subj" => ("Subject", "فاعل", "of"),
+        "pass" => ("Passive subject", "نائب فاعل", "of"),
+        "obj" => ("Object", "مفعول به", "of"),
+        "pred" => ("Predicate", "خبر", "of"),
+        "isubj" => ("Subject", "اسم", "after"),
+        "ipred" => ("Predicate", "خبر", "after"),
+        "poss" => ("Says whose or which", "مضاف إليه", "after"),
+        "adj" => ("Describes", "صفة", ""),
+        "conj" => ("Joined", "معطوف", "to"),
+        "app" => ("Another name", "بدل", "for"),
+        "circ" => ("State or manner", "حال", "with"),
+        "cog" => ("Strengthens the verb", "مفعول مطلق", ""),
+        "spec" => ("Specifies", "تمييز", ""),
+        "prp" => ("Purpose", "مفعول لأجله", "of"),
+        "gen" => ("Follows the preposition", "مجرور", "in"),
+        "link" => ("Attached", "متعلق", "to"),
+        "sub" => ("Clause completing", "صلة", ""),
+        "neg" => ("Negated", "نفي", "by"),
+        "cond" => ("Condition", "شرط", "after"),
+        "rslt" => ("Result of the condition", "جواب الشرط", "with"),
+        "cert" => ("Made certain", "تحقيق", "by"),
+        "pro" => ("Forbidden", "نهي", "by"),
+        "res" => ("Restriction", "حصر", "of"),
+        "exp" => ("Exception", "مستثنى", "with"),
+        "emph" => ("Emphasizes", "توكيد", ""),
+        "voc" => ("Addressed", "منادى", "with"),
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -400,5 +448,18 @@ mod tests {
         assert_eq!(relation_label("nsubj:pass"), "Subject of");
         assert_eq!(relation_label("det"), "Article or determiner of");
         assert_eq!(relation_label("orphan"), "Linked (orphan) to");
+        assert_eq!(relation_label("irab:other"), "Linked to");
+    }
+
+    #[test]
+    fn arabic_roles_carry_their_traditional_name() {
+        assert_eq!(
+            relation_label("irab:subj"),
+            "Subject (\u{2068}فاعل\u{2069}) of"
+        );
+        assert_eq!(
+            relation_label("irab:adj"),
+            "Describes (\u{2068}صفة\u{2069})"
+        );
     }
 }

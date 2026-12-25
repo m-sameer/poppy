@@ -5,16 +5,19 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MACOS_DIR="$REPO_ROOT/apps/macos"
 APP_BUNDLE="$MACOS_DIR/build/Poppy.app"
 
-echo "==> Building Poppy macOS executable (release)"
-swift build --package-path "$MACOS_DIR" --build-system native -c release --product Poppy
-
-BIN_PATH="$(swift build --package-path "$MACOS_DIR" --build-system native -c release --product Poppy --show-bin-path)/Poppy"
+echo "==> Building Poppy macOS executable (release, arm64 + x86_64)"
+BINARIES=()
+for arch in arm64 x86_64; do
+  BUILD=(swift build --package-path "$MACOS_DIR" --build-system native -c release --arch "$arch" --product Poppy)
+  "${BUILD[@]}"
+  BINARIES+=("$("${BUILD[@]}" --show-bin-path)/Poppy")
+done
 
 echo "==> Assembling $APP_BUNDLE"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources/packs"
 
-cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/Poppy"
+lipo -create "${BINARIES[@]}" -output "$APP_BUNDLE/Contents/MacOS/Poppy"
 cp "$MACOS_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 cp "$MACOS_DIR/Resources/StatusBarIcon.png" "$APP_BUNDLE/Contents/Resources/StatusBarIcon.png"

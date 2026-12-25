@@ -9,14 +9,14 @@ Steps:
   4. Pick a deterministic reference sentence from dev (6-12 tokens,
      >= 4 distinct relations, confident int8 margins) and record its
      per-token head/relation vector.
-  5. Write data_pipeline/syntax/models/de/syntax.bin + syntax_meta.json
+  5. Write data_pipeline/syntax/models/<lang>/syntax.bin + syntax_meta.json
      (the committed, CI-consumed artifacts; CI never trains or downloads).
 
 Gates (gates.py): dev UAS >= per-language floor (fp32 AND int8),
 int8 drop <= 0.5 pt, syntax.bin <= 1 MB.
 
 Usage:
-    data_pipeline/.venv/bin/python -m data_pipeline.syntax.export de
+    data_pipeline/.venv/bin/python -m data_pipeline.syntax.export de|ar
     data_pipeline/.venv/bin/python -m data_pipeline.syntax.export --selftest
 """
 
@@ -32,7 +32,7 @@ from data_pipeline.common.download import sha256_file
 from data_pipeline.syntax import format as fmt
 from data_pipeline.syntax.conllu import ConlluSentence
 from data_pipeline.syntax.engine_features import with_engine_features
-from data_pipeline.syntax.features import char_buckets, coarse_bits_from_feats, upos_indices
+from data_pipeline.syntax.features import char_buckets, feature_bits, upos_indices
 from data_pipeline.syntax.gates import (
     ARCHITECTURE,
     MAX_QUANT_UAS_DROP,
@@ -231,7 +231,7 @@ def build_features(s: ConlluSentence, arch: dict[str, int], char_w: np.ndarray) 
         t = s.tokens[k]
         for upos in upos_indices(t.upos):
             X[k, arch["emb_dim"] + upos] = 1.0
-        for f, bit in enumerate(coarse_bits_from_feats(t.feats)):
+        for f, bit in enumerate(feature_bits(t.feats, arch["feats_dim"])):
             if bit:
                 X[k, arch["emb_dim"] + arch["upos_dim"] + f] = 1.0
         for b in char_buckets(t.form):
@@ -386,9 +386,10 @@ def _selftest() -> int:
 def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--selftest":
         return _selftest()
-    if len(sys.argv) < 2 or sys.argv[1] != "de":
-        print("usage: export.py de [--force] | --selftest", file=sys.stderr)
+    if len(sys.argv) < 2 or sys.argv[1] not in ARCHITECTURE:
+        print("usage: export.py de|ar [--force] | --selftest", file=sys.stderr)
         return 2
+    lang = sys.argv[1]
     # --force: dev-only escape hatch to write the artifacts even when the UAS
     # gates fail (size/quant gates stay hard). Never used by CI.
     force = "--force" in sys.argv[2:]
@@ -396,10 +397,9 @@ def main() -> int:
     import torch
 
     from data_pipeline.syntax import train as T
-    from data_pipeline.syntax.conllu import read_conllu, word_only
 
-    arch = ARCHITECTURE["de"]
-    cache = ROOT_DIR / ".cache" / "ud" / "de-gsd"
+    arch = ARCHITECTURE[lang]
+    cache = ROOT_DIR / ".cache" / "ud" / {"de": "de-gsd", "ar": "ar-quranic"}[lang]
     ckpt_path = cache / "model_fp32.pt"
     if not ckpt_path.exists():
         print(f"[export] missing checkpoint {ckpt_path}; run train.py first", file=sys.stderr)
@@ -410,22 +410,30 @@ def main() -> int:
     print(f"[export] checkpoint: dev UAS (recorded) = {summary['best_dev_uas']}")
 
     # --- fp32 dev UAS (recomputed, torch) ---
-    ws_dev = with_engine_features(
-        [word_only(s) for s in read_conllu(str(cache / "de_gsd-ud-dev.conllu"))], "de"
-    )
+    scope = None
+    if lang == "ar":
+        from data_pipeline.syntax import train_ar
+
+        ws_dev = train_ar.load_dev()
+        scope = train_ar.scope_filter()
+    else:
+        from data_pipeline.syntax.conllu import read_conllu, word_only
+
+        gsd = read_conllu(str(cache / "de_gsd-ud-dev.conllu"))
+        ws_dev = with_engine_features([word_only(s) for s in gsd], "de")
     label_idx = {l: i for i, l in enumerate(label_table)}
     dev = T.precompute_split(ws_dev, label_idx, arch)
     model = T.FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float()
     model.load_state_dict(ckpt["state_dict"])
     fp32_uas, _las, _broken = T.evaluate(model, dev, arch, batch=64)
-    if fp32_uas < UAS_THRESHOLD["de"]:
+    if fp32_uas < UAS_THRESHOLD[lang]:
         if not force:
             print(
-                f"[export] GATE FAIL: fp32 dev UAS {fp32_uas:.2f} < {UAS_THRESHOLD['de']}",
+                f"[export] GATE FAIL: fp32 dev UAS {fp32_uas:.2f} < {UAS_THRESHOLD[lang]}",
                 file=sys.stderr,
             )
             return 1
-        print(f"[export] FORCE: fp32 dev UAS {fp32_uas:.2f} < {UAS_THRESHOLD['de']} (bypassed)")
+        print(f"[export] FORCE: fp32 dev UAS {fp32_uas:.2f} < {UAS_THRESHOLD[lang]} (bypassed)")
     print(f"[export] fp32 dev UAS = {fp32_uas:.2f}")
 
     # --- Quantize (per-tensor symmetric int8) ---
@@ -437,17 +445,18 @@ def main() -> int:
         int8[name] = b
         scales.append(s)
 
-    out_dir = ROOT_DIR / "syntax" / "models" / "de"
+    out_dir = ROOT_DIR / "syntax" / "models" / lang
     out_dir.mkdir(parents=True, exist_ok=True)
     bin_path = out_dir / "syntax.bin"
     fmt.write_syntax_bin(
         bin_path,
-        lang="de",
+        lang=lang,
         arch=arch,
         labels=label_table,
         train_seed=summary["seed"],
         scales=scales,
         tensors=int8,
+        scope=scope,
     )
     size = bin_path.stat().st_size
     if size > MAX_SYNTAX_BIN_BYTES:
@@ -473,14 +482,14 @@ def main() -> int:
     int8_uas = 100.0 * correct / total
     int8_las = 100.0 * labeled / total
     print(f"[export] int8 dev UAS = {int8_uas:.2f}, LAS = {int8_las:.2f} (UAS drop {fp32_uas - int8_uas:.2f} pt)")
-    if int8_uas < UAS_THRESHOLD["de"]:
+    if int8_uas < UAS_THRESHOLD[lang]:
         if not force:
             print(
-                f"[export] GATE FAIL: int8 dev UAS {int8_uas:.2f} < {UAS_THRESHOLD['de']}",
+                f"[export] GATE FAIL: int8 dev UAS {int8_uas:.2f} < {UAS_THRESHOLD[lang]}",
                 file=sys.stderr,
             )
             return 1
-        print(f"[export] FORCE: int8 dev UAS {int8_uas:.2f} < {UAS_THRESHOLD['de']} (bypassed)")
+        print(f"[export] FORCE: int8 dev UAS {int8_uas:.2f} < {UAS_THRESHOLD[lang]} (bypassed)")
     if fp32_uas - int8_uas > MAX_QUANT_UAS_DROP:
         if not force:
             print(
@@ -514,7 +523,7 @@ def main() -> int:
             if rl[0] - rl[1] < 0.1:
                 ok = False
                 break
-        if not ok:
+        if not ok or sum(head == 0 for head, _ in parse) != 1:
             continue
         ref = {
             "sentence": " ".join(t.form for t in s.tokens),
@@ -541,20 +550,20 @@ def main() -> int:
         "labels": label_table,
         "pack_meta_syntax": {
             "format": fmt.SYNTAX_FORMAT_VERSION,
-            "language": "de",
+            "language": lang,
             "uas_dev": round(int8_uas, 2),
             "uas_dev_fp32": round(fp32_uas, 2),
             "las_dev": round(int8_las, 2),
             "features": "engine",
             "quantization": "int8-symmetric",
             "dataset": summary["dataset"],
-            "dataset_license": "CC BY-SA 4.0",
+            "dataset_license": summary["license"],
             "train_split_sha256": {
-                k: v
-                for k, v in summary["data_sha256"].items()
-                if k in ("gsd_train", "hdt_train_a_1", "hdt_train_a_2", "hdt_train_b_1", "hdt_train_b_2")
+                k: v for k, v in summary["data_sha256"].items() if k not in ("gsd_dev", "gsd_test")
             },
-            "dev_split_sha256": summary["data_sha256"]["gsd_dev"],
+            # Arabic dev verses come from the same file as the training verses.
+            "dev_split_sha256": summary["data_sha256"].get("gsd_dev")
+            or summary["data_sha256"]["quranic_treebank"],
             "tokens_cap": arch["seq_len_cap"],
             "window": arch["window"],
             "train_seed": summary["seed"],

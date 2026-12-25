@@ -50,7 +50,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
+import com.poppy.bridge.generated.PhraseRole
 import com.poppy.bridge.generated.SentenceAnalysisResponse
 import com.poppy.bridge.generated.formLabel
 import com.poppy.bridge.generated.partLabel
@@ -179,10 +182,11 @@ private fun SentencePanel(
                         it.dependentIndex == index && !it.isRoot && it.headIndex == state.selectedTokenIndex
                     }
                     SentenceWord(
-                        token.surface,
+                        written(token),
                         language,
                         size,
                         selected,
+                        uncertain = hasUncertainVowels(token),
                         link = if (isHead) WordLink.HEAD else if (isChild) WordLink.DEPENDENT else null,
                         modifier = Modifier.selectable(selected, role = Role.Tab) { session.selectToken(index) },
                     )
@@ -191,6 +195,7 @@ private fun SentencePanel(
         }
         Text(
             text = when {
+                state.arcs.isEmpty() && language == Language.AR -> ARABIC_LINKS_SCOPE
                 state.arcs.isEmpty() ->
                     "Sentence links are not available for ${BiDiFormatting.languageDisplayName(language)} yet."
                 current == null -> "This word has no link."
@@ -199,6 +204,13 @@ private fun SentencePanel(
             color = colors.primary,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
         )
+        if (sentence.tokens.getOrNull(state.selectedTokenIndex)?.let(::hasUncertainVowels) == true) {
+            Text(
+                UNCERTAIN_VOWELS,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 6.dp),
+            )
+        }
     }
 }
 
@@ -214,6 +226,7 @@ internal fun SentenceWord(
     selected: Boolean,
     link: WordLink?,
     modifier: Modifier = Modifier,
+    uncertain: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(
@@ -226,7 +239,17 @@ internal fun SentenceWord(
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ScriptText(text, language, size, color = if (selected) colors.onTertiary else colors.onSurface)
+        ScriptText(
+            text,
+            language,
+            size,
+            color = when {
+                selected -> colors.onTertiary
+                uncertain -> colors.onSurfaceVariant
+                else -> colors.onSurface
+            },
+            modifier = if (uncertain) Modifier.semantics { stateDescription = UNCERTAIN_VOWELS } else Modifier,
+        )
     }
 }
 
@@ -241,11 +264,14 @@ internal fun DrawScope.linkLine(link: WordLink, color: Color, y: Float, inset: F
     },
 )
 
+/** The Arabic parser learned from the Quran and leaves other texts alone (`SPEC.md §10`). */
+private const val ARABIC_LINKS_SCOPE = "Sentence links for Arabic cover only the Quran so far."
+
 private fun roleLine(arc: DependencyArc, sentence: SentenceAnalysisResponse): String =
     if (arc.isRoot) {
         "Main word of the sentence"
     } else {
-        "${relationLabel(arc.label)} ${BiDiFormatting.isolate(sentence.tokens[arc.headIndex].surface)}"
+        "${relationLabel(arc.label)} ${BiDiFormatting.isolate(written(sentence.tokens[arc.headIndex]))}"
     }
 
 @Composable
@@ -541,6 +567,14 @@ private fun SentenceTab(
     val colors = MaterialTheme.colorScheme
     val rows = remember(sentence, state.arcs) { sentenceOutline(sentence.tokens.size, state.arcs) }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        if (sentence.phrases.isNotEmpty()) {
+            InDirectionOf(language) { PhraseMap(session, state, sentence, language) }
+            Text(
+                "Word by word",
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+            )
+        }
         InDirectionOf(language) {
             Column {
                 rows.forEach { row ->
@@ -565,7 +599,7 @@ private fun SentenceTab(
                                 .background(if (row.depth > 0) colors.outline else Color.Transparent),
                         )
                         ScriptText(
-                            token.surface,
+                            written(token),
                             language,
                             20f,
                             color = if (row.tokenIndex == state.selectedTokenIndex) colors.tertiary else colors.onSurface,
@@ -581,14 +615,25 @@ private fun SentenceTab(
                                 parse?.let { BiDiFormatting.isolate(it.gloss) } ?: "No entry",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                style = englishStyle(),
                             )
                             val detail = row.arc?.let { roleLine(it, sentence) }
                                 ?: parse?.let { formLabel(it.language, it.pos, it.unimorphTags) }
-                            detail?.let { Text(it, fontSize = 14.sp, color = colors.primary) }
+                            detail?.let { Text(it, fontSize = 14.sp, color = colors.primary, style = englishStyle()) }
+                            if (hasUncertainVowels(token)) {
+                                Text(UNCERTAIN_VOWELS, fontSize = 14.sp, color = colors.onSurfaceVariant)
+                            }
                         }
                     }
                 }
             }
+        }
+        if (sentence.tokens.any { it.vocalization != null }) {
+            Text(
+                VOWEL_CAUTION,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp),
+            )
         }
         if (state.arcs.isNotEmpty()) {
             Text(
@@ -597,6 +642,104 @@ private fun SentenceTab(
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
+    }
+}
+
+/**
+ * Who does what: a line per clause, each phrase tinted by its role with the role's name below.
+ * The stroke under a phrase differs too, so colour is never the only sign.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhraseMap(
+    session: ReadingSession,
+    state: ReadingState.Loaded,
+    sentence: SentenceAnalysisResponse,
+    language: Language,
+) {
+    val lines = remember(sentence) { clauseLines(sentence.phrases) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        lines.forEach { line ->
+            Column(Modifier.padding(start = (line.depth.coerceAtMost(3) * 20).dp)) {
+                Text(
+                    line.caption,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = englishStyle(),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    line.phrases.forEach { phrase ->
+                        val colors = roleColors(phrase.role)
+                        Column(Modifier.width(IntrinsicSize.Max)) {
+                            FlowRow(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.tint, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                            ) {
+                                for (index in phrase.firstToken.toInt()..phrase.lastToken.toInt()) {
+                                    val token = sentence.tokens.getOrNull(index) ?: continue
+                                    val selected = index == state.selectedTokenIndex
+                                    SentenceWord(
+                                        written(token),
+                                        language,
+                                        21f,
+                                        selected,
+                                        link = null,
+                                        uncertain = hasUncertainVowels(token),
+                                        modifier = Modifier.selectable(selected, role = Role.Tab) {
+                                            session.selectToken(index)
+                                        },
+                                    )
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .drawBehind { roleStroke(phrase.role, colors.ink) },
+                            )
+                            Text(
+                                phrase.label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.ink,
+                                style = englishStyle(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** English text keeps its word order inside a right-to-left layout: "Object of نَعْبُدُ". */
+@Composable
+private fun englishStyle() = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+
+/** Thick for the verb, double for an object, dots for a circumstance, thin for a connector. */
+private fun DrawScope.roleStroke(role: PhraseRole, color: Color) {
+    fun line(y: Float, width: Float, dots: Boolean = false) = drawLine(
+        color,
+        Offset(width.dp.toPx() / 2, y.dp.toPx()),
+        Offset(size.width - width.dp.toPx() / 2, y.dp.toPx()),
+        strokeWidth = width.dp.toPx(),
+        cap = if (dots) StrokeCap.Round else StrokeCap.Butt,
+        pathEffect = if (dots) PathEffect.dashPathEffect(floatArrayOf(0.1f, 7.dp.toPx())) else null,
+    )
+    when (role) {
+        PhraseRole.SUBJECT -> line(1.5f, 3f)
+        PhraseRole.PREDICATE -> line(3f, 6f)
+        PhraseRole.OBJECT -> {
+            line(1f, 2f)
+            line(5f, 2f)
+        }
+        PhraseRole.DETAIL -> line(2f, 3.5f, dots = true)
+        PhraseRole.CONNECTOR -> line(0.5f, 1f)
     }
 }
 

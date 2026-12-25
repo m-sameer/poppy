@@ -18,6 +18,8 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | Arabic (`ar`) | Apertium `apertium-ara` | GPL-3.0 | Apertium Project (`apertium/apertium-ara`) |
 | Arabic (`ar`) | UniMorph `ara` | CC BY-SA 3.0 | UniMorph Project (`unimorph/ara`) |
 | Arabic (`ar`) | Kaikki.org Arabic Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Arabic (`ar`) | Tashkeela diacritization benchmark (trains the vowelling model) | MIT (benchmark); GPL-2.0 (Tashkeela corpus) | Fadel et al. 2019; Zerrouki and Balla 2017; `AliOsm/arabic-text-diacritization` |
+| Arabic (`ar`) | Extended Quranic Treebank (trains the sentence links) | MIT / CC BY 4.0 as published; derived from the Quranic Arabic Corpus, GNU GPL | Treebank authors; Quranic Arabic Corpus by Kais Dukes (`corpus.quran.com`) |
 | Arabic (`ar`) | Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān | Public domain texts; digital copy GPL-3.0 | Ibn Fāris, al-Jawharī, al-Rāghib al-Iṣfahānī; copy from `wizsk/arabic_lexicons` |
 | Persian (`fa`) | Hazm (`verbs.dat`, `words.dat`) | MIT | Roshan Research / Sobhe (`roshan-research/hazm`) |
 | Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |

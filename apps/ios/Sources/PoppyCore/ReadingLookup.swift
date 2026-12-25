@@ -24,6 +24,7 @@ public extension Reading {
             ),
             tokens: sentence.tokens,
             arcs: DependencyArcs.build(tokens: sentence.tokens, sentences: sentence.sentences),
+            phrases: sentence.phrases,
             sentenceLanguage: sentence.dominantLanguage
         )
     }

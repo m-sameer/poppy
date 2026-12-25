@@ -330,3 +330,63 @@ def test_verify_rejects_reference_structures(tmp_path: Path) -> None:
         meta["syntax"] = json.dumps(sms)
         with pytest.raises(ValueError):
             verify_syntax_component(tmp_path, "de", meta)
+
+
+# ------------------------------------------------ Arabic: scope and treebank
+
+
+def test_scope_survives_a_round_trip(tmp_path: Path) -> None:
+    plain = sfmt.parse_syntax_file(_write_minimal_bin(tmp_path / "syntax.bin"))
+    assert plain.scope is None
+    sfmt.write_syntax_bin(
+        tmp_path / "scoped.bin",
+        lang="ar",
+        arch=ARCH,
+        labels=plain.labels,
+        train_seed=1,
+        scales=plain.scales,
+        tensors=plain.tensors,
+        scope=(0.5, b"\x01\x02"),
+    )
+    assert sfmt.parse_syntax_file(tmp_path / "scoped.bin").scope == (0.5, b"\x01\x02")
+
+
+def test_scope_key_ignores_vowels_and_quranic_spelling() -> None:
+    from data_pipeline.syntax.features import scope_bits
+
+    assert scope_bits("رَبِّ", "ٱلْعَٰلَمِينَ", 4096) == scope_bits("رب", "العالمين", 4096)
+    assert scope_bits("رب", "العالمين", 4096) != scope_bits("العالمين", "رب", 4096)
+
+
+def test_arabic_model_must_be_limited_to_its_texts(tmp_path: Path) -> None:
+    _write_minimal_bin(tmp_path / "syntax.bin", lang="ar")
+    with pytest.raises(ValueError, match="scope"):
+        verify_syntax_component(tmp_path, "ar", _valid_meta())
+
+
+def test_quranic_words_take_the_link_that_leaves_them() -> None:
+    from data_pipeline.syntax.quranic import _links, role
+
+    def segment(word: str, token: int, text: str, label: str, head: int, kind: str = "STEM"):
+        return {
+            "verse_id": "1", "word_id": word, "token_id": str(token), "uthmani_token": text,
+            "rel_label": label, "ref_token_id": str(head), "segment": kind, "pos": "N",
+            "location": "_" if text == "(*)" else "x",
+        }  # fmt: skip
+
+    # `ل` depends on an unwritten predicate, which depends on `حمد`.
+    links = _links(
+        [
+            segment("1", 0, "ال", "NonRel", 1, "PREFIX"),
+            segment("1", 1, "حمد", "root", 1),
+            segment("0", 2, "(*)", "Pred", 1),
+            segment("2", 3, "ل", "link", 2, "PREFIX"),
+            segment("2", 4, "له", "gen", 3),
+        ],
+        typed=False,
+    )
+    assert [(form, head, name) for _, form, head, name in links] == [
+        ("الحمد", -1, "root"),
+        ("لله", 0, "irab:pred"),
+    ]
+    assert role("subj <<kan>>") == "irab:isubj" and role("pred<<in>>") == "irab:ipred"

@@ -5,11 +5,13 @@
 //!     [0:10]  char embedding sum (3-5 grams, FNV-1a 64 mod 25000, unique-gram sum)
 //!     [10:28] UPOS set: every class the engine finds for the word (18, order below)
 //!     [28:34] coarse morphology bits (6, presence-encoded)
+//! Arabic models append the reading chosen for the sentence (31 bits, `CHOSEN_DIM`).
 //!
 //! Any change here requires a matching change in
 //! `data_pipeline/syntax/features.py` (guarded by the reference-vector tests).
 
-use crate::schema::{CandidateParse, Language, PartOfSpeech};
+use crate::normalize::normalize_arabic;
+use crate::schema::{CandidateParse, Language, MorphemeType, PartOfSpeech};
 
 /// UPOS class order (UD v2: 18 tags; spacepunct is v1-only and never used).
 pub const UPOS_ORDER: [&str; 18] = [
@@ -20,7 +22,8 @@ pub const UPOS_ORDER: [&str; 18] = [
 /// Coarse feature bits (presence on the token, 6 bits).
 /// Training: set when UD FEATS contains "<name>=<any>".
 /// Inference: set when the top parse's UniMorph tags intersect the bit's tag set.
-const COARSE_FEATURES: [(&str, &[&str]); 6] = [
+pub const COARSE_DIM: usize = 6;
+const COARSE_FEATURES: [(&str, &[&str]); COARSE_DIM] = [
     ("Num", &["SG", "PL"]),
     ("Case", &["NOM", "ACC", "GEN", "DAT"]),
     ("Gender", &["FEM", "MASC", "NEUT"]),
@@ -28,6 +31,20 @@ const COARSE_FEATURES: [(&str, &[&str]); 6] = [
     ("Person", &["1", "2", "3"]),
     ("Politeness", &["FORMAL", "INFORMAL"]),
 ];
+
+/// Key of two neighbouring words in a model's scope filter (`syntax.bin`, flag 1). Alif and
+/// hamza are left out: the Quran's spelling and today's differ mostly there.
+pub fn scope_bits(first: &str, second: &str, n_bits: usize) -> [usize; SCOPE_HASHES] {
+    let bare = |word: &str| -> String {
+        normalize_arabic(word)
+            .chars()
+            .filter(|c| !matches!(c, 'ا' | 'ء' | 'ؤ' | 'ئ'))
+            .collect()
+    };
+    let pair = format!("{} {}", bare(first), bare(second));
+    std::array::from_fn(|i| (fnv1a_64(format!("{i}|{pair}").as_bytes()) % n_bits as u64) as usize)
+}
+pub const SCOPE_HASHES: usize = 5;
 
 // Char n-gram bucketing: grams of n=3..5 over ("\x01" + lower(surface) + "\x02"),
 // hashed with FNV-1a 64 over UTF-8 bytes, mod CHAR_BUCKETS. A token's embedding
@@ -57,14 +74,13 @@ pub fn char_buckets(surface: &str) -> Vec<usize> {
         s.extend(c.to_lowercase());
     }
     s.push('\u{2}');
-    let bytes = s.as_bytes();
+    // Grams count letters, not bytes: `ü` and every Arabic letter take two bytes.
+    let ends: Vec<usize> = s.char_indices().map(|(i, _)| i).chain([s.len()]).collect();
     let mut buckets: Vec<usize> = Vec::new();
     for n in NGRAM_MIN..=NGRAM_MAX {
-        if bytes.len() < n {
-            continue;
-        }
-        for i in 0..=(bytes.len() - n) {
-            buckets.push((fnv1a_64(&bytes[i..i + n]) % CHAR_BUCKETS as u64) as usize);
+        for gram in ends.windows(n + 1) {
+            let hash = fnv1a_64(&s.as_bytes()[gram[0]..gram[n]]);
+            buckets.push((hash % CHAR_BUCKETS as u64) as usize);
         }
     }
     buckets.sort_unstable();
@@ -139,7 +155,18 @@ pub struct LexicalFeatures {
     pub upos_mask: u32,
     /// Bit `i` = `COARSE_FEATURES[i]`.
     pub coarse_mask: u8,
+    /// The reading chosen for this place in the sentence, vowels and case included
+    /// (Arabic only): its class, then `CHOSEN_TAGS`, then `CHOSEN_CLITICS`.
+    pub chosen_mask: u32,
 }
+
+/// Case, mood, definiteness and agreement of the chosen reading.
+const CHOSEN_TAGS: [&str; 10] = [
+    "NOM", "ACC", "GEN", "SBJV", "JUSS", "DEF", "PST", "PRS", "FEM", "PL",
+];
+/// Letters written onto the word: conjunctions, prepositions, and any suffix pronoun.
+const CHOSEN_CLITICS: usize = 3;
+pub const CHOSEN_DIM: usize = UPOS_ORDER.len() + CHOSEN_TAGS.len() + CHOSEN_CLITICS;
 
 impl LexicalFeatures {
     pub fn from_parses(parses: &[CandidateParse], lang: Language) -> Self {
@@ -158,7 +185,33 @@ impl LexicalFeatures {
         out
     }
 
-    /// Rebuild from the textual form stored in `syntax_meta.json` (`"DET|PRON"`, `"Case=1"`).
+    /// Add the reading picked for the sentence.
+    pub fn with_chosen(mut self, parse: Option<&CandidateParse>) -> Self {
+        let Some(parse) = parse else {
+            return self;
+        };
+        let mut set = |bit: usize| self.chosen_mask |= 1 << bit;
+        if let Some(class) = upos_for_pos(parse.pos).and_then(upos_index) {
+            set(class);
+        }
+        for (i, tag) in CHOSEN_TAGS.iter().enumerate() {
+            if parse.unimorph_tags.iter().any(|t| t == tag) {
+                set(UPOS_ORDER.len() + i);
+            }
+        }
+        let clitics = UPOS_ORDER.len() + CHOSEN_TAGS.len();
+        for morpheme in &parse.morphemes {
+            match (morpheme.morpheme_type, morpheme.surface.as_str()) {
+                (MorphemeType::Proclitic, "و" | "ف") => set(clitics),
+                (MorphemeType::Proclitic, "ب" | "ل" | "ك") => set(clitics + 1),
+                (MorphemeType::Enclitic, _) => set(clitics + 2),
+                _ => {}
+            }
+        }
+        self
+    }
+
+    /// Rebuild from the textual form stored in `syntax_meta.json` (`"DET|PRON"`, `"Case=1|Chosen=5"`).
     pub fn from_text(upos: &str, feats: &str) -> Self {
         let mut out = Self::default();
         for idx in upos.split('|').filter_map(upos_index) {
@@ -167,6 +220,8 @@ impl LexicalFeatures {
         for (idx, bit) in coarse_bits_from_feats(feats).iter().enumerate() {
             out.coarse_mask |= bit << idx;
         }
+        let chosen = feats.split('|').find_map(|f| f.strip_prefix("Chosen="));
+        out.chosen_mask = chosen.and_then(|m| m.parse().ok()).unwrap_or(0);
         out
     }
 }
@@ -192,6 +247,12 @@ mod tests {
         assert!(b.iter().all(|&x| x < CHAR_BUCKETS));
         // Lowercasing is deterministic: uppercase input hits the same buckets.
         assert_eq!(char_buckets("HALLO"), char_buckets("Hallo"));
+        // Values from features.py. Letters of two bytes count as one.
+        assert_eq!(
+            char_buckets("für"),
+            [4212, 13254, 14321, 15977, 18353, 24354]
+        );
+        assert_eq!(char_buckets("رب"), [7639, 11768, 13015]);
     }
 
     #[test]
@@ -210,6 +271,7 @@ mod tests {
         let features = LexicalFeatures::from_text("DET|PRON", "Num=1|Case=1");
         assert_eq!(features.upos_mask, (1 << 7) | (1 << 11));
         assert_eq!(features.coarse_mask, 0b11);
+        assert_eq!(LexicalFeatures::from_text("", "Chosen=9").chosen_mask, 9);
         assert_eq!(LexicalFeatures::from_text("", ""), Default::default());
     }
 

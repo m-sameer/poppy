@@ -59,6 +59,14 @@ final class ReadingModelTests: XCTestCase {
         XCTAssertEqual(shown.parses.first?.pos, .det)
     }
 
+    func testArabicSentenceIsShownWithItsVowels() throws {
+        let sentence = try engine().analyzeSentence(text: "لن يذهب أحد", languageHint: nil, maxParsesPerToken: 3)
+        let shown = sentence.tokens.map(ReadingRules.written).joined(separator: " ")
+        XCTAssertEqual(shown, "لَنْ يَذْهَبَ أَحَدٌ")
+        let german = try engine().analyzeSentence(text: "Der Mann liest.", languageHint: nil, maxParsesPerToken: 3)
+        XCTAssertEqual(german.tokens.map(ReadingRules.written), ["Der", "Mann", "liest"])
+    }
+
     func testCursorTellsRepeatedWordsApart() throws {
         let sentence = try engine().analyzeSentence(
             text: "Er ist alt und sie ist neu.", languageHint: .de, maxParsesPerToken: 3
@@ -66,5 +74,22 @@ final class ReadingModelTests: XCTestCase {
         let index = DependencyArcs.tokenIndex(tokens: sentence.tokens, surface: "ist", cursorUtf16Offset: 19)
         XCTAssertEqual(index, 5)
         XCTAssertNil(DependencyArcs.tokenIndex(tokens: sentence.tokens, surface: "fehlt"))
+    }
+
+    func testClauseLinesKeepReadingOrder() {
+        func phrase(_ at: UInt32, clause: UInt32, _ caption: String, depth: UInt32) -> Phrase {
+            Phrase(firstToken: at, lastToken: at, role: .subject, label: "Subject",
+                   clause: clause, clauseLabel: caption, depth: depth)
+        }
+        // "Der Lehrer, den ... lieben, liest": the inner clause splits the main one.
+        let lines = ReadingRules.clauseLines([
+            phrase(0, clause: 6, "Main clause", depth: 0),
+            phrase(2, clause: 5, "Describes Lehrer", depth: 1),
+            phrase(5, clause: 5, "Describes Lehrer", depth: 1),
+            phrase(6, clause: 6, "Main clause", depth: 0),
+        ])
+        XCTAssertEqual(lines.map(\.caption), ["Main clause", "Describes Lehrer", "Main clause, continued"])
+        XCTAssertEqual(lines.map(\.phrases.count), [1, 2, 1])
+        XCTAssertEqual(lines.map(\.depth), [0, 1, 0])
     }
 }

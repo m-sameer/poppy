@@ -66,6 +66,10 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
     if sbin.labels[0] != "root":
         raise ValueError("syntax.bin label table must begin with 'root'")
 
+    if lang == "ar" and sbin.scope is None:
+        # Trained on the Quran alone; on modern prose half its links are wrong.
+        raise ValueError("Arabic syntax.bin must carry the scope that limits it to Quranic text")
+
     raw = meta.get("syntax")
     if not raw:
         raise ValueError("pack_meta missing 'syntax' key for a pack with syntax.bin")
@@ -112,6 +116,25 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
     }
 
 
+# Most words of the test texts that may be vowelled wrongly, case endings included, measured
+# through the engine (data_pipeline/vocalize/score.py). 7.74 % when the model was added.
+MAX_VOWEL_ERRORS = 8.5
+
+
+def verify_vocalize_component(pack_dir: Path, meta: dict[str, str]) -> dict[str, object]:
+    """Check the Arabic vowelling model's identity and recorded accuracy (SPEC.md §4.5)."""
+    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC1\0"):
+        raise ValueError("vocalize.bin has the wrong magic or version")
+    if "vocalize" not in meta:
+        raise ValueError("pack_meta missing 'vocalize' key for a pack with vocalize.bin")
+    result = json.loads(meta["vocalize"]).get("test_engine")
+    if not result:
+        raise ValueError("pack_meta.vocalize has no engine test score: run data_pipeline.vocalize.score test --record")
+    if result["wer"] > MAX_VOWEL_ERRORS:
+        raise ValueError(f"vowelling error rate {result['wer']} % exceeds {MAX_VOWEL_ERRORS} %")
+    return {"vowel_errors": result["wer"]}
+
+
 def verify_pack(pack_dir: Path) -> dict[str, object]:
     """Run all pack integrity, size, license, SQLite, and FST checks.
 
@@ -139,6 +162,8 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
     if lang == "de":
         required_files.append("charsplit.fst")
         required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
+    if lang == "ar":
+        required_files += ["vocalize.bin", "syntax.bin"]
     for fname in required_files:
         if not (pack_dir / fname).is_file():
             raise ValueError(f"Missing required pack file: {fname}")
@@ -263,6 +288,8 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         # 5b. Syntax component (S1): optional, but verified when present.
         if (pack_dir / "syntax.bin").is_file():
             extra.update(verify_syntax_component(pack_dir, lang, meta))
+        if (pack_dir / "vocalize.bin").is_file():
+            extra.update(verify_vocalize_component(pack_dir, meta))
     finally:
         conn.close()
 

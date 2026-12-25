@@ -6,7 +6,9 @@ import com.poppy.bridge.generated.Evidence
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Morpheme
 import com.poppy.bridge.generated.MorphemeType
+import com.poppy.bridge.generated.Phrase
 import com.poppy.bridge.generated.SentenceAnalysisResponse
+import com.poppy.bridge.generated.TokenAnalysis
 import com.poppy.bridge.generated.formLabel
 import com.poppy.bridge.generated.wordClass
 
@@ -66,6 +68,30 @@ fun sentenceOutline(tokenCount: Int, arcs: List<DependencyArc>): List<OutlineRow
     return rows
 }
 
+/**
+ * Phrases of one clause that stand next to each other. A clause that another one
+ * interrupts takes up two lines.
+ */
+data class ClauseLine(val caption: String, val depth: Int, val phrases: List<Phrase>)
+
+/** The sentence as lines of phrases, in reading order (`SPEC.md §8.4`). */
+fun clauseLines(phrases: List<Phrase>): List<ClauseLine> {
+    val lines = mutableListOf<ClauseLine>()
+    val seen = mutableSetOf<UInt>()
+    var previous: UInt? = null
+    for (phrase in phrases) {
+        if (phrase.clause == previous) {
+            val line = lines.removeAt(lines.lastIndex)
+            lines += line.copy(phrases = line.phrases + phrase)
+        } else {
+            val caption = if (seen.add(phrase.clause)) phrase.clauseLabel else "${phrase.clauseLabel}, continued"
+            lines += ClauseLine(caption, phrase.depth.toInt(), listOf(phrase))
+        }
+        previous = phrase.clause
+    }
+    return lines
+}
+
 /** A piece of the written word with its meaning. */
 data class WordPart(val text: String, val gloss: String, val kind: Kind) {
     enum class Kind { CORE, AFFIX, LINK }
@@ -107,6 +133,18 @@ private fun Morpheme.lettersIn(written: String): String? {
  * vowels; other languages show the dictionary form.
  */
 fun headword(parse: CandidateParse): String = parse.vocalized ?: parse.lemma
+
+/** The word as shown in its sentence: Arabic carries the vowels the engine chose there (`SPEC.md §4.5`). */
+fun written(token: TokenAnalysis): String = token.vocalization?.text ?: token.surface
+
+const val UNCERTAIN_VOWELS = "Vowels uncertain"
+
+/** Shown under a vowelled sentence. */
+const val VOWEL_CAUTION =
+    "Vowels and case endings are chosen automatically and can be wrong, more often in modern texts. " +
+        "Grey words are the doubtful ones."
+
+fun hasUncertainVowels(token: TokenAnalysis): Boolean = token.vocalization?.uncertain ?: false
 
 /** Dictionary form, when [headword] shows something else. */
 fun dictionaryForm(parse: CandidateParse): String? =

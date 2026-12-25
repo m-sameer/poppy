@@ -1,0 +1,4 @@
+Sentence view: see subject, verb and object of each clause at a glance (German, Quran).
+Arabic sentences are shown with all vowels and case endings.
+Classical Arabic dictionaries under each word.
+Better meanings for Arabic, Persian and Urdu; new fonts.

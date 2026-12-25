@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use morph_core::normalize::normalize_arabic;
 use morph_core::schema::{CandidateParse, Language, MorphemeType};
+use morph_core::vocalize::{candidates::regular_form, features};
 use morph_core::Engine;
 use serde::Deserialize;
 
@@ -62,6 +63,7 @@ fn main() -> ExitCode {
         "info" => cmd_info(&args[1..]),
         "root" => cmd_root(&args[1..]),
         "syntax-features" => cmd_syntax_features(&args[1..]),
+        "vowel-candidates" => cmd_vowel_candidates(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
@@ -82,7 +84,8 @@ fn print_usage() {
          morph-cli analyze --packs <DIR> [--lang <CODE>] [--context <TEXT>] [--max <K>] [--json] <SURFACE>\n  \
          morph-cli sentence --packs <DIR> [--lang <CODE>] [--max <K>] [--json] <TEXT>\n  \
          morph-cli root --packs <DIR> <ARABIC ROOT, e.g. ك-ت-ب>\n  \
-         morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>
+         morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>\n  \
+         morph-cli vowel-candidates --packs <DIR> < <WORD [TAB KNOWN FORM]...>
   morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
 }
@@ -116,7 +119,7 @@ fn cmd_root(args: &[String]) -> ExitCode {
 }
 
 /// Read tab-separated tokens from stdin, one sentence per line, and print
-/// `<upos_mask>:<coarse_mask>` per token. Feeds `data_pipeline/syntax/engine_features.py`.
+/// `<upos_mask>:<coarse_mask>:<chosen_mask>:<spelling>` per token. Feeds `data_pipeline/syntax/engine_features.py`.
 fn cmd_syntax_features(args: &[String]) -> ExitCode {
     let mut packs_dir = PathBuf::from("packs");
     let mut lang = None;
@@ -143,9 +146,15 @@ fn cmd_syntax_features(args: &[String]) -> ExitCode {
             let row: Vec<String> = engine
                 .syntax_features(&tokens, lang)?
                 .iter()
-                .map(|f| format!("{}:{}", f.upos_mask, f.coarse_mask))
+                .map(|w| {
+                    let f = w.lexical;
+                    format!(
+                        "{}:{}:{}:{}",
+                        f.upos_mask, f.coarse_mask, f.chosen_mask, w.spelling
+                    )
+                })
                 .collect();
-            writeln!(out, "{}", row.join(" "))?;
+            writeln!(out, "{}", row.join("\t"))?;
         }
         Ok(out.flush()?)
     };
@@ -153,6 +162,52 @@ fn cmd_syntax_features(args: &[String]) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("syntax-features failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Read Arabic words from stdin and print, per word, the model inputs and every marked form
+/// the pack allows. A second tab-separated column lists forms seen in vowelled texts. Feeds
+/// `data_pipeline/vocalize/`.
+fn cmd_vowel_candidates(args: &[String]) -> ExitCode {
+    let packs_dir = match args {
+        [] => PathBuf::from("packs"),
+        [flag, value] if flag == "--packs" => PathBuf::from(value),
+        _ => {
+            print_usage();
+            return ExitCode::from(2);
+        }
+    };
+    let run = || -> Result<(), Box<dyn std::error::Error>> {
+        let engine = Engine::open(&packs_dir)?;
+        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+        for line in std::io::stdin().lines() {
+            let line = line?;
+            let mut cells = line.split('\t');
+            let word = cells.next().unwrap_or_default();
+            let found = engine.vocalization_candidates(word)?;
+            let mut forms: Vec<_> = found
+                .iter()
+                .map(|c| serde_json::json!([c.marked, features::form_features(c), c.parse.score]))
+                .collect();
+            for attested in cells.map(regular_form) {
+                let row = features::attested_features(&attested);
+                forms.push(serde_json::json!([attested, row, 0.0]));
+            }
+            let row = serde_json::json!({
+                "word": features::word_features(word),
+                "classes": features::class_features(&found),
+                "forms": forms,
+            });
+            writeln!(out, "{row}")?;
+        }
+        Ok(out.flush()?)
+    };
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("vowel-candidates failed: {err}");
             ExitCode::FAILURE
         }
     }

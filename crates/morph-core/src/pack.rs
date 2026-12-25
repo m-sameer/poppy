@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use flate2::read::ZlibDecoder;
 use fst::Map;
@@ -256,7 +256,8 @@ type ExamplesCache = HashMap<(i64, u64), Vec<LiteraryExample>>;
 /// A loaded offline language pack (`packs/<lang>.pack/`).
 pub struct LoadedPack {
     pub info: PackInfo,
-    conn: Mutex<Connection>,
+    /// One read-only connection per analysis thread, so that lookups never wait on each other.
+    conns: Vec<Mutex<Connection>>,
     /// Persistent (across queries) hydration memo caches. Without these,
     /// every parse paid a `lemmas` table scan (only `lemma_unvocalized`
     /// is indexed in shipped packs) plus an unindexed `etymologies`
@@ -277,6 +278,8 @@ pub struct LoadedPack {
     /// Optional int8 dependency parser (`syntax.bin`, S1). Loaded at pack
     /// open; a corrupt component fails the pack load (never a lookup).
     pub syntax: Option<crate::syntax::model::SyntaxModel>,
+    /// Optional Arabic vowelling model (`vocalize.bin`), with the same load rules.
+    pub vocalizer: Option<crate::vocalize::model::VocalizeModel>,
 }
 
 impl LoadedPack {
@@ -296,24 +299,27 @@ impl LoadedPack {
 
         // Open read-only SQLite with immutable=1 and 64 MB mmap per SPEC.md §5.1.
         let uri = format!("file:{}?immutable=1", db_path.display());
-        let conn = Connection::open_with_flags(
-            &uri,
-            OpenFlags::SQLITE_OPEN_READ_ONLY
-                | OpenFlags::SQLITE_OPEN_URI
-                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| MorphError::InvalidPack {
-            lang: dir_str.clone(),
-            reason: format!("failed to open lexicon.db: {e}"),
-        })?;
-
-        conn.execute_batch(
-            "PRAGMA mmap_size = 67108864; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;",
-        )
-        .map_err(|e| MorphError::InvalidPack {
-            lang: dir_str.clone(),
-            reason: format!("failed to configure SQLite pragmas: {e}"),
-        })?;
+        let connect = || {
+            let conn = Connection::open_with_flags(
+                &uri,
+                OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | OpenFlags::SQLITE_OPEN_URI
+                    | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )
+            .map_err(|e| MorphError::InvalidPack {
+                lang: dir_str.clone(),
+                reason: format!("failed to open lexicon.db: {e}"),
+            })?;
+            conn.execute_batch(
+                "PRAGMA mmap_size = 67108864; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;",
+            )
+            .map_err(|e| MorphError::InvalidPack {
+                lang: dir_str.clone(),
+                reason: format!("failed to configure SQLite pragmas: {e}"),
+            })?;
+            Ok(conn)
+        };
+        let conn = connect()?;
 
         // Read pack_meta and validate schema_version.
         let meta = read_pack_meta(&conn).map_err(|e| MorphError::InvalidPack {
@@ -406,6 +412,13 @@ impl LoadedPack {
             None
         };
 
+        let vocalize_path = pack_dir.join("vocalize.bin");
+        let vocalizer = if vocalize_path.is_file() {
+            Some(crate::vocalize::model::VocalizeModel::load(&vocalize_path)?)
+        } else {
+            None
+        };
+
         let size_bytes = compute_dir_size(pack_dir);
         let info = PackInfo {
             language,
@@ -417,7 +430,11 @@ impl LoadedPack {
 
         Ok(Self {
             info,
-            conn: Mutex::new(conn),
+            conns: std::iter::once(Ok(conn))
+                .chain(std::iter::repeat_with(connect))
+                .take(crate::MAX_THREADS)
+                .map(|c| c.map(Mutex::new))
+                .collect::<Result<_, MorphError>>()?,
             lemma_id_cache: Mutex::new(HashMap::new()),
             etymology_cache: Mutex::new(HashMap::new()),
             examples_cache: Mutex::new(HashMap::new()),
@@ -431,6 +448,7 @@ impl LoadedPack {
             has_provenance: schema_version == EXPECTED_SCHEMA_VERSION,
             dataset_names,
             syntax,
+            vocalizer,
         })
     }
 
@@ -474,7 +492,7 @@ impl LoadedPack {
         if !self.has_etymologies && !self.has_literary_examples {
             return;
         }
-        let Ok(conn) = self.conn.lock() else {
+        let Ok(conn) = self.conn() else {
             return;
         };
 
@@ -564,9 +582,7 @@ impl LoadedPack {
         let failed = |e: rusqlite::Error| MorphError::Internal {
             message: format!("classical_articles lookup failed for '{root}': {e}"),
         };
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(
                 "SELECT a.title, a.author, a.text_z FROM classical_roots r \
@@ -598,9 +614,7 @@ impl LoadedPack {
     }
 
     pub fn lookup_lemma_by_id(&self, id: i64) -> Result<Option<LemmaRow>, MorphError> {
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(if self.has_provenance {
                 "SELECT id, lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, \
@@ -653,9 +667,7 @@ impl LoadedPack {
         if !self.surface_contains(surface_norm) {
             return Ok(Vec::new());
         }
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(if self.has_provenance {
                 "SELECT mf.id, mf.surface_norm, mf.lemma_id, l.lemma, l.lemma_unvocalized, \
@@ -712,16 +724,27 @@ impl LoadedPack {
         Ok(out)
     }
 
+    /// A connection no other thread is using, or the first one when all are busy.
+    fn conn(&self) -> Result<MutexGuard<'_, Connection>, MorphError> {
+        self.conns
+            .iter()
+            .find_map(|c| c.try_lock().ok())
+            .map_or_else(|| self.conns[0].lock(), Ok)
+            .map_err(|_| MorphError::Internal {
+                message: "SQLite mutex poisoned".to_string(),
+            })
+    }
+
+    /// Stems written `surface_norm` whose compatibility class `wanted` accepts.
     pub fn lookup_arabic_stems(
         &self,
         surface_norm: &str,
+        wanted: impl Fn(usize) -> bool,
     ) -> Result<Vec<ArabicStemRow>, MorphError> {
         if !self.stems_fst.contains_key(surface_norm) {
             return Ok(Vec::new());
         }
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(if self.has_provenance {
                 "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
@@ -744,9 +767,13 @@ impl LoadedPack {
                 message: format!("SQLite prepare failed: {e}"),
             })?;
         let rows = stmt
-            .query_map([surface_norm], |row| {
+            .query_and_then([surface_norm], |row| {
+                let cat_id = row.get::<_, i64>(10)? as usize;
+                if !wanted(cat_id) {
+                    return Ok(None);
+                }
                 let pos_str: String = row.get(5)?;
-                Ok(ArabicStemRow {
+                Ok(Some(ArabicStemRow {
                     surface_norm: row.get(0)?,
                     vocalized: row.get(1)?,
                     lemma_id: row.get(2)?,
@@ -757,13 +784,13 @@ impl LoadedPack {
                     root: row.get(7)?,
                     lemma_pattern: row.get(8)?,
                     log_freq: row.get::<_, f64>(9)? as f32,
-                    cat_id: row.get::<_, i64>(10)? as usize,
+                    cat_id,
                     stem_pattern: row.get(11)?,
                     unimorph_tags: row.get(12)?,
                     is_broken_plural: row.get::<_, i64>(13)? != 0,
                     score_prior: row.get::<_, f64>(14)? as f32,
                     source_mask: row.get(15)?,
-                })
+                }))
             })
             .map_err(|e| MorphError::Internal {
                 message: format!("SQLite query failed: {e}"),
@@ -771,7 +798,7 @@ impl LoadedPack {
 
         let mut out = Vec::new();
         for item in rows {
-            out.push(item.map_err(|e| MorphError::Internal {
+            out.extend(item.map_err(|e: rusqlite::Error| MorphError::Internal {
                 message: format!("SQLite row error: {e}"),
             })?);
         }
@@ -783,9 +810,7 @@ impl LoadedPack {
         head_norm: &str,
         partner_lemma: &str,
     ) -> Result<Option<MweRow>, MorphError> {
-        let conn = self.conn.lock().map_err(|_| MorphError::Internal {
-            message: "SQLite mutex poisoned".to_string(),
-        })?;
+        let conn = self.conn()?;
         let mut stmt = conn
             .prepare_cached(
                 "SELECT combined_lemma, gloss, pos FROM mwe_patterns \

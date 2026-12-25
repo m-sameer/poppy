@@ -1,0 +1,106 @@
+{
+  "syntax_bin_sha256": "eb712667ded38d9986b9be77592ef64c6decdff3062dbe5748b08a12d7ece7bb",
+  "labels": [
+    "root",
+    "irab:adj",
+    "irab:app",
+    "irab:cert",
+    "irab:circ",
+    "irab:cog",
+    "irab:cond",
+    "irab:conj",
+    "irab:emph",
+    "irab:exp",
+    "irab:gen",
+    "irab:ipred",
+    "irab:isubj",
+    "irab:link",
+    "irab:neg",
+    "irab:obj",
+    "irab:other",
+    "irab:pass",
+    "irab:poss",
+    "irab:pred",
+    "irab:pro",
+    "irab:prp",
+    "irab:res",
+    "irab:rslt",
+    "irab:spec",
+    "irab:sub",
+    "irab:subj",
+    "irab:voc"
+  ],
+  "pack_meta_syntax": {
+    "format": 1,
+    "language": "ar",
+    "uas_dev": 86.75,
+    "uas_dev_fp32": 86.75,
+    "las_dev": 79.69,
+    "features": "engine",
+    "quantization": "int8-symmetric",
+    "dataset": "Extended Quranic Treebank (e791af7), whole verses; dev = chapters 3, 12, 19, 26, 36, 40, 55, 67, 78, vowelled and plain",
+    "dataset_license": "MIT",
+    "train_split_sha256": {
+      "quranic_treebank": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813"
+    },
+    "dev_split_sha256": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813",
+    "tokens_cap": 128,
+    "window": 15,
+    "train_seed": 20261221,
+    "n_params": 895229,
+    "reference": {
+      "sentence": "الله لآ إلاه إلا هو الحى القيوم",
+      "tokens": [
+        {
+          "surface": "الله",
+          "upos": "",
+          "feats": "",
+          "head": 0,
+          "relation": "root"
+        },
+        {
+          "surface": "لآ",
+          "upos": "NOUN|CCONJ|INTJ|PART",
+          "feats": "Num=1|Case=1|Gender=1|Chosen=1024",
+          "head": 1,
+          "relation": "irab:pred"
+        },
+        {
+          "surface": "إلاه",
+          "upos": "NOUN|VERB",
+          "feats": "Num=1|Case=1|Gender=1|Person=1|Chosen=1074003969",
+          "head": 2,
+          "relation": "irab:isubj"
+        },
+        {
+          "surface": "إلا",
+          "upos": "NOUN|VERB|ADP|CCONJ|PART",
+          "feats": "Num=1|Case=1|Gender=1|Person=1|Chosen=1024",
+          "head": 5,
+          "relation": "irab:exp"
+        },
+        {
+          "surface": "هو",
+          "upos": "VERB|PRON",
+          "feats": "Num=1|Case=1|Gender=1|Person=1|Chosen=8652800",
+          "head": 2,
+          "relation": "irab:ipred"
+        },
+        {
+          "surface": "الحى",
+          "upos": "NOUN|VERB|ADJ",
+          "feats": "Num=1|Case=1|Gender=1|Person=1|Chosen=8650753",
+          "head": 5,
+          "relation": "irab:pred"
+        },
+        {
+          "surface": "القيوم",
+          "upos": "",
+          "feats": "",
+          "head": 6,
+          "relation": "irab:adj"
+        }
+      ]
+    }
+  }
+}

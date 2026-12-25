@@ -90,8 +90,8 @@ def download_dataset(
     """Download and cache a dataset with atomic write and SHA-256 verification."""
     assert_allowed_dataset(spec)
     target_dir = (cache_dir or CACHE_DIR) / spec.lang
-    target_dir.mkdir(parents=True, exist_ok=True)
     dest = target_dir / spec.filename
+    dest.parent.mkdir(parents=True, exist_ok=True)
 
     if dest.exists() and not force:
         digest = sha256_file(dest)

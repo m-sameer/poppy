@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.em
 import com.poppy.R
 import com.poppy.bridge.generated.Language
+import com.poppy.bridge.generated.PhraseRole
 
 // Blue marks what can be tapped and how words are linked; red marks the current word.
 private val PoppyLightColorScheme = lightColorScheme(
@@ -67,6 +68,23 @@ private val PoppyDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF343A44),
     scrim = Color.Black,
 )
+
+/** A phrase's role in its clause: its name and line, and the tint behind its words. */
+internal data class RoleColors(val ink: Color, val tint: Color)
+
+@Composable
+internal fun roleColors(role: PhraseRole): RoleColors {
+    val dark = MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background
+    fun pick(ink: Long, tint: Long, darkInk: Long, darkTint: Long) =
+        if (dark) RoleColors(Color(darkInk), Color(darkTint)) else RoleColors(Color(ink), Color(tint))
+    return when (role) {
+        PhraseRole.SUBJECT -> pick(0xFF0B6666, 0xFFE0F1F0, 0xFF6BD3CB, 0xFF163534)
+        PhraseRole.PREDICATE -> pick(0xFF7A2E7A, 0xFFF5E6F5, 0xFFE3A2E3, 0xFF3A213A)
+        PhraseRole.OBJECT -> pick(0xFF9A4708, 0xFFFBEADD, 0xFFF4AE74, 0xFF402817)
+        PhraseRole.DETAIL -> pick(0xFF4C5F1F, 0xFFEBF0DC, 0xFFBCD283, 0xFF2C3419)
+        PhraseRole.CONNECTOR -> pick(0xFF565D69, 0xFFEDEFF2, 0xFFABB2BE, 0xFF2A2F37)
+    }
+}
 
 @Composable
 fun PoppyTheme(

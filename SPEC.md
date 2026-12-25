@@ -203,13 +203,14 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
   - `features: Vec<String>` — Morpheme-local UniMorph tags (e.g., `["3", "PL", "MASC", "POSS"]`).
 
 - **Sentence-level analysis** (`analyze_sentence`, added with the sentence ribbon; syntax fields added in S1 — see [§10](#10-syntactic-analysis-dependency-parsing)):
-  - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`. At most 128 tokens are analyzed per response.
-  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field).
+  - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`, `phrases: Vec<Phrase>` (default empty; §8.4). At most 128 tokens are analyzed per response.
+  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field), `vocalization: Option<Vocalization>` (`text`, `confidence: f32`, `uncertain: bool`; Arabic only, §4.5).
   - `TokenSyntax` — dependency attachment for one token, present only when the sentence was parsed by a syntax-enabled pack ([§10](#10-syntactic-analysis-dependency-parsing)):
     - `head: u32` — 0-based index **within the sentence** of the head token; root tokens point to themselves.
-    - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`).
+    - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`); for `ar` a label of traditional grammar (`irab:subj`, §10.8).
     - `pos: PartOfSpeech` — POS of the chosen morphological parse for this token.
     - `pos_score: f32` — score of that chosen parse.
+  - `Phrase` — words that play one part in a clause: `first_token`, `last_token` (inclusive, global), `role: PhraseRole` (`subject`, `predicate`, `object`, `detail`, `connector`), `label` (for display), `clause: u32` (its main word), `clause_label`, `depth: u32` (0 for a main clause).
   - Single-word `analyze` / `analyze_with_context` responses never carry syntax by definition (no sentence context is parsed).
 
 ### 3.2 Concrete JSON Examples
@@ -359,6 +360,19 @@ Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same can
 
 With no marks typed, scores are unchanged.
 
+### 4.5 Vowels for Whole Sentences (`vocalize/`, `ar`)
+`analyze_sentence` writes out every vowel of an Arabic sentence, case and mood endings (iʿrāb) included, as `TokenAnalysis.vocalization`. The letters stay as typed.
+- **Candidates:** the dictionary lists every marked form a word can have (§4.2). For the 0.5 % of words it lacks, mostly names, `vocalize.bin` holds forms seen at least three times in the training texts. The model only chooses among these; it never makes up a form. A word with neither stays unvowelled (`None`).
+- **Model:** a one-layer BiLSTM (96 per direction) reads the unvowelled sentence and scores each candidate from its features plus its dictionary score. Probabilities of analyses that share a form are added. Marks the reader typed are kept.
+- **Unfamiliar text:** the training texts are classical. When more than 10 % of a sentence's words never occur in them, the dictionary's word frequencies gain weight. Without this, the first reading on modern text fell from 79.3 % to 76.3 % right (tuning half of PUD).
+- **Joining:** before a word starting with hamzat al-wasl the helping vowel is written (`قَالَتِ الْمَرْأَةُ`).
+- **Readings:** the reading behind the chosen form moves to the front and shows the case it has here. Among words written alike with the same vowels (`طَالِب` "student", "requesting") the commoner one wins.
+- **Quranic spelling:** `ٱلْكِتَٰبُ`, `ٱلصَّلَوٰةَ` and `ءَامَنَ` are looked up in today's spelling (`الْكِتَاب`), and a vocative `يَٰ` is taken off the word it is written onto. A word the writer vowelled is shown exactly as typed; when most of a sentence is vowelled, so is every word that carries any mark.
+- **Doubt:** `uncertain` is set when the form's probability is under 0.85.
+- **Measured** (share of words with any wrong vowel; `data_pipeline/vocalize/score.py`, through the engine): Tashkeela benchmark test split **7.7 %**, 4.7 % ignoring the ending. 7.9 % of words are flagged as uncertain and 45 % of those are wrong; the flag catches 46 % of all errors. Systems published with the benchmark, scored the same way: Shakkala 10.9 %, Farasa 33.4 %, Mishkal 35.9 %. Poppy was trained on the same kind of text as this test, which favours it.
+- **Modern text** is weaker: on UD Arabic-PUD the case of nouns and adjectives is right 81 % of the time. No fully vowelled modern text with a usable licence was found to train on or to measure whole words.
+- **Failure:** a pack without `vocalize.bin` gives `None`; a damaged file fails the pack load.
+
 ---
 
 ## 5. Offline Pack Format: SQLite Schema & Binary FST Strategy
@@ -376,6 +390,7 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 | `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
 | `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
 | `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
+| `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v1 (`POPVOC1\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~7 MB` | Read once on pack open |
 | **Total** | | **`11 – 38 MB`** | **Hard cap: `40 MB` enforced by `verify_pack.py`** |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
@@ -730,18 +745,20 @@ One layout serves every language and both the popup and the app. Android draws i
 6. **Origin** lists ancestors only. Cognates are relatives, not ancestors, and stay in the prose.
 7. **Direction**: sentence, parts, outline and quotations run left to right for `de`/`en` and right to left for `ar`/`fa`/`ur`. English labels keep their own direction.
 8. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
-9. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
-10. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
+9. **Vowelled Arabic**: the sentence, its outline and the headword show the vowels of §4.5. Uncertain words are grey and say "Vowels uncertain"; the outline ends with a caution that vowels are chosen automatically.
+10. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
+11. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
 
 ### 8.4 Sentence Links (all platforms)
 
 The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed each other, needed UD codes as labels, and left languages without a model looking like a different app.
 
+0. **Phrase map**: above the outline, one line per clause, inside clauses indented. Each phrase is tinted by its role with the role's name below (`مفعول به` beside "Object" for Arabic). The stroke under it differs per role (3 px, 6 px, double, dotted, 1 px), so colour is never the only sign. `morph-core` groups the words (`syntax/phrases.rs`); the shells only draw. Tapping a word selects it.
 1. **Links**: `DependencyArcs.build(tokens, sentences)` turns `TokenSyntax.head`, a 0-based index **within the token's own sentence**, into a global token index using the sentence UTF-16 spans, like `attach_syntax` in `morph-core`. A token is a root when `head` equals its own position, whatever its label. Sentences with fewer than two tokens, tokens without `syntax` and out-of-range heads give no link.
 2. **Outline**: each word sits indented under the word it belongs to, siblings in sentence order. Words without a link stay at the margin. Links that form a loop are cut, so every word appears exactly once.
 3. **In the sentence**: a solid line marks the word the current one belongs to; dotted lines mark the words that belong to it. The line below says it in words ("Subject of verlangt").
 4. **Caution**: whenever links are shown, the outline ends with "Links are automatic and can be wrong. Check them before citing." It is not dismissible. Evidence labels describe word readings only; without this a reader could take links to be equally well sourced.
-5. **Languages without a model** (§10) get the same layout, with "Sentence links are not available for <language> yet." and a flat outline showing each word's form.
+5. **Arabic outside the Quran** gets the flat outline with "Sentence links for Arabic cover only the Quran so far." **Languages without a model** (§10) get the same layout, with "Sentence links are not available for <language> yet." and a flat outline showing each word's form.
 6. **Selecting** a word shows that token's parses and returns to its first reading. When the sentence arrives, the looked-up word is shown as read in the sentence, unless the reader already picked another reading: looked up alone, German "Die" can win as English "die". macOS uses the cursor offset to tell repeated words apart.
 7. **Articles**: when the parser links a word as `det`, `attach_syntax` moves its first determiner reading to the front, so a linked article is not glossed as a pronoun.
 
@@ -763,6 +780,8 @@ The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed 
 | **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
 | **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
 | **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
+| **Arabic (`ar`)** | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019) | Vowelled classical texts that train and test `vocalize.bin` | Benchmark: **MIT**; Tashkeela corpus: **GPL-2.0** | Added 2026-12-25, Approved by the maintainer 2026-12-25. Only model weights and 5,744 word forms are distributed; split SHA-256s pinned in `pack_meta.vocalize` |
+| **Arabic (`ar`)** | **Extended Quranic Treebank** (pinned commit `e791af7`) | Trains and tests the Arabic `syntax.bin` | Repository: **MIT**, data **CC BY 4.0**; built on the **Quranic Arabic Corpus** (Kais Dukes): **GNU GPL** | Approved by the maintainer 2026-12-25. **Open question:** the corpus file says it may not be changed, so it is unclear whether the treebank's authors could relicense it. Only model weights and a filter of hashed word pairs are distributed |
 | **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
 | **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
 | **Arabic (`ar`)** | **Maqāyīs al-Lugha** (Ibn Fāris, d. 1004), **al-Ṣiḥāḥ** (al-Jawharī, d. c. 1003), **Mufradāt Alfāẓ al-Qurʾān** (al-Rāghib al-Iṣfahānī, d. c. 1108), read from `wizsk/arabic_lexicons` | Articles by root, shown as "Classical dictionaries" | Texts: **public domain**; digital copy: **GPL-3.0** | Approved by the maintainer 2026-12-24. Modern editors' notes are removed. **The same file also holds modern, copyrighted dictionaries (Hans Wehr, al-Muʿāṣira, al-Ghanī, al-Wasīṭ, "al-Muḥīṭ"): these must never be ingested**; `verify_pack.py` rejects any other title |
@@ -780,7 +799,7 @@ The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed 
 
 ## 10. Syntactic Analysis (Dependency Parsing)
 
-**Status:** implemented in S1 as a pilot for German (`de`); the design is language-generic and the S1 exit criteria gate on `de` only.
+**Status:** German (`de`) since S1; Arabic (`ar`) for the text of the Quran since 0.3.0 (§10.8).
 
 Poppy attaches **Universal-Dependencies-style dependency syntax** to each token of a parsed sentence: head token + relation label. The analysis comes from a small learned parser (BiLSTM encoder + factorized bilinear arc scorers) trained on Universal Dependencies treebanks, exported to a per-language int8 `syntax.bin` pack component, and inferred in pure Rust inside `morph-core` (see `crates/morph-core/src/syntax/`). This satisfies the layering rules: the weights are compiled linguistic data (same species as the FSTs), loaded from disk, offline, zero network — not rules, regex, or hardcoded lookups (AGENTS.md §1, §2).
 
@@ -788,9 +807,9 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
 
 ### 10.1 Component Definition & Absence Semantics
 
-- Optional per-language pack component: `syntax.bin` + a `pack_meta.syntax` key (below). Absent for packs of languages without a trained parser; **required for `de`** since S1.
+- Optional per-language pack component: `syntax.bin` + a `pack_meta.syntax` key (below). Absent for packs of languages without a trained parser; **required for `de`** since S1 and for `ar` since 0.3.0.
 - `Engine::analyze_sentence` parses each sentence of the input (≥ 2 tokens) when the **dominant language's** pack has a syntax component, and fills `TokenAnalysis.syntax: Option<TokenSyntax>` ([§3.1](#31-core-data-structures)). Sentences longer than `seq_len_cap` (128) are parsed for their first 128 tokens; remaining tokens carry `syntax: None`.
-- **Absence semantics:** `None` means "no syntax available" (pack lacks the component, sentence < 2 tokens, or token beyond the cap) — never an inference failure. Single-word `analyze` / `analyze_with_context` responses never carry syntax.
+- **Absence semantics:** `None` means "no syntax available" (pack lacks the component, sentence < 2 tokens, or token beyond the cap, or the text is outside the model's scope, §10.8) — never an inference failure. Single-word `analyze` / `analyze_with_context` responses never carry syntax.
 - `TokenSyntax.head` is the 0-based index **within the sentence**; root tokens point to themselves. `TokenSyntax.pos` / `pos_score` describe the chosen morphological parse for that token (top parse of `TokenAnalysis.parses`).
 
 ### 10.2 Data & Training (`de`)
@@ -804,7 +823,7 @@ Design: [`docs/superpowers/specs/2026-12-21-syntactic-analysis-design.md`](docs/
 
 ### 10.3 Model Architecture & Documented Deviation
 
-- **Shipped architecture:** single-layer bidirectional LSTM, hidden **96 per direction** (arc context = 192-dim), over char n-gram features (3–5, lowercased, FNV-1a into 25,000 buckets, emb dim 24) + a UPOS **set** (18 bits) + 6 coarse morphology bits. Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same context, trained on root arcs too. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
+- **Shipped architecture:** single-layer bidirectional LSTM, hidden **96 per direction** (arc context = 192-dim), over char n-gram features (3–5 letters, not bytes, lowercased, FNV-1a into 25,000 buckets, emb dim 24) + a UPOS **set** (18 bits) + 6 coarse morphology bits. Head selection uses **factorized bilinear arc scorers** over a ±15 offset window (offset classes: `0` = root, `1..15` = +d, `16..30` = −d; out-of-window heads train as class `0`); relations use a per-label factorized bilinear head over the same context, trained on root arcs too. Cycle repair is deterministic (lowest `(score, dependent, head)` arc removed, repeated).
 - **Inputs come from the engine, in training and in use.** The word-class and morphology bits are the union over a word's ten best readings (`Engine::syntax_features`); `data_pipeline/syntax/engine_features.py` asks the engine for them and replaces the treebank's hand-corrected columns. Rationale: the first `de` model was trained and scored on those columns (85.78 UAS) but got only the single top reading in the app, where it scored 50.4 UAS / 25.5 LAS on the same split.
 - **Deviation from the approved recipe** (h96 + MLP arc classifier): bilinear scorers replace the MLP to meet the latency budget. Hidden 96 had been ruled out on latency; vectorised inference removed that obstacle.
 - **Capacity (engine inputs, GSD dev):** h64/emb32 82.88 UAS / 76.07 LAS (891K params); h96/emb24 83.32 / 76.64 (767K params, shipped). Both had levelled off.
@@ -817,6 +836,7 @@ Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mi
 - Header: magic `POPSYN1\0`, format version, language, arch params (seq cap, window, hidden, embedding dims, offset/label counts, train seed), label table, then per-tensor int8 scales.
 - 21 tensors in fixed order (char embedding, 8 LSTM weight/bias tensors for both directions, head scorer `head_W`/`head_u`/`head_v`/`head_r`, relation head `rel_U`/`rel_V`/`rel_q`/`rel_p`/`rel_r`, offset bias, relation bias, `root_vec`); each tensor = `u32` element count + int8 payload.
 - **Quantization:** per-tensor symmetric int8 (dequantized to f32 in RAM at load; the file stays int8). LSTM gate order `[i, f, g, o]` for both input and recurrent biases (torch 2.16 ATen convention; consumers must not reindex).
+- **Scope (optional, header flag 1):** a Bloom filter of neighbouring word pairs after the tensors; see §10.8.
 - Loaded once per pack open (eager, with the rest of the pack); `morph-core` performs no I/O after open.
 
 ### 10.5 `pack_meta.syntax` Keys
@@ -852,7 +872,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes 9.4–9.6 ms) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
 | **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
@@ -864,8 +884,15 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 - `syntax.bin` **corrupt** (bad magic/version/lengths/label table) → `MorphError::InvalidPack` at pack load: a broken component fails the pack load, not a later lookup.
 - Per-sentence inference **failure** → `syntax: None` for that sentence (explicit lookup-level degradation); never a panic, never swallowed.
 
----
+### 10.8 Arabic (`ar`)
 
+- **Data:** the Extended Quranic Treebank, the only Arabic treebank found whose stated licence allows distribution. Trained on whole verses, vowelled and plain; tuned on verses inside the training chapters. Chapters 3, 12, 19, 26, 36, 40, 55, 67 and 78 are held out.
+- **Labels** are those of traditional grammar (`irab:subj` فاعل, `irab:pred` خبر, …), not Universal Dependencies. A verse may have several roots.
+- **Architecture:** as §10.3 with hidden 128 and, as extra inputs, 31 bits of the one reading the vowelling model chose. The vowelling therefore runs first.
+- **Measured** (int8, held-out chapters): UAS **86.75**, LAS **79.69**; through the full app path on printed verses 86.83 / 79.92. Linking every word to the one before it gives about 65–71.
+- **Scope:** on modern sentences (PUD) only about 53 % of links are right, so the model is not used there. `syntax.bin` carries a filter of the word pairs in the Quran; a sentence gets links only when at least half of its pairs are known. This admits every held-out verse, 0.1 % of PUD sentences and 1.1 % of classical test lines, which are mostly quotations of the Quran.
+
+---
 ## 11. Design Decisions & Open Risks
 
 1. **CLE Urdu & LDC SAMA Arabic Exclusions (Licensing Risk)**
@@ -892,6 +919,6 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
    - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
 7. **Syntactic Analysis: accuracy of the `de` parser**
    - *Risk*: readers may trust or cite arcs that are wrong. About one link in six is.
-   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.35, LAS 76.70. Through the full app path: dev 83.56 / 76.81; GSD test 82.37 / 74.60. The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
+   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.35, LAS 76.70. Through the full app path, GSD test: 83.07 / 75.26 (82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
    - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
    - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.

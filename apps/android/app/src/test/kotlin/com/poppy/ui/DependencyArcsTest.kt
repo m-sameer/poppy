@@ -9,6 +9,7 @@ import com.poppy.bridge.generated.SentenceAnalysisResponse
 import com.poppy.bridge.generated.SentenceSplit
 import com.poppy.bridge.generated.Script
 import com.poppy.bridge.generated.TokenAnalysis
+import com.poppy.bridge.generated.Vocalization
 import com.poppy.bridge.generated.TokenSyntax
 import com.poppy.bridge.generated.TextSpan
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ class DependencyArcsTest {
             detectedScript = Script.LATIN,
             parses = emptyList(),
             syntax = syntax,
+            vocalization = null,
         )
 
     private fun syntax(head: Int, relation: String = "dep"): TokenSyntax =
@@ -270,5 +272,32 @@ class DependencyArcsTest {
     fun cautionSaysLinksAreAutomaticAndFallible() {
         assertTrue(LINK_CAUTION.contains("automatic"))
         assertTrue(LINK_CAUTION.contains("can be wrong"))
+    }
+
+    @Test
+    fun arabicWordsAreShownWithTheirVowels() {
+        val plain = token(0, 0)
+        val vowelled = plain.copy(vocalization = Vocalization("أَحَدٌ", 0.6f, uncertain = true))
+        assertEquals("t0", written(plain))
+        assertEquals("أَحَدٌ", written(vowelled))
+        assertTrue(hasUncertainVowels(vowelled) && !hasUncertainVowels(plain))
+    }
+
+    @Test
+    fun clauseLinesKeepReadingOrder() {
+        fun phrase(at: UInt, clause: UInt, caption: String, depth: UInt) = com.poppy.bridge.generated.Phrase(
+            at, at, com.poppy.bridge.generated.PhraseRole.SUBJECT, "Subject", clause, caption, depth,
+        )
+        // "Der Lehrer, den ... lieben, liest": the inner clause splits the main one.
+        val lines = clauseLines(
+            listOf(
+                phrase(0u, 6u, "Main clause", 0u),
+                phrase(2u, 5u, "Describes Lehrer", 1u),
+                phrase(5u, 5u, "Describes Lehrer", 1u),
+                phrase(6u, 6u, "Main clause", 0u),
+            ),
+        )
+        assertEquals(listOf("Main clause", "Describes Lehrer", "Main clause, continued"), lines.map { it.caption })
+        assertEquals(listOf(1, 2, 1), lines.map { it.phrases.size })
     }
 }

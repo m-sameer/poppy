@@ -7,10 +7,11 @@
 
 use unicode_normalization::UnicodeNormalization;
 
+use crate::normalize::{is_arabic_diacritic, to_nfc};
 use crate::schema::{CandidateParse, Language, Morpheme, MorphemeType, PartOfSpeech};
 
 /// Score factor applied per contradicted mark (at most three times).
-const CONFLICT_FACTOR: f32 = 0.55;
+pub(crate) const CONFLICT_FACTOR: f32 = 0.55;
 /// A reading that confirms no mark keeps this share of its score; each confirmed mark (at
 /// most three) wins back a third of the rest. Scores therefore never rise above the cap.
 const UNCONFIRMED_FACTOR: f32 = 0.94;
@@ -64,15 +65,22 @@ pub fn ends_in_kasra(text: &str) -> bool {
     text.trim_end().ends_with(KASRA)
 }
 
+/// The standard library looks Arabic letters up in a slow table, and this runs for every
+/// letter of every candidate.
+fn is_letter(ch: char) -> bool {
+    matches!(ch, 'ء'..='غ' | 'ف'..='ي') || ch.is_alphabetic()
+}
+
 fn letters(text: &str) -> Vec<Letter> {
     let mut out: Vec<Letter> = Vec::new();
     // NFC keeps hamza and madda attached to their seat.
-    for ch in text.nfc() {
+    for ch in to_nfc(text).chars() {
         let vowel = match ch {
-            '\u{064E}' | '\u{064B}' | '\u{0670}' => Some(Vowel::A),
-            '\u{0650}' | '\u{064D}' => Some(Vowel::I),
-            '\u{064F}' | '\u{064C}' => Some(Vowel::U),
-            '\u{0652}' => Some(Vowel::None),
+            '\u{064E}' | '\u{064B}' | '\u{0670}' | '\u{08F0}' => Some(Vowel::A),
+            '\u{0650}' | '\u{064D}' | '\u{08F2}' => Some(Vowel::I),
+            '\u{064F}' | '\u{064C}' | '\u{08F1}' => Some(Vowel::U),
+            // The second is how Quran editions print a sukun.
+            '\u{0652}' | '\u{06E1}' => Some(Vowel::None),
             _ => None,
         };
         if let Some(last) = out.last_mut() {
@@ -85,7 +93,7 @@ fn letters(text: &str) -> Vec<Letter> {
                 continue;
             }
         }
-        if vowel.is_some() || !ch.is_alphabetic() || ch == '\u{0640}' {
+        if vowel.is_some() || !is_letter(ch) || is_arabic_diacritic(ch) {
             continue;
         }
         let base = match ch {
@@ -116,8 +124,11 @@ pub(crate) fn is_sun_letter(base: char) -> bool {
 /// letter that differs (an inflected surface shares only a prefix with its lemma).
 /// Marks missing on either side are not evidence.
 pub fn compare_vocalized(typed: &str, candidate: &str) -> VowelFit {
+    compare_letters(&letters(typed), candidate)
+}
+
+fn compare_letters(typed: &[Letter], candidate: &str) -> VowelFit {
     let mut fit = VowelFit::default();
-    let typed = letters(typed);
     for (idx, (t, c)) in typed.iter().zip(letters(candidate).iter()).enumerate() {
         if t.base != c.base {
             break;
@@ -282,9 +293,10 @@ pub fn apply_vowel_evidence(surface: &str, language: Language, parses: &mut [Can
     if !language.is_rtl() || !marked {
         return;
     }
+    let typed = letters(surface);
     for parse in parses {
         let fit = match (&parse.vocalized, &parse.translit) {
-            (Some(vocalized), _) => compare_vocalized(surface, vocalized),
+            (Some(vocalized), _) => compare_letters(&typed, vocalized),
             (None, Some(translit)) => compare_romanized(surface, translit),
             (None, None) => VowelFit::default(),
         };

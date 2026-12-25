@@ -17,6 +17,7 @@ import gzip
 import json
 import math
 import re
+import shutil
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +27,7 @@ from data_pipeline.common.download import (
     DatasetSpec,
     DownloadedDataset,
     download_dataset,
+    sha256_file,
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
@@ -39,8 +41,12 @@ from data_pipeline.common.unimorph_map import (
     map_wiktionary_pos,
     normalize_unimorph_tags,
 )
+from data_pipeline.syntax.quranic import SPEC as QURANIC_TREEBANK
+from data_pipeline.vocalize.datasets import SPLITS as VOWELLED_TEXTS
 
 PACK_VERSION = "0.1.0"
+SYNTAX_DIR = Path(__file__).resolve().parents[1] / "syntax" / "models" / "ar"
+VOCALIZE_DIR = Path(__file__).resolve().parents[1] / "vocalize" / "models" / "ar"
 
 AR_DATASETS = [
     DatasetSpec(
@@ -95,6 +101,10 @@ AR_DATASETS = [
         pinned_ref="c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
         sha256="cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
     ),
+    # Trained the committed vowelling model (data_pipeline/vocalize/); recorded for its licence.
+    VOWELLED_TEXTS["train"],
+    # Trained the committed sentence-link parser (data_pipeline/syntax/); recorded likewise.
+    QURANIC_TREEBANK,
     # Its Arabic translations decide which meaning comes first (common/gloss_order.py).
     # `lang="en"` shares the download with the English pack.
     DatasetSpec(
@@ -571,6 +581,25 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         licenses_summary=summarize_licenses(ds_list),
         built_at=built_at,
     )
+    vocalize_bin = VOCALIZE_DIR / "vocalize.bin"
+    vocalize_meta = json.loads((VOCALIZE_DIR / "vocalize_meta.json").read_text(encoding="utf-8"))
+    if sha256_file(vocalize_bin) != vocalize_meta["sha256"]:
+        raise RuntimeError(f"{vocalize_bin} does not match vocalize_meta.json: rerun data_pipeline.vocalize.export")
+    conn.execute(
+        "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
+        ("vocalize", json.dumps(vocalize_meta["pack_meta"], sort_keys=True)),
+    )
+    syntax_bin = SYNTAX_DIR / "syntax.bin"
+    syntax_meta = json.loads((SYNTAX_DIR / "syntax_meta.json").read_text(encoding="utf-8"))
+    if sha256_file(syntax_bin) != syntax_meta["syntax_bin_sha256"]:
+        raise RuntimeError(f"{syntax_bin} does not match syntax_meta.json: rerun data_pipeline.syntax.export ar")
+    conn.execute(
+        "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
+        ("syntax", json.dumps(syntax_meta["pack_meta_syntax"], ensure_ascii=False, sort_keys=True)),
+    )
+    conn.commit()
+    shutil.copyfile(vocalize_bin, pack_dir / "vocalize.bin")
+    shutil.copyfile(syntax_bin, pack_dir / "syntax.bin")
     finalize_db(conn)
 
     # 7. Compile stems.fst (normalized Arabic stem -> first arabic_stems.id)

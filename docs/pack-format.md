@@ -12,7 +12,22 @@ Each Poppy language pack is a self-contained directory named `<lang>.pack/` (dis
 | `surface.fst` | Yes | BurntSushi `fst::Map` mapping normalized surface forms to `u64` row IDs | `memmap2::Mmap` (zero-copy, `< 5 µs` lookup) |
 | `stems.fst` | Yes | BurntSushi `fst::Map` mapping stems (and language-specific namespaced stems like `VP:`/`VR:` for Persian or `V:`/`NM:` for Urdu) to packed `(lemma_id << 8) \| pos_code` | `memmap2::Mmap` (zero-copy) |
 | `charsplit.fst` | `de` only | BurntSushi `fst::Map` of CharSplit character n-gram boundary probabilities | `memmap2::Mmap` (zero-copy) |
-| `syntax.bin` | `de` since S1 | int8 dependency-parser weights (format v1, `POPSYN1\0`) — see below | Read once on pack open; dequantized to f32 in RAM |
+| `syntax.bin` | `de`, `ar` | int8 dependency-parser weights (format v1, `POPSYN1\0`) — see below | Read once on pack open; dequantized to f32 in RAM |
+
+### Scope (flag bit 0; required for `ar`)
+
+`f32` smallest share of known word pairs, `u32` size, then that many bytes: a Bloom filter of neighbouring word pairs from the texts the parser is fit for. Sentences below the share get no links ([SPEC.md §10.8](../SPEC.md#108-arabic-ar)).
+
+## `vocalize.bin` v1 — Arabic vowelling model
+
+Little-endian. Written by `data_pipeline/vocalize/export.py`, read by `crates/morph-core/src/vocalize/model.rs`.
+
+1. Magic `POPVOC1\0`; `u32` dim, hidden, word buckets, form buckets; `f32` prior weight, uncertainty limit, prior rise, start of the rise.
+2. Tensors, each `u32` count, `f32` scale, int8 values: word embeddings; forward then backward LSTM (`w_ih`, `b_ih`, `w_hh`, `b_hh`); query matrix and bias; form embeddings; form biases.
+3. `u32` length and UTF-8 lines `word<TAB>form…`: forms from vowelled texts that the dictionary lacks.
+4. 131,072 bytes: Bloom filter of the words in the training texts.
+
+`verify_pack` requires the file in `ar.pack` and a recorded test error rate of at most 8.5 %.
 
 ## `syntax.bin` v1 — optional syntax component
 
@@ -26,7 +41,7 @@ Little-endian. Canonical source of truth: `data_pipeline/syntax/format.py` (mirr
 | 8 | 1 | format version (`1`) |
 | 9 | 2 | ISO-639-1 language code |
 | 11 | 6 | reserved (zero) |
-| 17 | 2 | flags (unused, zero) |
+| 17 | 2 | flags: bit 0 = a scope section follows the tensors |
 | 19 | 4 | `seq_len_cap` |
 | 23 | 4 | `window` (arc candidate radius) |
 | 27 | 4 | `hidden` (per LSTM direction; arc input = 2·hidden) |
@@ -81,6 +96,6 @@ Every compiled pack must pass `python3 -m data_pipeline.common.verify_pack packs
 3. Valid BurntSushi FST v3 headers on all `*.fst` files.
 4. SQLite `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
 5. Populated `pack_meta.datasets_json` and `pack_meta.licenses_summary` with zero references to prohibited proprietary/non-commercial datasets.
-6. *(When `syntax.bin` present — required for `de`)* header parses at format v1, language matches the pack, label table starts with `root`, size ≤ 1 MB, `pack_meta.syntax` present with `uas_dev` ≥ the language threshold, and a structurally valid reference sentence (see [SPEC.md §10.6](../SPEC.md#106-hard-gates)).
+6. *(When `syntax.bin` present — required for `de` and `ar`; `ar` must also carry a scope)* header parses at format v1, language matches the pack, label table starts with `root`, size ≤ 1 MB, `pack_meta.syntax` present with `uas_dev` ≥ the language threshold, and a structurally valid reference sentence (see [SPEC.md §10.6](../SPEC.md#106-hard-gates)).
 
 See [SPEC.md §5](../SPEC.md#5-offline-pack-format-sqlite-schema--binary-fst-strategy) for the complete SQLite DDL.

@@ -71,12 +71,21 @@ pub fn analyze(
                 continue;
             }
 
+            let wanted = |cat_id: usize| {
+                prefix_rows
+                    .iter()
+                    .any(|p| tables.compat_ab.is_compatible(p.cat_id, cat_id))
+                    && suffix_rows
+                        .iter()
+                        .any(|s| tables.compat_bc.is_compatible(cat_id, s.cat_id))
+            };
+
             // Query stems.fst -> arabic_stems, including `ت -> ة` alternation before suffixes.
-            let mut stem_rows = pack.lookup_arabic_stems(&stem_str.replace('ة', "ه"))?;
+            let mut stem_rows = pack.lookup_arabic_stems(&stem_str.replace('ة', "ه"), wanted)?;
             if s_chars > 0 && stem_str.ends_with('ت') {
                 let mut alt = stem_str[..stem_str.len() - 'ت'.len_utf8()].to_string();
                 alt.push('ة');
-                stem_rows.extend(pack.lookup_arabic_stems(&alt)?);
+                stem_rows.extend(pack.lookup_arabic_stems(&alt, wanted)?);
             }
             if stem_rows.is_empty() {
                 continue;
@@ -247,7 +256,7 @@ fn analyze_classical_stacked(
         }
     }
 
-    let stems = pack.lookup_arabic_stems(body)?;
+    let stems = pack.lookup_arabic_stems(body, |_| true)?;
     if stems.is_empty() {
         return Ok(results);
     }

@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
+- **Who does what, at a glance**: the sentence view shows each clause on its own line, with subject, verb, object and circumstances tinted, underlined and named. For German, and for Arabic with the traditional terms (`مفعول به`).
+- **Sentence links for the Quran**: 87% of links are right on chapters kept out of training, 80% with the right label. Other Arabic texts get none yet, because only about half would be right.
+- **Quranic spelling**: words like `ٱلْكِتَٰبُ`, `ءَامَنَ` and `يَٰٓأَيُّهَا` are found, and printed vowels are kept exactly as they are.
+- **Vowels for Arabic sentences, case endings included**: the sentence view shows `قَالَتِ الْمَرْأَةُ` for `قالت المرأة`, and each word opens on the reading it has there. On classical test texts 92% of words are fully right. Modern texts are weaker (noun and adjective case right 81% of the time). Doubtful words are grey and marked "Vowels uncertain".
 - **Classical dictionaries for Arabic**: under each word, what Maqāyīs al-Lugha, al-Ṣiḥāḥ and Mufradāt Alfāẓ al-Qurʾān say about its root. Covers 93% of the Arabic words that have a root. CLI: `morph-cli root ك-ت-ب`.
 - **Usual meanings first for Arabic**: 5,355 entries now start with the common English meaning (`علم` "science; knowledge", formerly "in view of the fact"), and common meanings are no longer cut off. `مقدمة` now means "preface; front part; introduction" before "lieutenant colonel".
 - **Evidence labels and sources**: every reading says whether it is listed in a source, built by rule, or a guess, and names its datasets (CLI, macOS, Android, iOS).
@@ -26,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guessed compounds and derivations no longer show a gloss that looks like a definition.
 
 ### Fixed
+- German sentence links ignored part of the spelling of words with umlauts. Links right through the app rise from 82% to 83%.
 - **Crash after updating from 0.2.0**: packs left on the device for removed languages are now skipped.
 - **Common German words returned nothing** (`die`, `im`, `eine`, `zum`, `diese`).
 - Arabic glosses of basic words described a fused form (`هُوَ` was "here he is", `فِي` "in+what/which").

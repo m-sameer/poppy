@@ -1,6 +1,8 @@
 //! Per-language orthographic normalization (`SPEC.md §4.1`, `§4.2`).
 
-use unicode_normalization::UnicodeNormalization;
+use std::borrow::Cow;
+
+use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::schema::Language;
 
@@ -107,7 +109,7 @@ pub fn normalize_german(surface: &str) -> String {
     surface.nfc().collect()
 }
 
-/// Strip Arabic tashkil/harakat (`U+064B..U+065F`, `U+0670`) and tatweel (`U+0640`),
+/// Strip Arabic tashkil/harakat (`U+064B..U+065F`, `U+0670`), Quranic signs and tatweel (`U+0640`),
 /// while preserving hamza and alif maqsura.
 pub fn strip_arabic_diacritics(text: &str) -> String {
     text.chars().filter(|&c| !is_arabic_diacritic(c)).collect()
@@ -134,9 +136,22 @@ pub fn normalize_arabic(text: &str) -> String {
     out
 }
 
+/// `text` in NFC. Most text already is, and telling is far cheaper than normalising.
+pub fn to_nfc(text: &str) -> Cow<'_, str> {
+    match is_nfc_quick(text.chars()) {
+        IsNormalized::Yes => Cow::Borrowed(text),
+        _ => Cow::Owned(text.nfc().collect()),
+    }
+}
+
 #[inline]
 pub fn is_arabic_diacritic(ch: char) -> bool {
-    matches!(ch as u32, 0x064B..=0x065F | 0x0670 | 0x0640)
+    matches!(
+        ch as u32,
+        0x064B..=0x065F | 0x0670 | 0x0640
+        // Quranic pause, recitation and small-letter signs, and the open tanwin.
+        | 0x06D6..=0x06DC | 0x06DF..=0x06E8 | 0x06EA..=0x06ED | 0x08D3..=0x08FF
+    )
 }
 
 #[cfg(test)]

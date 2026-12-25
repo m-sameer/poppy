@@ -14,6 +14,17 @@ public enum ReadingColor {
     public static let outline = dynamic(0x8A93A1, 0x7A8392)
     public static let rule = dynamic(0xD5D9E0, 0x343A44)
 
+    /// A phrase's role in its clause: its name and line, and the tint behind its words.
+    static func role(_ role: PhraseRole) -> (ink: Color, tint: Color) {
+        switch role {
+        case .subject: return (dynamic(0x0B6666, 0x6BD3CB), dynamic(0xE0F1F0, 0x163534))
+        case .predicate: return (dynamic(0x7A2E7A, 0xE3A2E3), dynamic(0xF5E6F5, 0x3A213A))
+        case .object: return (dynamic(0x9A4708, 0xF4AE74), dynamic(0xFBEADD, 0x402817))
+        case .detail: return (dynamic(0x4C5F1F, 0xBCD283), dynamic(0xEBF0DC, 0x2C3419))
+        case .connector: return (quiet, dynamic(0xEDEFF2, 0x2A2F37))
+        }
+    }
+
     #if os(macOS)
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

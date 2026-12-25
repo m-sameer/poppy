@@ -9,6 +9,7 @@ public struct Reading: Equatable {
     public var selectedParseIndex: Int
     public var tokens: [TokenAnalysis]
     public var arcs: [DependencyArc]
+    public var phrases: [Phrase]
     public var selectedTokenIndex: Int
     public var sentenceLanguage: Language?
 
@@ -17,6 +18,7 @@ public struct Reading: Equatable {
         selectedParseIndex: Int = 0,
         tokens: [TokenAnalysis] = [],
         arcs: [DependencyArc] = [],
+        phrases: [Phrase] = [],
         selectedTokenIndex: Int = 0,
         sentenceLanguage: Language? = nil
     ) {
@@ -24,6 +26,7 @@ public struct Reading: Equatable {
         self.selectedParseIndex = selectedParseIndex
         self.tokens = tokens
         self.arcs = arcs
+        self.phrases = phrases
         self.selectedTokenIndex = selectedTokenIndex
         self.sentenceLanguage = sentenceLanguage
     }
@@ -44,13 +47,21 @@ public struct Reading: Equatable {
         guard !arc.isRoot, tokens.indices.contains(arc.headIndex) else {
             return "Main word of the sentence"
         }
-        let head = BiDiFormatting.isolate(tokens[arc.headIndex].surface)
+        let head = BiDiFormatting.isolate(ReadingRules.written(tokens[arc.headIndex]))
         return "\(relationLabel(relation: arc.label)) \(head)"
     }
 
     /// The line under the sentence: what the current word does in it.
     public var currentRole: String {
+        guard tokens.indices.contains(selectedTokenIndex),
+              ReadingRules.hasUncertainVowels(tokens[selectedTokenIndex])
+        else { return linkLine }
+        return "\(linkLine)\n\(ReadingRules.uncertainVowels)"
+    }
+
+    private var linkLine: String {
         if arcs.isEmpty {
+            if language == .ar { return ReadingRules.arabicLinksScope }
             let name = BiDiFormatting.languageDisplayName(language)
             return "Sentence links are not available for \(name) yet."
         }
@@ -73,6 +84,14 @@ public struct OutlineRow: Equatable {
     public let arc: DependencyArc?
 }
 
+/// Phrases of one clause that stand next to each other. A clause that another one
+/// interrupts takes up two lines.
+public struct ClauseLine: Equatable {
+    public let caption: String
+    public let depth: Int
+    public var phrases: [Phrase]
+}
+
 /// A piece of the written word with its meaning.
 public struct WordPart: Equatable {
     public enum Kind { case core, affix, link }
@@ -90,6 +109,28 @@ public struct OtherReading: Equatable {
 }
 
 public enum ReadingRules {
+    /// The Arabic parser learned from the Quran and leaves other texts alone (`SPEC.md §10`).
+    static let arabicLinksScope = "Sentence links for Arabic cover only the Quran so far."
+
+    /// The sentence as lines of phrases, in reading order (`SPEC.md §8.4`).
+    public static func clauseLines(_ phrases: [Phrase]) -> [ClauseLine] {
+        var lines: [ClauseLine] = []
+        var seen = Set<UInt32>()
+        for (index, phrase) in phrases.enumerated() {
+            if index > 0, phrases[index - 1].clause == phrase.clause {
+                lines[lines.count - 1].phrases.append(phrase)
+                continue
+            }
+            let isNew = seen.insert(phrase.clause).inserted
+            lines.append(ClauseLine(
+                caption: isNew ? phrase.clauseLabel : "\(phrase.clauseLabel), continued",
+                depth: Int(phrase.depth),
+                phrases: [phrase]
+            ))
+        }
+        return lines
+    }
+
     /// Orders a sentence as an indented outline: each word sits under the word
     /// it belongs to (`SPEC.md §8.4`). Words without a usable link stay at the
     /// margin.
@@ -145,6 +186,22 @@ public enum ReadingRules {
         let text = written as NSString
         guard start < end, end <= text.length else { return nil }
         return text.substring(with: NSRange(location: start, length: end - start))
+    }
+
+    /// The word as shown in its sentence: Arabic carries the vowels the engine chose there
+    /// (`SPEC.md §4.5`).
+    public static func written(_ token: TokenAnalysis) -> String {
+        token.vocalization?.text ?? token.surface
+    }
+
+    public static let uncertainVowels = "Vowels uncertain"
+    /// Shown under a vowelled sentence.
+    public static let vowelCaution =
+        "Vowels and case endings are chosen automatically and can be wrong, more often in modern texts. "
+        + "Grey words are the doubtful ones."
+
+    public static func hasUncertainVowels(_ token: TokenAnalysis) -> Bool {
+        token.vocalization?.uncertain ?? false
     }
 
     /// The large word at the top. Arabic shows the word as read, with vowels;

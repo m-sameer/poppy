@@ -47,7 +47,7 @@ def _query(lines: list[str], lang: str) -> list[str]:
 
 
 def with_engine_features(sentences: list[ConlluSentence], lang: str) -> list[ConlluSentence]:
-    """Copies of `sentences` whose `upos`/`feats` come from the engine, not the treebank."""
+    """Copies of `sentences` whose spelling, `upos` and `feats` come from the engine, not the treebank."""
     if not CLI.exists():
         raise FileNotFoundError(f"{CLI} missing: run `cargo build --release -p morph-cli`")
     lines = ["\t".join(t.form for t in s.tokens) for s in sentences]
@@ -56,12 +56,15 @@ def with_engine_features(sentences: list[ConlluSentence], lang: str) -> list[Con
         answers = list(pool.map(lambda shard: _query(shard, lang), shards))
     out: list[ConlluSentence] = []
     for i, sentence in enumerate(sentences):
-        cells = answers[i % WORKERS][i // WORKERS].split()
+        cells = answers[i % WORKERS][i // WORKERS].split("\t")
         if len(cells) != len(sentence.tokens):
             raise ValueError(f"engine returned {len(cells)} tokens for {lines[i]!r}")
         tokens = []
         for token, cell in zip(sentence.tokens, cells):
-            upos, coarse = (int(part) for part in cell.split(":"))
-            tokens.append(replace(token, upos=upos_text(upos), feats=feats_text(coarse)))
+            upos, coarse, chosen, spelling = cell.split(":", 3)
+            feats = feats_text(int(coarse))
+            if int(chosen):
+                feats = "|".join(filter(None, [feats, f"Chosen={chosen}"]))
+            tokens.append(replace(token, form=spelling, upos=upos_text(int(upos)), feats=feats))
         out.append(ConlluSentence(tokens=tokens, metadata=sentence.metadata))
     return out

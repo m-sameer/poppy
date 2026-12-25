@@ -22,7 +22,8 @@ final class DependencyArcsTests: XCTestCase {
             ),
             detectedScript: .latin,
             parses: [],
-            syntax: syntax
+            syntax: syntax,
+            vocalization: nil
         )
     }
 
@@ -242,7 +243,8 @@ private extension TokenAnalysis {
             span: span,
             detectedScript: detectedScript,
             parses: parses,
-            syntax: syntax
+            syntax: syntax,
+            vocalization: nil
         )
     }
 }

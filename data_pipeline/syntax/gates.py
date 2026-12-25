@@ -52,4 +52,22 @@ ARCHITECTURE: dict[str, dict[str, float]] = {
         "n_offsets": 31,  # 0 = root/none, 1..15 = +d, 16..30 = -d
         "dropout": 0.2,  # encoder dropout probability (p)
     },
+    # As `de`, plus the reading chosen for the sentence (31 bits), which carries the case.
+    # The treebank is small, so dropout matters most (tuning chapters, 14 to 20 epochs):
+    #   hidden 96, dropout 0.33 only: UAS 83.82    hidden 96, all three: 85.87
+    #   hidden 128, all three: 86.33  <- shipped
+    "ar": {
+        "seq_len_cap": 128,
+        "window": 15,
+        "hidden": 128,
+        "emb_dim": 24,
+        "char_buckets": 25000,
+        "upos_dim": 18,
+        "feats_dim": 37,
+        "input_dim": 79,
+        "n_offsets": 31,
+        "dropout": 0.5,
+        "input_dropout": 0.4,
+        "word_dropout": 0.3,
+    },
 }

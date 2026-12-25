@@ -7,8 +7,9 @@
 //! relation head. Cycle repair is deterministic (lowest
 //! (score, dependent, head) arc of the cycle is removed, repeated).
 
-use super::features::{char_buckets, LexicalFeatures};
-use super::format::{SyntaxBin, TENSOR_NAMES};
+use super::features::{char_buckets, LexicalFeatures, COARSE_DIM};
+use super::format::{Scope, SyntaxBin, TENSOR_NAMES};
+use crate::lstm::{add_vec_columns, add_vec_mat, BiLstm};
 
 /// One input token to the parser. `lexical` is empty for words the engine does not know.
 pub struct TokenFeatures<'a> {
@@ -24,25 +25,8 @@ pub struct ParsedArc {
 }
 
 #[inline]
-fn sigmoid(x: f32) -> f32 {
-    1.0 / (1.0 + (-x).exp())
-}
-
-#[inline]
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
-
-/// `out += x @ rows`, where row `k` of `rows` belongs to `x[k]`. Adds the terms of each
-/// output in the same order as a plain dot product, so results are bit-identical to it,
-/// but the inner loop runs over independent outputs and can use SIMD.
-#[inline]
-fn add_vec_mat(out: &mut [f32], x: &[f32], rows: &[f32]) {
-    for (xk, row) in x.iter().zip(rows.chunks_exact(out.len())) {
-        for (o, w) in out.iter_mut().zip(row) {
-            *o += w * xk;
-        }
-    }
 }
 
 pub struct SyntaxModel {
@@ -52,7 +36,6 @@ pub struct SyntaxModel {
     pub n_labels: usize,
     pub labels: Vec<String>,
 
-    h: usize,
     d: usize,
     c2: usize,
     /// Width of the char n-gram embedding block (feature-row offset of the
@@ -63,11 +46,11 @@ pub struct SyntaxModel {
     /// feature bits).
     pub upos_dim: usize,
 
-    char_w: Vec<f32>,    // char_buckets * emb_dim
-    w_ih: [Vec<f32>; 2], // [fw, bw] d x 4h (transposed from disk)
-    b_ih: [Vec<f32>; 2],
-    w_hh: [Vec<f32>; 2], // [fw, bw] h x 4h (transposed from disk)
-    b_hh: [Vec<f32>; 2],
+    /// Which texts the model may parse; `None` = any text of its language.
+    pub scope: Option<Scope>,
+
+    char_w: Vec<f32>, // char_buckets * emb_dim
+    encoder: BiLstm,
     head_w: Vec<f32>, // c2 x c2
     head_u: Vec<f32>,
     head_v: Vec<f32>,
@@ -80,17 +63,6 @@ pub struct SyntaxModel {
     off_bias: Vec<f32>,
     rel_bias: Vec<f32>,
     root_vec: Vec<f32>,
-}
-
-/// `out[c * rows + r] = w[r * cols + c]` (row-major transpose).
-fn transpose(w: &[f32], rows: usize, cols: usize) -> Vec<f32> {
-    let mut out = vec![0f32; rows * cols];
-    for r in 0..rows {
-        for c in 0..cols {
-            out[c * rows + r] = w[r * cols + c];
-        }
-    }
-    out
 }
 
 impl SyntaxModel {
@@ -130,22 +102,22 @@ impl SyntaxModel {
             (bin.char_buckets as usize) * (bin.emb_dim as usize),
         )?
         .to_vec();
-        let w_ih = [
-            transpose(tensor(&bin, "lstm_fw_w_ih", 4 * h * d)?, 4 * h, d),
-            transpose(tensor(&bin, "lstm_bw_w_ih", 4 * h * d)?, 4 * h, d),
-        ];
-        let b_ih = [
-            tensor(&bin, "lstm_fw_b_ih", 4 * h)?.to_vec(),
-            tensor(&bin, "lstm_bw_b_ih", 4 * h)?.to_vec(),
-        ];
-        let w_hh = [
-            transpose(tensor(&bin, "lstm_fw_w_hh", 4 * h * h)?, 4 * h, h),
-            transpose(tensor(&bin, "lstm_bw_w_hh", 4 * h * h)?, 4 * h, h),
-        ];
-        let b_hh = [
-            tensor(&bin, "lstm_fw_b_hh", 4 * h)?.to_vec(),
-            tensor(&bin, "lstm_bw_b_hh", 4 * h)?.to_vec(),
-        ];
+        let encoder = BiLstm::new(
+            d,
+            h,
+            ["fw", "bw"]
+                .iter()
+                .map(|dir| {
+                    let part = |name: &str, size| tensor(&bin, &format!("lstm_{dir}_{name}"), size);
+                    Ok([
+                        part("w_ih", 4 * h * d)?,
+                        part("b_ih", 4 * h)?,
+                        part("w_hh", 4 * h * h)?,
+                        part("b_hh", 4 * h)?,
+                    ])
+                })
+                .collect::<Result<Vec<_>, String>>()?,
+        );
         let head_w = tensor(&bin, "head_W", c2 * c2)?.to_vec();
         let head_u = tensor(&bin, "head_u", c2)?.to_vec();
         let head_v = tensor(&bin, "head_v", c2)?.to_vec();
@@ -165,16 +137,13 @@ impl SyntaxModel {
             n_offsets: bin.n_offsets as usize,
             n_labels,
             labels: bin.labels,
-            h,
+            scope: bin.scope,
             d,
             c2,
             emb_dim: bin.emb_dim as usize,
             upos_dim: bin.upos_dim as usize,
             char_w,
-            w_ih,
-            b_ih,
-            w_hh,
-            b_hh,
+            encoder,
             head_w,
             head_u,
             head_v,
@@ -201,9 +170,10 @@ impl SyntaxModel {
             for u in (0..self.upos_dim).filter(|u| t.lexical.upos_mask >> u & 1 == 1) {
                 row[emb + u] = 1.0;
             }
-            for f in
-                (0..self.d - emb - self.upos_dim).filter(|f| t.lexical.coarse_mask >> f & 1 == 1)
-            {
+            // The coarse bits, then (in models that have room for them) the chosen reading.
+            let feats =
+                u64::from(t.lexical.coarse_mask) | u64::from(t.lexical.chosen_mask) << COARSE_DIM;
+            for f in (0..self.d - emb - self.upos_dim).filter(|f| feats >> f & 1 == 1) {
                 row[emb + self.upos_dim + f] = 1.0;
             }
             for b in char_buckets(t.surface) {
@@ -215,54 +185,6 @@ impl SyntaxModel {
             x.push(row);
         }
         x
-    }
-
-    /// One LSTM direction over `x` (T, D); writes h_t (T, h) into `out`.
-    /// Gate order [i, f, g, o] for both bias blocks (torch 2.16 convention).
-    fn lstm_dir<I: AsRef<[f32]>>(&self, x: &[I], dir: usize, out: &mut [Vec<f32>]) {
-        let h = self.h;
-        let w_ih = &self.w_ih[dir];
-        let b_ih = &self.b_ih[dir];
-        let w_hh = &self.w_hh[dir];
-        let b_hh = &self.b_hh[dir];
-        let mut c = vec![0f32; h];
-        let mut hp = vec![0f32; h];
-        let mut z = vec![0f32; 4 * h];
-        for k in 0..x.len() {
-            let xk = x[k].as_ref();
-            for (zg, (bi, bh)) in z.iter_mut().zip(b_ih.iter().zip(b_hh)) {
-                *zg = bi + bh;
-            }
-            add_vec_mat(&mut z, xk, w_ih);
-            add_vec_mat(&mut z, &hp, w_hh);
-            for j in 0..h {
-                let i = sigmoid(z[j]);
-                let f = sigmoid(z[h + j]);
-                let g = z[2 * h + j].tanh();
-                let o = sigmoid(z[3 * h + j]);
-                c[j] = f * c[j] + i * g;
-                hp[j] = o * c[j].tanh();
-            }
-            out[k] = hp.clone();
-        }
-    }
-
-    /// X: (T, D) -> (T, 2h) = [h_t^fw; h_t^bw]. One sentence at its own
-    /// length (no padding; the backward direction must never read zeros
-    /// beyond the sentence, so it runs over the reversed sequence).
-    fn encode(&self, x: &[Vec<f32>]) -> Vec<Vec<f32>> {
-        let tn = x.len();
-        let mut fw = vec![vec![0f32; self.h]; tn];
-        let mut bw_rev = vec![vec![0f32; self.h]; tn];
-        self.lstm_dir(x, 0, &mut fw);
-        let x_rev: Vec<&Vec<f32>> = (0..tn).rev().map(|k| &x[k]).collect();
-        self.lstm_dir(&x_rev, 1, &mut bw_rev);
-        let mut out: Vec<Vec<f32>> = Vec::with_capacity(tn);
-        for k in 0..tn {
-            let bw = bw_rev[tn - 1 - k].clone();
-            out.push(fw[k].iter().cloned().chain(bw).collect());
-        }
-        out
     }
 
     /// Deterministic cycle repair: break the cycle arc with the lowest
@@ -317,7 +239,7 @@ impl SyntaxModel {
         if tn == 0 {
             return Vec::new();
         }
-        let h_enc = self.encode(x);
+        let h_enc = self.encoder.encode(x);
 
         // A_i = H_i @ head_W
         let mut a = vec![0f32; tn * self.c2];
@@ -354,11 +276,13 @@ impl SyntaxModel {
             let lo = i.saturating_sub(self.window);
             let hi = (i + self.window + 1).min(tn);
             let mut pair = vec![0f32; hi - lo];
-            for (p, a_ip) in a[i * self.c2..(i + 1) * self.c2].iter().enumerate() {
-                for (s, h_jp) in pair.iter_mut().zip(&h_cols[p * tn + lo..p * tn + hi]) {
-                    *s += a_ip * h_jp;
-                }
-            }
+            add_vec_columns(
+                &mut pair,
+                &a[i * self.c2..(i + 1) * self.c2],
+                &h_cols,
+                tn,
+                lo,
+            );
             for c in 0..self.n_offsets {
                 let s = if c == 0 {
                     root_a[i] + root_p + q[i] + self.head_r + self.off_bias[0]
@@ -486,7 +410,7 @@ mod tests {
                 .collect();
 
             // Layer 1: BiLSTM hidden states (BLAS vs naive loops: tight tol).
-            let h = model.encode(&rows);
+            let h = model.encoder.encode(&rows);
             for (k, (gh, eh)) in h.iter().zip(dbg[s].h.iter()).enumerate() {
                 let d = gh
                     .iter()
@@ -551,7 +475,7 @@ mod tests {
         let feat_ms = t.elapsed().as_secs_f64() / iters * 1e3;
         let t = Instant::now();
         for _ in 0..iters as u32 {
-            std::hint::black_box(model.encode(&x));
+            std::hint::black_box(model.encoder.encode(&x));
         }
         let enc_ms = t.elapsed().as_secs_f64() / iters * 1e3;
         let t = Instant::now();
@@ -573,12 +497,18 @@ mod tests {
     /// last-ulp differences. Skips when the committed artifact is absent
     /// (pre-commit checkouts / other languages).
     #[test]
-    fn reference_vector_matches_committed_de_artifact_when_present() {
+    fn reference_vectors_match_the_committed_models() {
+        for lang in ["de", "ar"] {
+            check_reference_vector(lang);
+        }
+    }
+
+    fn check_reference_vector(lang: &str) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let models_dir = root.join("../data_pipeline/syntax/models/de");
+        let models_dir = root.join("../data_pipeline/syntax/models").join(lang);
         let meta_path = models_dir.join("syntax_meta.json");
         let Ok(meta_raw) = std::fs::read_to_string(&meta_path) else {
-            eprintln!("committed de syntax artifact not present; skipping reference test");
+            eprintln!("committed {lang} syntax artifact not present; skipping reference test");
             return;
         };
         let bin_path = models_dir.join("syntax.bin");

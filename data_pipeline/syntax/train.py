@@ -49,7 +49,7 @@ import torch.nn.functional as F
 from data_pipeline.common.download import sha256_file
 from data_pipeline.syntax.conllu import ConlluSentence, read_conllu, word_only
 from data_pipeline.syntax.engine_features import with_engine_features
-from data_pipeline.syntax.features import char_buckets, coarse_bits_from_feats, upos_indices
+from data_pipeline.syntax.features import char_buckets, feature_bits, upos_indices
 from data_pipeline.syntax.gates import ARCHITECTURE, MAX_QUANT_UAS_DROP, UAS_THRESHOLD
 
 SEED = 20261221
@@ -71,6 +71,10 @@ class FastParser(nn.Module):
             arch["input_dim"], arch["hidden"], num_layers=1, batch_first=True, bidirectional=True
         )
         self.dropout = nn.Dropout(arch.get("dropout", 0.0))
+        # For small treebanks: hide parts of the input, and some words' spelling altogether.
+        self.input_dropout = nn.Dropout(arch.get("input_dropout", 0.0))
+        self.word_dropout = arch.get("word_dropout", 0.0)
+        self.emb_dim = arch["emb_dim"]
         self.root_vec = nn.Parameter(torch.empty(self.concat))
         self.head_W = nn.Parameter(torch.empty(self.concat, self.concat))
         self.head_u = nn.Parameter(torch.empty(self.concat))  # candidate-side p
@@ -109,6 +113,10 @@ class FastParser(nn.Module):
         would then depend on the batch's max length, not the sentence).
         Mirrors Rust, which processes one sentence per parse call.
         """
+        if self.training and self.word_dropout:
+            keep = torch.rand(x.shape[:2], device=x.device) >= self.word_dropout
+            x = torch.cat([x[..., : self.emb_dim] * keep[:, :, None], x[..., self.emb_dim :]], 2)
+        x = self.input_dropout(x)
         if x.shape[0] == 1:
             # No padding to remove; a plain call is equivalent. But torch 2.16
             # on this CPU build crashes any size-1 RNN forward under
@@ -300,7 +308,7 @@ def precompute_split(ws: list[ConlluSentence], label_idx: dict[str, int], arch: 
         for k, t in enumerate(s.tokens[:T]):
             for upos in upos_indices(t.upos):
                 x[k, arch["emb_dim"] + upos] = 1.0
-            for f, bit in enumerate(coarse_bits_from_feats(t.feats)):
+            for f, bit in enumerate(feature_bits(t.feats, arch["feats_dim"])):
                 if bit:
                     x[k, arch["emb_dim"] + arch["upos_dim"] + f] = 1.0
             form = t.form.lower()

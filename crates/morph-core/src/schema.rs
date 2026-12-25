@@ -305,6 +305,18 @@ pub struct TokenSyntax {
     pub pos_score: f32,
 }
 
+/// An Arabic word written with all its vowels, chosen for its place in the sentence
+/// (`SPEC.md §4.5`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Vocalization {
+    /// The typed letters with every mark, case or mood ending included.
+    pub text: String,
+    /// Probability of this form among those known for the word.
+    pub confidence: f32,
+    /// The choice is doubtful and should be marked as such.
+    pub uncertain: bool,
+}
+
 /// Analyzed word token within a `SentenceAnalysisResponse`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TokenAnalysis {
@@ -317,6 +329,38 @@ pub struct TokenAnalysis {
     /// Dependency syntax (head/relation from the int8 dependency parser).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub syntax: Option<TokenSyntax>,
+    /// `None` for other languages and for words with no known vowelled form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocalization: Option<Vocalization>,
+}
+
+/// What a phrase does in its clause. Decides its colour; its name is in [`Phrase::label`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhraseRole {
+    Subject,
+    /// The verb, or what is said of the subject.
+    Predicate,
+    Object,
+    Detail,
+    Connector,
+}
+
+/// Neighbouring words that play one part in their clause (`SPEC.md §8.4`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Phrase {
+    /// Positions in `SentenceAnalysisResponse::tokens`, both included.
+    pub first_token: u32,
+    pub last_token: u32,
+    pub role: PhraseRole,
+    /// Plain name, for Arabic with the traditional term: `Subject (فاعل)`.
+    pub label: String,
+    /// Word that carries the clause; phrases of one clause share it.
+    pub clause: u32,
+    /// `Main clause`, or how the clause hangs from another: `Describes Lehrer`.
+    pub clause_label: String,
+    /// 0 for a main clause, 1 for a clause inside it, and so on.
+    pub depth: u32,
 }
 
 /// Full response for sentence-level morphological analysis.
@@ -328,6 +372,9 @@ pub struct SentenceAnalysisResponse {
     pub language_candidates: Vec<LanguageScore>,
     pub sentences: Vec<SentenceSplit>,
     pub tokens: Vec<TokenAnalysis>,
+    /// Empty when the sentence has no links.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub phrases: Vec<Phrase>,
     pub elapsed_us: u64,
 }
 

@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "morph-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morph-core",
  "serde",
@@ -646,7 +646,7 @@ dependencies = [
 
 [[package]]
 name = "morph-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "criterion",
  "flate2",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "morph-uniffi"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "morph-core",
  "thiserror 2.0.21",

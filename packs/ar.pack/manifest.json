@@ -2,9 +2,9 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-24T16:32:23Z",
-  "total_bytes": 30496946,
-  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0",
+  "built_at": "2026-12-25T01:50:34Z",
+  "total_bytes": 38243783,
+  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
       "id": "camel-morph-msa-v1.0",
@@ -57,6 +57,26 @@
       "size_bytes": 47673651
     },
     {
+      "id": "tashkeela-fadel-train",
+      "name": "Tashkeela diacritization benchmark (train)",
+      "url": "https://raw.githubusercontent.com/AliOsm/arabic-text-diacritization/e083579c03e489936200b69d792fd426bb576743/dataset/train.txt",
+      "pinned_ref": "e083579c03e489936200b69d792fd426bb576743",
+      "license": "MIT (benchmark); GPL-2.0 (Tashkeela corpus)",
+      "attribution": "Fadel et al. 2019, from the Tashkeela corpus (Zerrouki and Balla 2017)",
+      "sha256": "f8ce279b6788f6a4fd756075a087616c36d7803de46e48938e81c7d79cfcfcb5",
+      "size_bytes": 34263924
+    },
+    {
+      "id": "quranic-treebank",
+      "name": "Extended Quranic Treebank",
+      "url": "https://raw.githubusercontent.com/NoorBayan/Quranic/e791af79b8e4f853610da455b87442cedec49118/corpus/Quranic.rar",
+      "pinned_ref": "e791af79b8e4f853610da455b87442cedec49118",
+      "license": "MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
+      "attribution": "NoorBayan, Extended Quranic Treebank; builds on the Quranic Arabic Corpus (Kais Dukes)",
+      "sha256": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813",
+      "size_bytes": 4120767
+    },
+    {
       "id": "kaikki-en",
       "name": "Kaikki.org English Wiktionary (wiktextract)",
       "url": "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz",
@@ -69,12 +89,12 @@
   ],
   "files": {
     "LICENSE-ar.txt": {
-      "size_bytes": 2916,
-      "sha256": "f3e2be207cb472daab61fdac12656eb8a66371a1873c8b14d31a9c029b15325e"
+      "size_bytes": 3893,
+      "sha256": "031729a73df9a1017b4ffdc4d9e703ecc5feb25e0b0d294d8ca080732850efb0"
     },
     "lexicon.db": {
-      "size_bytes": 30142464,
-      "sha256": "021696339cf5336ed9936ed55e3d79955eaadd1ac33e68fe50ff54f0a03fc938"
+      "size_bytes": 30126080,
+      "sha256": "d3311c4a8b2a12dd9f67e494c7c3f6d8b3ce64cec3d008e7f1057aa3daf321ec"
     },
     "stems.fst": {
       "size_bytes": 285020,
@@ -83,6 +103,14 @@
     "surface.fst": {
       "size_bytes": 66546,
       "sha256": "f38ead26c4cd2ce0afcbd222e6b8689d87ccf30ed3d23caee8f48847d41a03b1"
+    },
+    "syntax.bin": {
+      "size_bytes": 961274,
+      "sha256": "eb712667ded38d9986b9be77592ef64c6decdff3062dbe5748b08a12d7ece7bb"
+    },
+    "vocalize.bin": {
+      "size_bytes": 6800970,
+      "sha256": "f07b1ceff69e908192fa879cce1a3bd2cc9e7d4e68b042bd6f477efb75347e70"
     }
   }
 }
