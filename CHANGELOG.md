@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Long Arabic sentences are analyzed about 10% faster, with identical results.
+
 ### Fixed
 - German possessives (`seiner`, `ihre`) are labelled as possessives in sentence links. The two training treebanks label them differently, and the parser had learned both.
 - Golden case `de-sent-01`: `eines` is the object of `besuchen`, and `Seminare` depends on it (maintainer-approved). Both German treebanks annotate this construction that way, 840 times against 3. All 51 cases pass.

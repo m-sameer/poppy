@@ -17,8 +17,25 @@ pub fn add_vec_mat(out: &mut [f32], x: &[f32], rows: &[f32]) {
 }
 
 /// `add_vec_mat` over the columns `first..first + out.len()` of rows that are `width` long.
-#[inline]
 pub fn add_vec_columns(out: &mut [f32], x: &[f32], rows: &[f32], width: usize, first: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the processor has AVX2, which is all the function requires.
+        return unsafe { add_vec_columns_avx2(out, x, rows, width, first) };
+    }
+    add_rows(out, x, rows, width, first);
+}
+
+/// The same code compiled for 8 numbers at a time instead of 4. Without fused
+/// multiply-add, which rounds differently, so results stay bit-identical.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn add_vec_columns_avx2(out: &mut [f32], x: &[f32], rows: &[f32], width: usize, first: usize) {
+    add_rows(out, x, rows, width, first);
+}
+
+#[inline(always)]
+fn add_rows(out: &mut [f32], x: &[f32], rows: &[f32], width: usize, first: usize) {
     let n = out.len();
     let row = |k: usize| &rows[k * width + first..][..n];
     let (blocks, rest) = x.as_chunks::<4>();

@@ -878,7 +878,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes 9.4–9.8 ms) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes about 8.6 ms on an M1 Pro) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
 | **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.

@@ -33,7 +33,7 @@ use crate::schema::{
 use crate::script::{detect_script, rank_languages};
 use crate::syntax::features::LexicalFeatures;
 use crate::tokenize::{split_sentences, tokenize_sentence};
-use crate::vocalize::candidates::{is_fully_marked, Candidate};
+use crate::vocalize::candidates::{is_fully_marked, with_parses, Candidate};
 
 /// What the parser is told about a word.
 #[derive(Debug, Clone)]
@@ -235,7 +235,7 @@ impl Engine {
         context: Option<&str>,
         language_hint: Option<Language>,
         max_parses: u8,
-        mut marked_forms: Option<&mut Vec<Candidate>>,
+        marked_forms: Option<&mut Vec<Candidate>>,
     ) -> Result<AnalysisResponse, MorphError> {
         let start = Instant::now();
         let cleaned = clean_query_token(raw_surface);
@@ -281,6 +281,7 @@ impl Engine {
         let normalized_surface = normalize_for_language(&cleaned, primary_lang);
 
         let mut all_parses: Vec<CandidateParse> = Vec::new();
+        let mut arabic_forms = Vec::new();
         for &lang in &langs_to_run {
             let Some(pack) = self.packs.get(&lang) else {
                 continue;
@@ -290,9 +291,9 @@ impl Engine {
                 Language::En => analyzers::english::analyze(pack, &cleaned, context)?,
                 Language::Ar => {
                     let (parses, forms) = vocalize::candidates::readings(pack, &cleaned)?;
-                    if let Some(out) = marked_forms.as_deref_mut() {
-                        *out = forms;
-                    }
+                    let first = all_parses.len();
+                    arabic_forms = forms;
+                    arabic_forms.iter_mut().for_each(|(_, at)| *at += first);
                     all_parses.extend(parses);
                     continue;
                 }
@@ -308,7 +309,10 @@ impl Engine {
             .iter()
             .map(|ls| (ls.language, ls.score))
             .collect();
-        let parses = rank_and_dedup(all_parses, &lang_priors, limit);
+        let parses = rank_and_dedup(&all_parses, &lang_priors, limit);
+        if let Some(out) = marked_forms {
+            *out = with_parses(arabic_forms, all_parses);
+        }
 
         Ok(AnalysisResponse {
             query_surface: raw_surface.to_string(),

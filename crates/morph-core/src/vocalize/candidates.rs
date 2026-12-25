@@ -181,7 +181,8 @@ pub fn join_to_wasla(word: &str, next: &str) -> String {
 
 /// All analyses of `surface` whose spelling matches it, best context-free score first.
 pub fn candidates(pack: &LoadedPack, surface: &str) -> Result<Vec<Candidate>, MorphError> {
-    Ok(readings(pack, &clean_query_token(surface))?.1)
+    let (parses, forms) = readings(pack, &clean_query_token(surface))?;
+    Ok(with_parses(forms, parses))
 }
 
 /// The word in today's spelling when it uses the Quran's: `ٱلْكِتَٰبُ` -> `ٱلْكِتَابُ`,
@@ -268,19 +269,35 @@ fn with_vocative(parse: &mut CandidateParse) {
     parse.vocalized = parse.vocalized.take().map(|v| format!("يَا{v}"));
 }
 
-/// The readings of a word, scored against the vowels typed, and their fully marked forms.
+/// A fully marked form and the index of the reading it belongs to.
+pub type Form = (String, usize);
+
+/// Joins the forms `readings` found with the parses they point to.
+pub fn with_parses(forms: Vec<Form>, parses: Vec<CandidateParse>) -> Vec<Candidate> {
+    // Every parse has one form, so each is taken at most once.
+    let mut parses: Vec<_> = parses.into_iter().map(Some).collect();
+    forms
+        .into_iter()
+        .filter_map(|(marked, at)| {
+            let parse = parses.get_mut(at)?.take()?;
+            Some(Candidate { marked, parse })
+        })
+        .collect()
+}
+
+/// The readings of a word, scored against the vowels typed, and their fully marked forms, each
+/// with the index of its reading.
 /// Quranic spellings are looked up in today's spelling as well.
 pub fn readings(
     pack: &LoadedPack,
     cleaned: &str,
-) -> Result<(Vec<CandidateParse>, Vec<Candidate>), MorphError> {
+) -> Result<(Vec<CandidateParse>, Vec<Form>), MorphError> {
     if let Some(rest) = after_vocative(cleaned) {
         let (mut parses, mut forms) = readings(pack, &rest)?;
         if !parses.is_empty() {
             parses.iter_mut().for_each(with_vocative);
-            for form in &mut forms {
-                form.marked = format!("يَا{}", form.marked);
-                with_vocative(&mut form.parse);
+            for (marked, _) in &mut forms {
+                marked.insert_str(0, "يَا");
             }
             return Ok((parses, forms));
         }
@@ -326,11 +343,11 @@ pub fn is_fully_marked(surface: &str) -> bool {
         && 2 * marked + 1 >= letters.len()
 }
 
-fn marked_forms(cleaned: &str, parses: &[CandidateParse]) -> Vec<Candidate> {
+fn marked_forms(cleaned: &str, parses: &[CandidateParse]) -> Vec<Form> {
     let typed = split_marks(cleaned);
     type Key<'a> = (String, &'a str, &'a str, &'a [String]);
-    let mut best: HashMap<Key, (String, &CandidateParse)> = HashMap::new();
-    for parse in parses {
+    let mut best: HashMap<Key, Form> = HashMap::new();
+    for (at, parse) in parses.iter().enumerate() {
         let Some(marked) = parse.vocalized.as_deref().and_then(|v| place_on(&typed, v)) else {
             continue;
         };
@@ -341,9 +358,9 @@ fn marked_forms(cleaned: &str, parses: &[CandidateParse]) -> Vec<Candidate> {
             parse.unimorph_tags.as_slice(),
         );
         match best.get(&key) {
-            Some((_, kept)) if kept.score >= parse.score => {}
+            Some((_, kept)) if parses[*kept].score >= parse.score => {}
             _ => {
-                best.insert(key, (marked, parse));
+                best.insert(key, (marked, at));
             }
         }
     }
@@ -354,15 +371,14 @@ fn marked_forms(cleaned: &str, parses: &[CandidateParse]) -> Vec<Candidate> {
         keyed.retain(|(_, c)| agrees(&c.0));
     }
     // The key breaks ties, so the order never depends on the hash map.
-    keyed.sort_by(|(ka, a), (kb, b)| b.1.score.total_cmp(&a.1.score).then_with(|| ka.cmp(kb)));
+    keyed.sort_by(|(ka, a), (kb, b)| {
+        parses[b.1]
+            .score
+            .total_cmp(&parses[a.1].score)
+            .then_with(|| ka.cmp(kb))
+    });
     keyed.truncate(MAX_CANDIDATES);
-    keyed
-        .into_iter()
-        .map(|(_, (marked, parse))| Candidate {
-            marked,
-            parse: parse.clone(),
-        })
-        .collect()
+    keyed.into_iter().map(|(_, form)| form).collect()
 }
 
 const MAX_CANDIDATES: usize = 160;

@@ -746,62 +746,72 @@ impl LoadedPack {
             return Ok(Vec::new());
         }
         let conn = self.conn()?;
-        let mut stmt = conn
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("SQLite stem lookup failed: {e}"),
+        };
+        let mut stems = conn
+            .prepare_cached(
+                "SELECT cat_id, vocalized, lemma_id, pattern, unimorph_tags, is_broken_plural, \
+                        score_prior \
+                 FROM arabic_stems WHERE surface_norm = ?1",
+            )
+            .map_err(failed)?;
+        // Most stems fail `wanted` and many share a lemma, so lemmas are fetched on their own.
+        let mut lemmas = conn
             .prepare_cached(if self.has_provenance {
-                "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
-                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                            s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, \
-                            s.score_prior, l.source_mask \
-                     FROM arabic_stems s \
-                     JOIN lemmas l ON l.id = s.lemma_id \
-                     WHERE s.surface_norm = ?1"
+                "SELECT lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, source_mask \
+                 FROM lemmas WHERE id = ?1"
             } else {
-                "SELECT s.surface_norm, s.vocalized, s.lemma_id, l.lemma, l.lemma_unvocalized, \
-                            l.pos, l.gloss, l.root, l.pattern, l.log_freq, \
-                            s.cat_id, s.pattern, s.unimorph_tags, s.is_broken_plural, \
-                            s.score_prior, 0 \
-                     FROM arabic_stems s \
-                     JOIN lemmas l ON l.id = s.lemma_id \
-                     WHERE s.surface_norm = ?1"
+                "SELECT lemma, lemma_unvocalized, pos, gloss, root, pattern, log_freq, 0 \
+                 FROM lemmas WHERE id = ?1"
             })
-            .map_err(|e| MorphError::Internal {
-                message: format!("SQLite prepare failed: {e}"),
-            })?;
-        let rows = stmt
-            .query_and_then([surface_norm], |row| {
-                let cat_id = row.get::<_, i64>(10)? as usize;
-                if !wanted(cat_id) {
-                    return Ok(None);
+            .map_err(failed)?;
+        let mut out: Vec<ArabicStemRow> = Vec::new();
+        let mut rows = stems.query([surface_norm]).map_err(failed)?;
+        while let Some(row) = rows.next().map_err(failed)? {
+            let cat_id = row.get::<_, i64>(0).map_err(failed)? as usize;
+            if !wanted(cat_id) {
+                continue;
+            }
+            let lemma_id: i64 = row.get(2).map_err(failed)?;
+            let mut stem = match out.iter().find(|s| s.lemma_id == lemma_id) {
+                Some(known) => known.clone(),
+                None => {
+                    let read = |l: &rusqlite::Row| {
+                        Ok(ArabicStemRow {
+                            surface_norm: surface_norm.to_string(),
+                            lemma_id,
+                            lemma: l.get(0)?,
+                            lemma_unvocalized: l.get(1)?,
+                            pos: PartOfSpeech::parse_str(l.get_ref(2)?.as_str()?),
+                            gloss: l.get(3)?,
+                            root: l.get(4)?,
+                            lemma_pattern: l.get(5)?,
+                            log_freq: l.get::<_, f64>(6)? as f32,
+                            source_mask: l.get(7)?,
+                            vocalized: String::new(),
+                            cat_id,
+                            stem_pattern: None,
+                            unimorph_tags: String::new(),
+                            is_broken_plural: false,
+                            score_prior: 0.0,
+                        })
+                    };
+                    match lemmas.query_row([lemma_id], read) {
+                        Ok(stem) => stem,
+                        // As with the join this replaces, a stem without a lemma is no reading.
+                        Err(rusqlite::Error::QueryReturnedNoRows) => continue,
+                        Err(e) => return Err(failed(e)),
+                    }
                 }
-                let pos_str: String = row.get(5)?;
-                Ok(Some(ArabicStemRow {
-                    surface_norm: row.get(0)?,
-                    vocalized: row.get(1)?,
-                    lemma_id: row.get(2)?,
-                    lemma: row.get(3)?,
-                    lemma_unvocalized: row.get(4)?,
-                    pos: PartOfSpeech::parse_str(&pos_str),
-                    gloss: row.get(6)?,
-                    root: row.get(7)?,
-                    lemma_pattern: row.get(8)?,
-                    log_freq: row.get::<_, f64>(9)? as f32,
-                    cat_id,
-                    stem_pattern: row.get(11)?,
-                    unimorph_tags: row.get(12)?,
-                    is_broken_plural: row.get::<_, i64>(13)? != 0,
-                    score_prior: row.get::<_, f64>(14)? as f32,
-                    source_mask: row.get(15)?,
-                }))
-            })
-            .map_err(|e| MorphError::Internal {
-                message: format!("SQLite query failed: {e}"),
-            })?;
-
-        let mut out = Vec::new();
-        for item in rows {
-            out.extend(item.map_err(|e: rusqlite::Error| MorphError::Internal {
-                message: format!("SQLite row error: {e}"),
-            })?);
+            };
+            stem.cat_id = cat_id;
+            stem.vocalized = row.get(1).map_err(failed)?;
+            stem.stem_pattern = row.get(3).map_err(failed)?;
+            stem.unimorph_tags = row.get(4).map_err(failed)?;
+            stem.is_broken_plural = row.get::<_, i64>(5).map_err(failed)? != 0;
+            stem.score_prior = row.get::<_, f64>(6).map_err(failed)? as f32;
+            out.push(stem);
         }
         Ok(out)
     }
