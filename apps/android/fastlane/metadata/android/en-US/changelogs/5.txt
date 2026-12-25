@@ -1,0 +1,4 @@
+Arabic words show their traditional grammar: verb family, derived forms and all persons.
+The sentence view now shows who does what in English and Persian too.
+Common Persian past forms and everyday English words are now found.
+Poppy is now licensed under the GNU GPL, version 3 or later.

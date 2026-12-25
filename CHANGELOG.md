@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 - **Traditional grammar for Arabic words** (الصرف): under each word, how Arabic grammars describe it: verb family (`باب نَصَرَ يَنْصُرُ`), measure, root type, verbal noun, participles, command and prohibition, and on tap all fourteen persons. Nouns show their kind and broken plurals. CLI: `morph-cli sarf`.
 - **Sentence links for English and Persian**: the sentence view now shows who does what in these languages too. On texts kept out of training 84% of links are right for English (80% with the right label) and 88% for Persian (84%). Uncertain ones are marked `?`; more than half of those were wrong.
