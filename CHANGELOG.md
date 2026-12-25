@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+### Fixed
+- English words that are also a form of another word keep their own meaning. In 0.4.0 `people`, `better` and others had lost it.
+- English forms open on the word they belong to (`years`, `asked`, `things`), and everyday words on their main entry (`duck`, `bear`).
+- Persian nouns and adjectives that look like a past tense open as nouns again (`مرد` "man", `شکست` "fracture"); where the verb is usual, it leads (`دید` "saw"). `کند` is "does", not "dug".
+- Persian words in `ی` are split at the longest known word (`کمانی`: "bow", not "few").
+- Arabic vowels are as accurate as in 0.3.1 again (7.74% of words wrong; 7.79% in 0.4.0).
+
+### Changed
+- Opening an Arabic word is faster.
+- German and English packs hold more word origins or example sentences.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
