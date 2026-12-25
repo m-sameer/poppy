@@ -204,13 +204,14 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 
 - **Sentence-level analysis** (`analyze_sentence`, added with the sentence ribbon; syntax fields added in S1 — see [§10](#10-syntactic-analysis-dependency-parsing)):
   - `SentenceAnalysisResponse` — `text: String`, `detected_script: Script`, `dominant_language: Option<Language>`, `tokens: Vec<TokenAnalysis>`, `elapsed_us: u64`, `phrases: Vec<Phrase>` (default empty; §8.4). At most 128 tokens are analyzed per response.
-  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field), `vocalization: Option<Vocalization>` (`text`, `confidence: f32`, `uncertain: bool`; Arabic only, §4.5).
+  - `TokenAnalysis` — `index: u32` (0-based, per response), `surface: String`, `normalized_surface: String`, `span: TextSpan`, `detected_script: Script`, `parses: Vec<CandidateParse>`, `syntax: Option<TokenSyntax>` (serde default `None`; additive — old clients ignore the field), `vocalization: Option<Vocalization>` (`text`, `confidence: f32`, `uncertain: bool`; Arabic only, §4.5), `after: String` (punctuation written right after the word).
   - `TokenSyntax` — dependency attachment for one token, present only when the sentence was parsed by a syntax-enabled pack ([§10](#10-syntactic-analysis-dependency-parsing)):
     - `head: u32` — 0-based index **within the sentence** of the head token; root tokens point to themselves.
     - `relation: String` — Universal Dependencies relation label (e.g., `nsubj`, `amod`, `root`); for `ar` a label of traditional grammar (`irab:subj`, §10.8).
     - `pos: PartOfSpeech` — POS of the chosen morphological parse for this token.
     - `pos_score: f32` — score of that chosen parse.
-  - `Phrase` — words that play one part in a clause: `first_token`, `last_token` (inclusive, global), `role: PhraseRole` (`subject`, `predicate`, `object`, `detail`, `connector`), `label` (for display), `clause: u32` (its main word), `clause_label`, `depth: u32` (0 for a main clause).
+    - `confidence: f32`, `uncertain: bool` (§10.6), `short_label: String` ("object") and `source: String` (technical label, score and training data, for display).
+  - `Phrase` — words that play one part in a clause: `first_token`, `last_token` (inclusive, global), `role: PhraseRole` (`subject`, `predicate`, `object`, `recipient`, `detail`, `connector`), `label` (for display), `clause: u32` (its main word), `clause_label`, `depth: u32` (0 for a main clause).
   - Single-word `analyze` / `analyze_with_context` responses never carry syntax by definition (no sentence context is parsed).
 
 ### 3.2 Concrete JSON Examples
@@ -747,17 +748,20 @@ One layout serves every language and both the popup and the app. Android draws i
 8. **Isolation**: every studied-language string is wrapped in `U+2068` … `U+2069`, so hyphens and mixed scripts never reorder their neighbours.
 9. **Vowelled Arabic**: the sentence, its outline and the headword show the vowels of §4.5. Uncertain words are grey and say "Vowels uncertain"; the outline ends with a caution that vowels are chosen automatically.
 10. **Colour**: blue marks what can be tapped or is linked; red marks the current word. Both have dark-theme values. Colour is never the only sign: the current word is filled, linked words are underlined.
-11. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). The three fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
+11. **Typography**: German and English use a serif, Arabic Amiri, Persian IranNastaliq, Urdu Gulzar (maintainer choice, 2026-12-24). Arabic grammar terms use Noto Sans Arabic. These fonts ship with every app from `assets/fonts/` (SIL OFL 1.1, unmodified), because phones do not have them. Line height follows each font's own metrics, since less makes Nastaliq lines collide: Urdu `2.7x`, Persian `2.4x`, Arabic `1.76x`, German and English `1.2x`. IranNastaliq and Gulzar have one weight and are never shown in simulated bold. IranNastaliq draws small letters and a very narrow space, so Persian text is set `1.2x` larger with wider spaces (Android adds `0.2em` to each; macOS and iOS use Amiri's space). The stroke of a first ک or گ reaches past the word's right edge; it must never be cut off (گ would read as ک), so `0.5em` (Persian) or `0.25em` (Urdu) is kept free there.
 
 ### 8.4 Sentence Links (all platforms)
 
 The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed each other, needed UD codes as labels, and left languages without a model looking like a different app.
 
-0. **Phrase map**: above the outline, one line per clause, inside clauses indented. Each phrase is tinted by its role with the role's name below (`مفعول به` beside "Object" for Arabic). The stroke under it differs per role (3 px, 6 px, double, dotted, 1 px), so colour is never the only sign. `morph-core` groups the words (`syntax/phrases.rs`); the shells only draw. Tapping a word selects it.
+0. **Sentence map** (design approved 2026-12-25): in place of the outline whenever a sentence has links. One line per clause, inside clauses indented. Each phrase is tinted by its role with the role's name below. The stroke under it differs per role (subject 3 px, verb 6 px, object double, indirect object dashed, circumstance dotted, connector 1 px), so colour is never the only sign. Curves join the current word to its head (thick) and its dependents (thin). `morph-core` groups the words (`syntax/phrases.rs`); the shells only draw.
+   - **Doubtful links** carry a `?` and a dashed curve (§10.6).
+   - **Details** stay pinned below the map: the word, its role, its meaning, the words that belong to it (tap to go there), a notice on a doubtful link, and the technical label with its source. The Android popup leaves out the meaning and the source, so the map has room; they grow in as it opens.
+   - **Grammar terms** in Arabic (`مفعول به` beside "Object") are set in Noto Sans Arabic Medium, which stays legible at label size.
 1. **Links**: `DependencyArcs.build(tokens, sentences)` turns `TokenSyntax.head`, a 0-based index **within the token's own sentence**, into a global token index using the sentence UTF-16 spans, like `attach_syntax` in `morph-core`. A token is a root when `head` equals its own position, whatever its label. Sentences with fewer than two tokens, tokens without `syntax` and out-of-range heads give no link.
-2. **Outline**: each word sits indented under the word it belongs to, siblings in sentence order. Words without a link stay at the margin. Links that form a loop are cut, so every word appears exactly once.
+2. **Outline** (sentences without a map): each word sits indented under the word it belongs to, siblings in sentence order. Words without a link stay at the margin. Links that form a loop are cut, so every word appears exactly once.
 3. **In the sentence**: a solid line marks the word the current one belongs to; dotted lines mark the words that belong to it. The line below says it in words ("Subject of verlangt").
-4. **Caution**: whenever links are shown, the outline ends with "Links are automatic and can be wrong. Check them before citing." It is not dismissible. Evidence labels describe word readings only; without this a reader could take links to be equally well sourced.
+4. **Caution**: whenever links are shown, the view says "Links are automatic and can be wrong. Check them before citing." It is not dismissible. Evidence labels describe word readings only; without this a reader could take links to be equally well sourced.
 5. **Arabic outside the Quran** gets the flat outline with "Sentence links for Arabic cover only the Quran so far." **Languages without a model** (§10) get the same layout, with "Sentence links are not available for <language> yet." and a flat outline showing each word's form.
 6. **Selecting** a word shows that token's parses and returns to its first reading. When the sentence arrives, the looked-up word is shown as read in the sentence, unless the reader already picked another reading: looked up alone, German "Die" can win as English "die". macOS uses the cursor offset to tell repeated words apart.
 7. **Articles**: when the parser links a word as `det`, `attach_syntax` moves its first determiner reading to the front, so a linked article is not glossed as a pronoun.
@@ -872,10 +876,20 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes 9.4–9.6 ms) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes 9.4–9.8 ms) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
 | **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
+
+**Doubtful links.** `confidence` is the softmax probability of the chosen head. Below 0.7 a link is `uncertain`. Measured through the app:
+
+| Test set | Links marked | Of these wrong | Share of all wrong links caught |
+| :--- | ---: | ---: | ---: |
+| `de` GSD test | 10.8 % | 55.5 % | 35 % |
+| `de` GSD dev | 10.3 % | 57.0 % | 37 % |
+| `ar` held-out chapters | 13.4 % | 51.6 % | 52 % |
+
+The notice "more than half of the links marked like this were wrong" depends on this; measure again after retraining. Most wrong `de` links are not marked, hence the general caution.
 
 ### 10.7 Error Handling (zero silent failures)
 

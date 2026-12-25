@@ -17,7 +17,7 @@ enum Shape {
 }
 
 fn shape(relation: &str, pos: PartOfSpeech) -> Shape {
-    use PhraseRole::{Detail, Object, Predicate, Subject};
+    use PhraseRole::{Detail, Object, Predicate, Recipient, Subject};
     let is_verb = pos == PartOfSpeech::Verb;
     if let Some(role) = relation.strip_prefix("irab:") {
         let part = |phrase| match arabic_term(role) {
@@ -44,7 +44,7 @@ fn shape(relation: &str, pos: PartOfSpeech) -> Shape {
     }
     let part = |phrase, label: &str| Shape::Part(phrase, label.to_string());
     match relation {
-        "obl:arg" => return part(Object, "Indirect object"),
+        "obl:arg" => return part(Recipient, "Indirect object"),
         "compound:prt" => return Shape::Core,
         _ => {}
     }
@@ -57,7 +57,7 @@ fn shape(relation: &str, pos: PartOfSpeech) -> Shape {
         "aux" | "cop" => Shape::Core,
         "nsubj" | "csubj" => part(Subject, "Subject"),
         "obj" => part(Object, "Object"),
-        "iobj" => part(Object, "Indirect object"),
+        "iobj" => part(Recipient, "Indirect object"),
         "mark" | "cc" => part(PhraseRole::Connector, "Connector"),
         "obl" | "advmod" | "discourse" | "vocative" => part(Detail, "Circumstance"),
         _ => Shape::Inside,
@@ -137,6 +137,11 @@ pub fn phrases(tokens: &[TokenAnalysis], at: &[usize]) -> Vec<Phrase> {
         i
     };
 
+    let may_be_verb = |i: usize| {
+        let parses = &tokens[at[i]].parses;
+        parses.iter().any(|p| p.pos == PartOfSpeech::Verb)
+    };
+
     let mut out: Vec<Phrase> = Vec::new();
     let mut last_top = None;
     for i in 0..n {
@@ -170,8 +175,15 @@ pub fn phrases(tokens: &[TokenAnalysis], at: &[usize]) -> Vec<Phrase> {
             _ if core[top] => {
                 let has_predicate =
                     (0..n).any(|k| head(k) == top && linked[k].relation == "irab:pred");
-                let label = if !arabic && matches!(shapes[top], Shape::Core) {
-                    "Verb".to_string() // `aux`, `cop` and separated prefixes
+                // `aux`, `cop`, separated prefixes; and `lieben` in a relative clause, which
+                // alone is first read as "dear".
+                let is_verb = match shapes[top] {
+                    Shape::Core => true,
+                    Shape::Clause(_) => may_be_verb(top),
+                    _ => false,
+                };
+                let label = if !arabic && is_verb {
+                    "Verb".to_string()
                 } else {
                     core_label(&tokens[at[top]], arabic, has_predicate)
                 };

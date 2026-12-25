@@ -72,3 +72,23 @@ fn phrases_name_who_does_what() {
         "Describes \u{2068}Lehrer\u{2069}"
     );
 }
+
+#[test]
+fn links_carry_what_the_details_show() {
+    let answer = analyze("Ich hatte Gelegenheit, eines seiner Seminare zu besuchen.");
+    let link = |i: usize| answer.tokens[i].syntax.as_ref().unwrap();
+    assert_eq!(link(2).short_label, "object");
+    assert_eq!(answer.tokens[2].after, ",");
+    assert_eq!(answer.tokens[7].after, ".");
+    assert!(link(2)
+        .source
+        .starts_with("Universal Dependencies: obj. Parser score "));
+    assert!(link(2).source.contains("Trained on UD v2.14 German-GSD"));
+    for i in 0..answer.tokens.len() {
+        let confidence = link(i).confidence;
+        assert!((0.0..=1.0).contains(&confidence));
+        assert_eq!(link(i).uncertain, confidence < 0.7);
+    }
+    // The parser takes the wrong head here, and says that it is not sure.
+    assert!(link(3).uncertain);
+}

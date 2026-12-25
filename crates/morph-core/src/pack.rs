@@ -400,14 +400,15 @@ impl LoadedPack {
                     reason: format!("syntax.bin lang '{}' != pack lang '{lang_code}'", bin.lang),
                 });
             }
-            Some(
-                crate::syntax::model::SyntaxModel::from_bin(bin).map_err(|reason| {
-                    MorphError::InvalidPack {
-                        lang: lang_code.clone(),
-                        reason,
-                    }
-                })?,
-            )
+            let invalid = |reason| MorphError::InvalidPack {
+                lang: lang_code.clone(),
+                reason,
+            };
+            let mut model = crate::syntax::model::SyntaxModel::from_bin(bin).map_err(invalid)?;
+            if let Some(json) = meta.get("syntax") {
+                model.source = syntax_source(json).map_err(invalid)?;
+            }
+            Some(model)
         } else {
             None
         };
@@ -837,6 +838,22 @@ impl LoadedPack {
             Ok(None)
         }
     }
+}
+
+/// One line on the parser from `pack_meta.syntax`, for readers who want to know.
+fn syntax_source(json: &str) -> Result<String, String> {
+    #[derive(serde::Deserialize)]
+    struct Meta {
+        dataset: String,
+        uas_dev: f64,
+    }
+    let meta: Meta =
+        serde_json::from_str(json).map_err(|e| format!("pack_meta.syntax is not valid: {e}"))?;
+    let dataset = meta.dataset.split(" (").next().unwrap_or(&meta.dataset);
+    Ok(format!(
+        "Trained on {dataset}; finds the right head for {:.0}% of words.",
+        meta.uas_dev
+    ))
 }
 
 fn read_pack_meta(conn: &Connection) -> Result<HashMap<String, String>, rusqlite::Error> {

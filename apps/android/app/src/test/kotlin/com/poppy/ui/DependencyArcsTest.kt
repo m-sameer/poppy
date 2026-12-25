@@ -300,4 +300,23 @@ class DependencyArcsTest {
         assertEquals(listOf("Main clause", "Describes Lehrer", "Main clause, continued"), lines.map { it.caption })
         assertEquals(listOf(1, 2, 1), lines.map { it.phrases.size })
     }
+
+    @Test
+    fun linksOfTheCurrentWord() {
+        // 0 -> 1 -> 2 (root), 3 -> 2; word 1 is current.
+        val arcs = listOf(0 to 1, 1 to 2, 2 to 2, 3 to 2).map { (from, to) -> DependencyArc(from, to, "x", from == to) }
+        assertEquals(
+            listOf(WordLink.DEPENDENT, null, WordLink.HEAD, null),
+            (0..3).map { linkOf(it, 1, arcs) },
+        )
+    }
+
+    @Test
+    fun grammarTermsKeepTheirText() {
+        val label = "Object (\u2068مفعول به\u2069) of \u2068نَعْبُدُ\u2069"
+        val styled = grammarText(label, com.poppy.bridge.generated.Language.AR)
+        assertEquals(label, styled.text)
+        assertEquals(ScriptTypography.grammarTerms, styled.spanStyles[0].item.fontFamily)
+        assertEquals(2, styled.spanStyles.size)
+    }
 }

@@ -326,6 +326,14 @@ pub struct TokenSyntax {
     pub relation: String,
     pub pos: PartOfSpeech,
     pub pos_score: f32,
+    #[uniffi(default = 0.0)]
+    pub confidence: f32,
+    #[uniffi(default = false)]
+    pub uncertain: bool,
+    #[uniffi(default = "")]
+    pub short_label: String,
+    #[uniffi(default = "")]
+    pub source: String,
 }
 
 impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
@@ -335,6 +343,10 @@ impl From<morph_core::schema::TokenSyntax> for TokenSyntax {
             relation: value.relation,
             pos: value.pos.into(),
             pos_score: value.pos_score,
+            confidence: value.confidence,
+            uncertain: value.uncertain,
+            short_label: value.short_label,
+            source: value.source,
         }
     }
 }
@@ -366,6 +378,8 @@ pub struct TokenAnalysis {
     pub parses: Vec<CandidateParse>,
     pub syntax: Option<TokenSyntax>,
     pub vocalization: Option<Vocalization>,
+    #[uniffi(default = "")]
+    pub after: String,
 }
 
 impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
@@ -379,6 +393,7 @@ impl From<morph_core::schema::TokenAnalysis> for TokenAnalysis {
             parses: value.parses.into_iter().map(Into::into).collect(),
             syntax: value.syntax.map(Into::into),
             vocalization: value.vocalization.map(Into::into),
+            after: value.after,
         }
     }
 }
@@ -389,6 +404,7 @@ pub enum PhraseRole {
     Subject,
     Predicate,
     Object,
+    Recipient,
     Detail,
     Connector,
 }
@@ -400,6 +416,7 @@ impl From<morph_core::schema::PhraseRole> for PhraseRole {
             Core::Subject => Self::Subject,
             Core::Predicate => Self::Predicate,
             Core::Object => Self::Object,
+            Core::Recipient => Self::Recipient,
             Core::Detail => Self::Detail,
             Core::Connector => Self::Connector,
         }

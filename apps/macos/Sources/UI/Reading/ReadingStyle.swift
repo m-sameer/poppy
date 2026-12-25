@@ -19,11 +19,13 @@ public enum ReadingColor {
         switch role {
         case .subject: return (dynamic(0x0B6666, 0x6BD3CB), dynamic(0xE0F1F0, 0x163534))
         case .predicate: return (dynamic(0x7A2E7A, 0xE3A2E3), dynamic(0xF5E6F5, 0x3A213A))
-        case .object: return (dynamic(0x9A4708, 0xF4AE74), dynamic(0xFBEADD, 0x402817))
+        case .object, .recipient: return (dynamic(0x9A4708, 0xF4AE74), dynamic(0xFBEADD, 0x402817))
         case .detail: return (dynamic(0x4C5F1F, 0xBCD283), dynamic(0xEBF0DC, 0x2C3419))
         case .connector: return (quiet, dynamic(0xEDEFF2, 0x2A2F37))
         }
     }
+
+    static let warning = (ink: dynamic(0x7A4B00, 0xFFD48A), tint: dynamic(0xFFF1D6, 0x3A2C10))
 
     #if os(macOS)
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -70,6 +72,49 @@ enum ReadingType {
 extension View {
     func readingFont(_ size: CGFloat = 16, _ weight: Font.Weight = .regular) -> some View {
         modifier(InterfaceFont(size: size, weight: weight))
+    }
+}
+
+/// English text on grammar. Arabic terms in brackets, as in `Object (مفعول به)`, take Noto
+/// Sans Arabic, which stays legible at label size; words of the sentence keep their own font.
+struct GrammarText: View {
+    @ScaledMetric private var unit: CGFloat = 1
+    let text: String
+    let language: Language
+    let size: CGFloat
+    let weight: Font.Weight
+
+    init(_ text: String, _ language: Language, _ size: CGFloat, _ weight: Font.Weight = .regular) {
+        self.text = text
+        self.language = language
+        self.size = size
+        self.weight = weight
+    }
+
+    var body: some View {
+        let points = size * unit * ReadingType.platformScale
+        Text(styled(points))
+            .font(.system(size: points, weight: weight))
+            .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func styled(_ points: CGFloat) -> AttributedString {
+        var result = AttributedString()
+        for (index, piece) in text.components(separatedBy: BiDiFormatting.fsi).enumerated() {
+            let end = piece.range(of: BiDiFormatting.pdi)?.upperBound
+            guard index > 0, let end else {
+                result += AttributedString(piece)
+                continue
+            }
+            var word = AttributedString(BiDiFormatting.fsi + piece[..<end])
+            if BiDiFormatting.isRTL(language) {
+                word.font = result.characters.last == "("
+                    ? .custom("NotoSansArabic-Medium", fixedSize: points)
+                    : BiDiFormatting.surfaceFont(for: language, size: points * 1.1, weight: .regular)
+            }
+            result += word + AttributedString(piece[end...])
+        }
+        return result
     }
 }
 

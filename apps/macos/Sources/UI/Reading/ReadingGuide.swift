@@ -37,7 +37,7 @@ public struct ReadingGuide: View {
                 meaning("Highlighted", "The word you are reading about. Choose another word to switch.")
                 meaning("Solid line", "The word it belongs to.")
                 meaning("Dotted line", "Words that belong to it.")
-                Text("The Sentence tab shows the whole sentence this way. Only German has these links so far, and some are wrong, so check them.")
+                Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
             }
             topic("See how a word is built") {
                 example {

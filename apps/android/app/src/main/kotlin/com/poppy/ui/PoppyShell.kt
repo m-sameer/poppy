@@ -29,22 +29,29 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.poppy.AppPage
 import com.poppy.R
 import com.poppy.ReadingSession
 import com.poppy.capture.SelectionTrimmer
+import kotlin.math.roundToInt
 
 private val HandleHeight = 28.dp
 private val SearchHeight = 72.dp
@@ -55,7 +62,9 @@ private val SearchHeight = 72.dp
  * space and search field on top). At 1 both are pixel for pixel the same, which
  * is what hides the change of activity (`SPEC.md §8.2`).
  *
- * [openness] is read only while measuring and drawing, so a drag does not recompose.
+ * [hiddenBelow] is how many pixels of the window lie below the screen's edge in the popup.
+ *
+ * Both are read only while measuring and drawing, so a drag does not recompose.
  */
 @Composable
 fun PoppyShell(
@@ -63,10 +72,12 @@ fun PoppyShell(
     showCodes: Boolean,
     openness: () -> Float,
     onPage: (AppPage) -> Unit,
+    hiddenBelow: () -> Float = { 0f },
     otherPage: @Composable (AppPage) -> Unit = {},
 ) {
     // Surface sets the text colour along with the background. A plain background
     // leaves text black in the dark theme.
+    var navigationHeight by remember { mutableIntStateOf(0) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize()) {
             if (session.page == AppPage.READ) {
@@ -80,12 +91,24 @@ fun PoppyShell(
                 if (session.page == AppPage.READ) {
                     val scroll = rememberScrollState(session.scroll)
                     LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { session.scroll = it } }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scroll),
-                    ) {
-                        ReadingView(session, showCodes)
+                    Column(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(scroll),
+                        ) {
+                            ReadingView(session, showCodes)
+                        }
+                        // The popup hides the page buttons and more, so the panel moves up to
+                        // the edge the reader sees.
+                        Box(
+                            Modifier.offset {
+                                IntOffset(0, -(hiddenBelow().roundToInt() - navigationHeight).coerceAtLeast(0))
+                            },
+                        ) {
+                            SentenceDetails(session, openness)
+                        }
                     }
                 } else {
                     Column(
@@ -100,7 +123,10 @@ fun PoppyShell(
                     }
                 }
             }
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+            NavigationBar(
+                Modifier.onSizeChanged { navigationHeight = it.height },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
                 AppPage.entries.forEach { page ->
                     NavigationBarItem(
                         selected = session.page == page,

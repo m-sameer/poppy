@@ -72,6 +72,15 @@ private val PoppyDarkColorScheme = darkColorScheme(
 /** A phrase's role in its clause: its name and line, and the tint behind its words. */
 internal data class RoleColors(val ink: Color, val tint: Color)
 
+/** Notice about something that may be wrong. */
+@Composable
+internal fun warningColors(): RoleColors =
+    if (MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background) {
+        RoleColors(Color(0xFFFFD48A), Color(0xFF3A2C10))
+    } else {
+        RoleColors(Color(0xFF7A4B00), Color(0xFFFFF1D6))
+    }
+
 @Composable
 internal fun roleColors(role: PhraseRole): RoleColors {
     val dark = MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background
@@ -80,7 +89,7 @@ internal fun roleColors(role: PhraseRole): RoleColors {
     return when (role) {
         PhraseRole.SUBJECT -> pick(0xFF0B6666, 0xFFE0F1F0, 0xFF6BD3CB, 0xFF163534)
         PhraseRole.PREDICATE -> pick(0xFF7A2E7A, 0xFFF5E6F5, 0xFFE3A2E3, 0xFF3A213A)
-        PhraseRole.OBJECT -> pick(0xFF9A4708, 0xFFFBEADD, 0xFFF4AE74, 0xFF402817)
+        PhraseRole.OBJECT, PhraseRole.RECIPIENT -> pick(0xFF9A4708, 0xFFFBEADD, 0xFFF4AE74, 0xFF402817)
         PhraseRole.DETAIL -> pick(0xFF4C5F1F, 0xFFEBF0DC, 0xFFBCD283, 0xFF2C3419)
         PhraseRole.CONNECTOR -> pick(0xFF565D69, 0xFFEDEFF2, 0xFFABB2BE, 0xFF2A2F37)
     }
@@ -125,6 +134,9 @@ object ScriptTypography {
     )
     private val persian = FontFamily(Font(R.font.iran_nastaliq))
     private val urdu = FontFamily(Font(R.font.gulzar_regular))
+
+    /** Arabic grammar terms in labels. Naskh book fonts blur at that size. */
+    val grammarTerms = FontFamily(Font(R.font.noto_sans_arabic_medium))
 
     /** IranNastaliq draws its letters about a fifth smaller than the other fonts. */
     fun sizeScaleFor(language: Language): Float = if (language == Language.FA) 1.2f else 1f

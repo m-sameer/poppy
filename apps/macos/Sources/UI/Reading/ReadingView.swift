@@ -42,12 +42,25 @@ public struct ReadingView: View {
     public var body: some View {
         let hasSentence = reading.tokens.count > 1
         VStack(alignment: .leading, spacing: 0) {
+            let hasMap = hasSentence && tab == .sentence && !reading.phrases.isEmpty
             if hasSentence {
-                SentencePanel(reading: reading, onSelectToken: onSelectToken)
+                // The map is the sentence, so it is not written out twice.
+                if !hasMap { SentencePanel(reading: reading, onSelectToken: onSelectToken) }
                 tabRow
             }
-            if hasSentence && tab == .sentence {
-                SentenceOutlineView(reading: reading, onSelect: onSelectToken) { index in
+            if hasMap {
+                VStack(alignment: .leading, spacing: 14) {
+                    SentenceMap(reading: reading, onSelect: onSelectToken)
+                    if reading.tokens.contains(where: { $0.vocalization != nil }) {
+                        Text(ReadingRules.vowelCaution)
+                            .foregroundColor(ReadingColor.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, ReadingLayout.margin)
+                .padding(.vertical, 12)
+            } else if hasSentence && tab == .sentence {
+                SentenceOutlineView(reading: reading) { index in
                     onSelectToken(index)
                     tab = .word
                 }
@@ -320,7 +333,6 @@ private struct SentencePanel: View {
     let onSelectToken: (Int) -> Void
 
     var body: some View {
-        let current = reading.arcs.first { $0.dependentIndex == reading.selectedTokenIndex }
         let size: CGFloat = reading.tokens.count > 24 ? 19 : 23
         VStack(alignment: .leading, spacing: 4) {
             FlowLayout(spacing: 0, isRightToLeft: BiDiFormatting.isRTL(reading.language)) {
@@ -332,7 +344,7 @@ private struct SentencePanel: View {
                             size: size,
                             selected: index == reading.selectedTokenIndex,
                             uncertain: ReadingRules.hasUncertainVowels(token),
-                            link: link(of: index, current)
+                            link: reading.link(of: index)
                         )
                     }
                     .buttonStyle(.plain)
@@ -340,7 +352,7 @@ private struct SentencePanel: View {
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
-            Text(reading.currentRole)
+            GrammarText(reading.currentRole, reading.language, 16)
                 .foregroundColor(ReadingColor.link)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6)
@@ -350,15 +362,6 @@ private struct SentencePanel: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(ReadingColor.panel)
-    }
-
-    private func link(of index: Int, _ current: DependencyArc?) -> WordLink? {
-        if index == reading.selectedTokenIndex { return nil }
-        if let current, !current.isRoot, current.headIndex == index { return .head }
-        let belongs = reading.arcs.contains {
-            $0.dependentIndex == index && !$0.isRoot && $0.headIndex == reading.selectedTokenIndex
-        }
-        return belongs ? .dependent : nil
     }
 }
 
@@ -375,9 +378,15 @@ struct SentenceWord: View {
     var selected = false
     var uncertain = false
     var link: WordLink?
+    /// The word it belongs to is a doubtful choice.
+    var doubtful = false
 
     var body: some View {
-        ScriptText(text, language, size)
+        HStack(alignment: .top, spacing: 2) {
+            ScriptText(text, language, size)
+            if doubtful { Text("?").readingFont(14, .bold) }
+        }
+        .environment(\.layoutDirection, BiDiFormatting.layoutDirection(for: language))
             .foregroundColor(selected ? ReadingColor.onCurrent : uncertain ? ReadingColor.quiet : ReadingColor.text)
             .accessibilityHint(uncertain ? ReadingRules.uncertainVowels : "")
             .padding(.horizontal, 6)
@@ -539,15 +548,10 @@ private struct OtherReadingRow: View {
 /// Every word under the word it belongs to; mirrored for right-to-left languages.
 private struct SentenceOutlineView: View {
     let reading: Reading
-    let onSelect: (Int) -> Void
     let onOpen: (Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if !reading.phrases.isEmpty {
-                PhraseMap(reading: reading, onSelect: onSelect)
-                Text("Word by word").readingFont(16, .semibold).padding(.top, 8)
-            }
             VStack(spacing: 0) {
                 ForEach(
                     ReadingRules.outline(tokenCount: reading.tokens.count, arcs: reading.arcs),
@@ -588,7 +592,7 @@ private struct SentenceOutlineView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(parse.map { BiDiFormatting.isolate($0.gloss) } ?? "No entry").lineLimit(1)
                 if let detail {
-                    Text(detail).readingFont(14).foregroundColor(ReadingColor.link)
+                    GrammarText(detail, reading.language, 14).foregroundColor(ReadingColor.link)
                 }
                 if ReadingRules.hasUncertainVowels(token) {
                     Text(ReadingRules.uncertainVowels).readingFont(14).foregroundColor(ReadingColor.quiet)
@@ -601,87 +605,6 @@ private struct SentenceOutlineView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, CGFloat(min(row.depth, 6)) * 20)
         .contentShape(Rectangle())
-    }
-}
-
-/// Who does what: a line per clause, each phrase tinted by its role with the role's name
-/// below. The stroke under a phrase differs too, so colour is never the only sign.
-private struct PhraseMap: View {
-    let reading: Reading
-    let onSelect: (Int) -> Void
-
-    var body: some View {
-        let rightToLeft = BiDiFormatting.isRTL(reading.language)
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(ReadingRules.clauseLines(reading.phrases).enumerated()), id: \.offset) { _, line in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(line.caption).readingFont(14).foregroundColor(ReadingColor.quiet)
-                    FlowLayout(spacing: 8, isRightToLeft: rightToLeft) {
-                        ForEach(line.phrases, id: \.firstToken) { phrase($0, rightToLeft) }
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                }
-                .padding(.leading, CGFloat(min(line.depth, 3)) * 20)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.layoutDirection, BiDiFormatting.layoutDirection(for: reading.language))
-    }
-
-    private func phrase(_ phrase: Phrase, _ rightToLeft: Bool) -> some View {
-        let colors = ReadingColor.role(phrase.role)
-        let words = Int(phrase.firstToken)...Int(phrase.lastToken)
-        return VStack(alignment: rightToLeft ? .trailing : .leading, spacing: 2) {
-            VStack(spacing: 0) {
-                FlowLayout(spacing: 0, isRightToLeft: rightToLeft) {
-                    ForEach(words.filter(reading.tokens.indices.contains), id: \.self) { index in
-                        Button { onSelect(index) } label: {
-                            SentenceWord(
-                                text: ReadingRules.written(reading.tokens[index]),
-                                language: reading.language,
-                                size: 21,
-                                selected: index == reading.selectedTokenIndex,
-                                uncertain: ReadingRules.hasUncertainVowels(reading.tokens[index])
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(index == reading.selectedTokenIndex ? .isSelected : [])
-                    }
-                }
-                .background(colors.tint)
-                RoleStroke(role: phrase.role).foregroundColor(colors.ink)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Text(phrase.label).readingFont(14, .semibold).foregroundColor(colors.ink)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(phrase.label)
-    }
-}
-
-/// Thick for the verb, double for an object, dots for a circumstance, thin for a connector.
-private struct RoleStroke: View {
-    let role: PhraseRole
-
-    var body: some View {
-        Canvas { context, size in
-            func line(_ y: CGFloat, _ width: CGFloat, dash: [CGFloat] = []) {
-                var path = Path()
-                path.move(to: CGPoint(x: width / 2, y: y))
-                path.addLine(to: CGPoint(x: size.width - width / 2, y: y))
-                let style = StrokeStyle(lineWidth: width, lineCap: dash.isEmpty ? .butt : .round, dash: dash)
-                context.stroke(path, with: .foreground, style: style)
-            }
-            switch role {
-            case .subject: line(1.5, 3)
-            case .predicate: line(3, 6)
-            case .object: line(1, 2); line(5, 2)
-            case .detail: line(2, 3.5, dash: [0.1, 7])
-            case .connector: line(0.5, 1)
-            }
-        }
-        .frame(height: 6)
-        .accessibilityHidden(true)
     }
 }
 

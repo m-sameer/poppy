@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.0] - 2026-12-25
 
 ### Added
-- **Who does what, at a glance**: the sentence view shows each clause on its own line, with subject, verb, object and circumstances tinted, underlined and named. For German, and for Arabic with the traditional terms (`مفعول به`).
+- **Who does what, at a glance**: the sentence view shows each clause on its own line, with subject, verb, object and circumstances tinted, underlined and named. Tap a word to see curves to the words it is linked with, and its details below. For German, and for the Quran with the traditional terms (`مفعول به`).
+- **Uncertain links are marked** with `?`. More than half of the marked links were wrong in testing.
+- **Legible Arabic grammar terms**: they are set in Noto Sans Arabic.
 - **Sentence links for the Quran**: 87% of links are right on chapters kept out of training, 80% with the right label. Other Arabic texts get none yet, because only about half would be right.
 - **Quranic spelling**: words like `ٱلْكِتَٰبُ`, `ءَامَنَ` and `يَٰٓأَيُّهَا` are found, and printed vowels are kept exactly as they are.
 - **Vowels for Arabic sentences, case endings included**: the sentence view shows `قَالَتِ الْمَرْأَةُ` for `قالت المرأة`, and each word opens on the reading it has there. On classical test texts 92% of words are fully right. Modern texts are weaker (noun and adjective case right 81% of the time). Doubtful words are grey and marked "Vowels uncertain".

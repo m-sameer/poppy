@@ -38,6 +38,7 @@ Bundled unmodified in the apps under the SIL Open Font License 1.1 (`assets/font
 | Amiri 1.003 | Arabic | The Amiri Project Authors |
 | IranNastaliq 1.5 | Persian | Information Technology Organization of Iran |
 | Gulzar 1.002 | Urdu | The Gulzar Project Authors |
+| Noto Sans Arabic Medium | Arabic grammar terms at label size | The Noto Project Authors |
 
 ## Explicitly Excluded Datasets
 

@@ -191,6 +191,7 @@ private fun PopupSheet(
                         session = session,
                         showCodes = showCodes,
                         openness = openness,
+                        hiddenBelow = { sheet.offsetOr(height).coerceIn(0f, height - peekPx) },
                         onPage = { page ->
                             session.page = page
                             onOpenApp()

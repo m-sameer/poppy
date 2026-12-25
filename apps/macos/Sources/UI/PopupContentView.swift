@@ -205,6 +205,14 @@ public struct PopupContentView: View {
             // Long readings scroll instead of being clipped at the panel's height cap.
             ScrollView(.vertical) { content }
                 .frame(maxHeight: 580)
+            if case .loaded(let response) = viewModel.status {
+                let shown = viewModel.ribbonForced || settings.showSentenceRibbon
+                SentenceDetails(
+                    reading: viewModel.reading(response, showSentence: shown),
+                    tab: viewModel.tab,
+                    onSelectToken: { viewModel.selectToken(at: $0) }
+                )
+            }
         }
         .frame(width: 480, alignment: .topLeading)
         .background(ReadingColor.page)

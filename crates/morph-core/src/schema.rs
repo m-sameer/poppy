@@ -303,6 +303,18 @@ pub struct TokenSyntax {
     pub pos: PartOfSpeech,
     /// Score of the chosen morphological parse.
     pub pos_score: f32,
+    /// The parser's probability for this head.
+    #[serde(default)]
+    pub confidence: f32,
+    /// The head is a doubtful choice; more than half of such links are wrong.
+    #[serde(default)]
+    pub uncertain: bool,
+    /// What the word is to its head, in a word or two: `object`.
+    #[serde(default)]
+    pub short_label: String,
+    /// The technical label, and where the link comes from.
+    #[serde(default)]
+    pub source: String,
 }
 
 /// An Arabic word written with all its vowels, chosen for its place in the sentence
@@ -326,6 +338,9 @@ pub struct TokenAnalysis {
     pub span: TextSpan,
     pub detected_script: Script,
     pub parses: Vec<CandidateParse>,
+    /// Punctuation written right after the word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub after: String,
     /// Dependency syntax (head/relation from the int8 dependency parser).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub syntax: Option<TokenSyntax>,
@@ -342,6 +357,7 @@ pub enum PhraseRole {
     /// The verb, or what is said of the subject.
     Predicate,
     Object,
+    Recipient,
     Detail,
     Connector,
 }

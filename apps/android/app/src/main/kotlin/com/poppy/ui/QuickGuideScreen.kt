@@ -50,7 +50,7 @@ fun QuickGuideContent(modifier: Modifier = Modifier) {
             Meaning("Highlighted", "the word you are reading about. Tap another word to switch.")
             Meaning("Solid line", "the word it belongs to.")
             Meaning("Dotted line", "words that belong to it.")
-            Text("The Sentence tab shows the whole sentence this way. Only German has these links so far, and some are wrong, so check them.")
+            Text("The Sentence tab shows the whole sentence with curves for these links, and colours for the subject, verb and object. It works for German and the Quran. Some links are wrong, so check them. Those marked ? are the least certain.")
         }
 
         Topic("See how a word is built") {

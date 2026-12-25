@@ -336,6 +336,60 @@ pub fn relation_label(relation: &str) -> String {
     .to_string()
 }
 
+/// What a word is to its head, in a word or two, for lists of what belongs to a word.
+pub fn short_relation_label(relation: &str) -> String {
+    if let Some(role) = relation.strip_prefix("irab:") {
+        return arabic_term(role).map_or("linked".to_string(), |(english, arabic, _)| {
+            format!("{} (\u{2068}{arabic}\u{2069})", english.to_lowercase())
+        });
+    }
+    match relation {
+        "det:poss" | "nmod:poss" => return "whose".to_string(),
+        "obl:arg" => return "indirect object".to_string(),
+        "compound:prt" => return "verb part".to_string(),
+        _ => {}
+    }
+    match relation.split(':').next().unwrap_or(relation) {
+        "root" => "main word",
+        "nsubj" | "csubj" => "subject",
+        "obj" => "object",
+        "iobj" => "indirect object",
+        "obl" => "circumstance",
+        "nmod" => "attribute",
+        "amod" => "describes it",
+        "advmod" => "modifies it",
+        "det" => "determiner",
+        "nummod" => "number",
+        "case" => "preposition",
+        "mark" | "cc" => "connector",
+        "conj" => "joined to it",
+        "aux" => "helper verb",
+        "cop" => "linking verb",
+        "acl" => "clause describing it",
+        "advcl" => "background clause",
+        "ccomp" | "xcomp" => "completing clause",
+        "appos" => "another name",
+        "compound" | "flat" | "fixed" | "goeswith" => "part of the name",
+        "parataxis" => "side remark",
+        _ => "linked",
+    }
+    .to_string()
+}
+
+/// Technical label, the parser's own score, and what the parser learned from.
+pub fn link_source(relation: &str, confidence: f32, parser: &str) -> String {
+    let scheme = match relation.strip_prefix("irab:") {
+        Some(role) => format!("Traditional Arabic grammar: {role}"),
+        None => format!("Universal Dependencies: {relation}"),
+    };
+    format!(
+        "{scheme}. Parser score {:.0}%. {parser}",
+        confidence * 100.0
+    )
+    .trim_end()
+    .to_string()
+}
+
 /// The traditional Arabic role with its own name, which readers know from grammar books:
 /// `subj` -> `Subject (فاعل) of`. Codes come from `data_pipeline/syntax/quranic.py`.
 fn arabic_role_label(role: &str) -> String {

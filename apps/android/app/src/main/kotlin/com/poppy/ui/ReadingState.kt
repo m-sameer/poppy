@@ -74,6 +74,16 @@ fun sentenceOutline(tokenCount: Int, arcs: List<DependencyArc>): List<OutlineRow
  */
 data class ClauseLine(val caption: String, val depth: Int, val phrases: List<Phrase>)
 
+/** True of links under the engine's limit, in both languages it was measured on (`SPEC.md §10.6`). */
+internal const val UNCERTAIN_LINK = "In testing, more than half of the links marked like this were wrong."
+
+/** How many links are marked with `?`, or nothing when none is. */
+internal fun doubtfulLinks(sentence: SentenceAnalysisResponse, arcs: List<DependencyArc>): String {
+    val links = arcs.filterNot { it.isRoot }
+    val doubtful = links.count { sentence.tokens[it.dependentIndex].syntax?.uncertain == true }
+    return if (doubtful == 0) "" else " Uncertain links, marked with ?: $doubtful of ${links.size}."
+}
+
 /** The sentence as lines of phrases, in reading order (`SPEC.md §8.4`). */
 fun clauseLines(phrases: List<Phrase>): List<ClauseLine> {
     val lines = mutableListOf<ClauseLine>()

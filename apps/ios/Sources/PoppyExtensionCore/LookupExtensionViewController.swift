@@ -215,6 +215,9 @@ struct LookupExtensionRootView: View {
                     )
                 }
             }
+            if case let .loaded(reading) = viewModel.status {
+                SentenceDetails(reading: reading, tab: viewModel.tab, onSelectToken: viewModel.selectToken)
+            }
         }
         .tint(ReadingColor.link)
         .background(ReadingColor.page)

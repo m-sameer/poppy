@@ -90,6 +90,8 @@ fn prefer_vocalized(parses: &mut Vec<CandidateParse>, chosen: &CandidateParse, t
     }
 }
 
+/// Links the parser gives a lower probability than this are marked as doubtful.
+const UNCERTAIN_LINK: f32 = 0.7;
 const MAX_THREADS: usize = 4;
 /// Below this, starting threads costs more than it saves.
 const MIN_WORDS_PER_THREAD: usize = 4;
@@ -363,10 +365,19 @@ impl Engine {
             .collect();
         let words = self.analyze_words(text, &distinct, dominant_language)?;
 
+        // What stands between a word and the next space, such as a comma.
+        let after = |span: &TextSpan| {
+            let rest = &text[span.byte_end as usize..];
+            let end = rest
+                .find(|c: char| c.is_whitespace() || c.is_alphanumeric())
+                .unwrap_or(rest.len());
+            rest[..end].to_string()
+        };
         let mut tokens: Vec<TokenAnalysis> = spans
             .iter()
             .zip(&word_of)
             .map(|(span, at)| TokenAnalysis {
+                after: after(&span.span),
                 index: span.index,
                 surface: span.surface.clone(),
                 normalized_surface: words[*at].normalized_surface.clone(),
@@ -481,6 +492,7 @@ impl Engine {
                     span,
                     detected_script: detect_script(word),
                     parses: analysis.parses.clone(),
+                    after: String::new(),
                     syntax: None,
                     vocalization: None,
                 }
@@ -667,6 +679,14 @@ impl Engine {
                     relation: parse[k].relation.clone(),
                     pos,
                     pos_score,
+                    confidence: parse[k].confidence,
+                    uncertain: parse[k].confidence < UNCERTAIN_LINK,
+                    short_label: labels::short_relation_label(&parse[k].relation),
+                    source: labels::link_source(
+                        &parse[k].relation,
+                        parse[k].confidence,
+                        &model.source,
+                    ),
                 });
             }
             phrases.extend(syntax::phrases::phrases(tokens, &idxs[..cap]));

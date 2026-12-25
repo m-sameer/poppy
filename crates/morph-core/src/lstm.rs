@@ -24,6 +24,10 @@ pub fn add_vec_columns(out: &mut [f32], x: &[f32], rows: &[f32], width: usize, f
     let (blocks, rest) = x.as_chunks::<4>();
     // Four rows per pass load and store `out` a quarter as often.
     for (b, xs) in blocks.iter().enumerate() {
+        // Most parser inputs are switches that are off.
+        if *xs == [0.0; 4] {
+            continue;
+        }
         let [r0, r1, r2, r3] = [row(4 * b), row(4 * b + 1), row(4 * b + 2), row(4 * b + 3)];
         for ((((o, w0), w1), w2), w3) in out.iter_mut().zip(r0).zip(r1).zip(r2).zip(r3) {
             *o = *o + w0 * xs[0] + w1 * xs[1] + w2 * xs[2] + w3 * xs[3];

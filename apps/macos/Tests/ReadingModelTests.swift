@@ -92,4 +92,24 @@ final class ReadingModelTests: XCTestCase {
         XCTAssertEqual(lines.map(\.phrases.count), [1, 2, 1])
         XCTAssertEqual(lines.map(\.depth), [0, 1, 0])
     }
+
+    func testCurvesJoinTheCurrentWordToItsHeadAndDependents() {
+        func arc(_ from: Int, _ to: Int) -> DependencyArc {
+            DependencyArc(dependentIndex: from, headIndex: to, label: "x", isRoot: from == to)
+        }
+        let span = TextSpan(byteStart: 0, byteEnd: 1, utf16Start: 0, utf16End: 1)
+        let tokens = (0..<4).map {
+            TokenAnalysis(index: UInt32($0), surface: "a", normalizedSurface: "a", span: span,
+                          detectedScript: .latin, parses: [], syntax: nil, vocalization: nil)
+        }
+        let response = AnalysisResponse(querySurface: "a", normalizedSurface: "a", detectedScript: .latin,
+                                        languageCandidates: [], parses: [], elapsedUs: 0)
+        // 0 -> 1 -> 2 (root), 3 -> 2; word 1 is current.
+        let reading = Reading(response: response, tokens: tokens, arcs: [arc(0, 1), arc(1, 2), arc(2, 2), arc(3, 2)],
+                              selectedTokenIndex: 1, sentenceLanguage: .de)
+        XCTAssertEqual((0..<4).map(reading.link(of:)), [.dependent, nil, .head, nil])
+        let curves = LinkCurve.curves(in: reading) { CGRect(x: CGFloat($0) * 50, y: 0, width: 40, height: 40) }
+        XCTAssertEqual(curves.map(\.end.x), [70, 120])
+        XCTAssertEqual(curves.map(\.style.lineWidth), [1.75, 3])
+    }
 }

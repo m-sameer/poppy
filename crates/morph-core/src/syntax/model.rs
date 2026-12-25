@@ -22,6 +22,8 @@ pub struct TokenFeatures<'a> {
 pub struct ParsedArc {
     pub head: usize,
     pub relation: String,
+    /// The model's probability for this head among all it could choose.
+    pub confidence: f32,
 }
 
 #[inline]
@@ -48,6 +50,8 @@ pub struct SyntaxModel {
 
     /// Which texts the model may parse; `None` = any text of its language.
     pub scope: Option<Scope>,
+    /// What it was trained on and how often it is right, for display. Set from `pack_meta`.
+    pub source: String,
 
     char_w: Vec<f32>, // char_buckets * emb_dim
     encoder: BiLstm,
@@ -138,6 +142,7 @@ impl SyntaxModel {
             n_labels,
             labels: bin.labels,
             scope: bin.scope,
+            source: String::new(),
             d,
             c2,
             emb_dim: bin.emb_dim as usize,
@@ -269,6 +274,7 @@ impl SyntaxModel {
 
         let mut head = vec![0usize; tn];
         let mut score = vec![0f32; tn];
+        let mut classes = vec![fill; tn * self.n_offsets];
         for i in 0..tn {
             // Column order [0, +1..+W, -1..-W]; first max wins (argmax parity).
             let mut best = f32::MIN;
@@ -302,6 +308,7 @@ impl SyntaxModel {
                         fill
                     }
                 };
+                classes[i * self.n_offsets + c] = s;
                 if s > best {
                     best = s;
                     best_cls = c;
@@ -346,6 +353,17 @@ impl SyntaxModel {
             arcs.push(ParsedArc {
                 head: head[i],
                 relation: self.labels[best_l].clone(),
+                confidence: {
+                    let of_token = &classes[i * self.n_offsets..(i + 1) * self.n_offsets];
+                    // Same classes as above; cycle repair may have moved the head to the root.
+                    let class = match head[i] {
+                        0 => 0,
+                        h if h > i + 1 => h - i - 1,
+                        h => self.window + i + 1 - h,
+                    };
+                    let total: f32 = of_token.iter().map(|s| (s - score[i]).exp()).sum();
+                    (of_token[class] - score[i]).exp() / total
+                },
             });
         }
         arcs

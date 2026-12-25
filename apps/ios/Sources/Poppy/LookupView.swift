@@ -20,6 +20,9 @@ struct LookupView: View {
                 #if os(iOS)
                 .scrollDismissesKeyboard(.interactively)
                 #endif
+            if case .loaded(let reading) = viewModel.status {
+                SentenceDetails(reading: reading, tab: viewModel.tab, onSelectToken: viewModel.selectToken)
+            }
         }
         .background(ReadingColor.page)
     }

@@ -59,7 +59,17 @@ public struct Reading: Equatable {
         return "\(linkLine)\n\(ReadingRules.uncertainVowels)"
     }
 
-    private var linkLine: String {
+    /// How the word at `index` is linked to the current one.
+    func link(of index: Int) -> WordLink? {
+        guard index != selectedTokenIndex else { return nil }
+        for arc in arcs where !arc.isRoot {
+            if arc.dependentIndex == selectedTokenIndex, arc.headIndex == index { return .head }
+            if arc.dependentIndex == index, arc.headIndex == selectedTokenIndex { return .dependent }
+        }
+        return nil
+    }
+
+    var linkLine: String {
         if arcs.isEmpty {
             if language == .ar { return ReadingRules.arabicLinksScope }
             let name = BiDiFormatting.languageDisplayName(language)
@@ -111,6 +121,17 @@ public struct OtherReading: Equatable {
 public enum ReadingRules {
     /// The Arabic parser learned from the Quran and leaves other texts alone (`SPEC.md §10`).
     static let arabicLinksScope = "Sentence links for Arabic cover only the Quran so far."
+
+    /// True of links under the engine's limit, in both languages it was measured on
+    /// (`SPEC.md §10.6`).
+    static let uncertainLink = "In testing, more than half of the links marked like this were wrong."
+
+    /// How many links are marked with `?`, or nothing when none is.
+    static func doubtfulLinks(_ reading: Reading) -> String {
+        let links = reading.arcs.filter { !$0.isRoot }
+        let doubtful = links.filter { reading.tokens[$0.dependentIndex].syntax?.uncertain == true }.count
+        return doubtful == 0 ? "" : " Uncertain links, marked with ?: \(doubtful) of \(links.count)."
+    }
 
     /// The sentence as lines of phrases, in reading order (`SPEC.md §8.4`).
     public static func clauseLines(_ phrases: [Phrase]) -> [ClauseLine] {
