@@ -223,7 +223,7 @@ jobs:
         run: ./scripts/build-android.sh
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build Debug APK & Run Gradle Unit Tests
         working-directory: apps/android
