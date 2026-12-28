@@ -1,0 +1,3 @@
+- Wrap every surface text span in Unicode BiDi isolates (`FSI` U+2068 / `PDI` U+2069).
+- Render morpheme chips in target-language reading order (LTR for `de`/`en`; RTL for `ar`/`fa`/`ur`).
+- Stack Semitic `Root` + `Pattern` badges vertically; preserve generous line height for Urdu Nastaliq ascenders and descenders.

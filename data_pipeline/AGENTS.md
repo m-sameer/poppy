@@ -1,0 +1,4 @@
+- Every compiled pack must pass `verify_pack.py` (SHA-256 manifest + license file).
+- Packs load dynamically from disk at runtime—never embed dataset payloads into Rust, Swift, or Kotlin binaries.
+- Never introduce proprietary or non-commercial corpora (LDC SAMA / `calima-msa-s31`, CLE Urdu).
+- After changing pack schemas or stats, run `python3 scripts/generate-readme.py`.

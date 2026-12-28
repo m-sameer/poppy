@@ -1,0 +1,103 @@
+{
+  "skills": {
+    "ffi-error-progress-cancel": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "3e7938da8d0ebcff9483ac496518461f384af28f2b03b4f283c7e4638f277b0a",
+      "skillPath": "skills/ffi-error-progress-cancel/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "improving-python-code-quality": {
+      "commit": "28a36995fdcf862752598873a2abc3eef550de1c",
+      "computedHash": "e31b88fdab4ce24822f72e47360b67b355866507bccc7a011963137e39a4d19d",
+      "skillPath": "skills/python/code-quality/SKILL.md",
+      "source": "wdm0006/python-skills",
+      "sourceType": "github"
+    },
+    "modern-jetpack-compose": {
+      "commit": "6d86fdc95d2b7ffcbd48d4c1c628a1c69f781648",
+      "computedHash": "f7d4d378dff23771af16ecdd6ffb307a14676acbd35bfcc1f52becf39bedc2ff",
+      "skillPath": "modern-jetpack-compose/SKILL.md",
+      "source": "anhvt52/jetpack-compose-skills",
+      "sourceType": "github"
+    },
+    "running-github-actions-efficiently": {
+      "commit": "28a36995fdcf862752598873a2abc3eef550de1c",
+      "computedHash": "0d6498f199b1add66d19f3c13632a734dc019b41a4a96a6c0e994f258949f97c",
+      "skillPath": "skills/common/github-actions/SKILL.md",
+      "source": "wdm0006/python-skills",
+      "sourceType": "github"
+    },
+    "rust-android-build": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "4a011d0b8b3afd33cc036e5f7ec51cdf0248f4d1f560253f60e58c89030c8a77",
+      "skillPath": "skills/rust-android-build/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "rust-cli": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "79d266fa25dfce280e2812387172f6e8df722be6ae76f83ba9e189eaa61c45f0",
+      "skillPath": "skills/rust-cli/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "rust-hot-path": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "a3b8872a99ee01f703d1aca6c1b66f989a71c780661a58dbe70a67486026b9d0",
+      "skillPath": "skills/rust-hot-path/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "rust-ios-build": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "5b8352f380bca9b276d0111d5e9cb785bb695b0e21def8650c9ea0802e5b6b24",
+      "skillPath": "skills/rust-ios-build/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "rust-performance": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "f68291918522a23ae845ccecea82b9c95811387ee32d8461aea22bb28f3abfce",
+      "skillPath": "skills/rust-performance/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "rust-review": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "b5b3310b0108a0085c697a2d7a477e936062e82e9474caaec3b40c09a4357eff",
+      "skillPath": "skills/rust-review/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "swiftui-macos": {
+      "commit": "35dd9e51bc4223be7d7ea98733369e2054bcbd2f",
+      "computedHash": "c930a399e23948ff05d2afdb2f35a4388cb9b4522d99aa262b264951d51db11b",
+      "skillPath": "skills/swiftui-macos/SKILL.md",
+      "source": "kageroumado/swiftui-macos-skill",
+      "sourceType": "github"
+    },
+    "testing-python-libraries": {
+      "commit": "28a36995fdcf862752598873a2abc3eef550de1c",
+      "computedHash": "d71163896da3ebda3a8dd31a011626d5bd7e6aeb6abf4159a72c388bdd28f12c",
+      "skillPath": "skills/python/testing-strategy/SKILL.md",
+      "source": "wdm0006/python-skills",
+      "sourceType": "github"
+    },
+    "uniffi-boundary": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "fc9d38e9e7cd5c69ecaa505feed97e123dba1e3afbcbacd5a4a1bebb2048fde5",
+      "skillPath": "skills/uniffi-boundary/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    },
+    "uniffi-packaging-versioning": {
+      "commit": "3c5d19079456a3ef89098bb4ba8cc4a0cb6e67e0",
+      "computedHash": "7ad04e502e88e397e39351c6874c60052c4e54eb93107bd9d30b0e1ddc8c48ee",
+      "skillPath": "skills/uniffi-packaging-versioning/SKILL.md",
+      "source": "po4yka/rust-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

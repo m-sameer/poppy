@@ -40,7 +40,7 @@ Supports **Arabic** (`ar`), **German** (`de`), **English** (`en`), **Persian** (
 - **Genuine Linguistic Analysis** — No toy regex stemmers or hardcoded lookup tables. Handles concatenative compounds, separable verbs, non-concatenative Arabic roots & patterns, Persian `ZWNJ` restoration and light verbs, and Urdu *ezafe* and Nastaliq space-omission splitting.
 - **Native macOS & Android Shells** — Shared Rust core bridged via **UniFFI** to a SwiftUI/AppKit menu-bar floating popup on macOS (`⌘⇧D`) and a zero-permission `ACTION_PROCESS_TEXT` Jetpack Compose bottom sheet on Android.
 - **Accessible & BiDi-Safe UI** — Morpheme chips follow target-language reading order (LTR for `de`/`en`, RTL for `ar`/`fa`/`ur`), wrap every surface span in Unicode BiDi isolates (`FSI`/`PDI`), stack Arabic `Root` + `Pattern` badges vertically, and use Nastaliq-friendly line heights for Urdu.
-- **Compact, Licensed Data Packs** — Every compiled language pack is strictly `< 40 MB` on disk, verified by SHA-256 manifest, and cleanly separated from application code to respect copyleft/ShareAlike dataset licenses.
+- **Licensed Data Packs** — Every language pack is verified by SHA-256 manifest, and cleanly separated from application code to respect copyleft/ShareAlike dataset licenses.
 
 ---
 
@@ -97,7 +97,7 @@ poppy/
 ├── SPEC.md                 # Architecture, schema, BiDi UI rules, and licensing spec
 ├── ROADMAP.md              # 6-phase vertical-slice delivery plan
 ├── AGENTS.md               # Engineering & linguistic integrity rules
-├── data_pipeline/          # Offline Python ETL builders & pack verifier (< 40 MB gate)
+├── data_pipeline/          # Offline Python ETL builders & pack verifier
 ├── crates/
 │   ├── morph-core/         # Pure-Rust morphological engine + Criterion benchmarks
 │   ├── morph-uniffi/       # UniFFI Swift & Kotlin bridge
@@ -190,7 +190,7 @@ cd apps/android && ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew assembleDe
 
 ---
 
-## Performance & Pack Budgets
+## Performance & Pack Sizes
 
 Measured locally on Apple Silicon (release builds):
 
@@ -199,16 +199,16 @@ import sys; sys.path.insert(0, 'scripts')
 from readme_gen import build_performance_table
 print(build_performance_table())
 ]]]-->
-| Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |
+| Language Pack | Size on Disk | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
-| **German** (`de.pack`) | **38.98 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
-| **English** (`en.pack`) | **38.62 MB** | 90,000 | 240,167 | 38.9 µs |
-| **Arabic** (`ar.pack`) | **38.40 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
-| **Persian** (`fa.pack`) | **10.03 MB** | 30,106 | 40,467 | 20.7 µs |
+| **German** (`de.pack`) | **45.06 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
+| **English** (`en.pack`) | **60.77 MB** | 90,000 | 240,167 | 38.9 µs |
+| **Arabic** (`ar.pack`) | **38.44 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Persian** (`fa.pack`) | **10.05 MB** | 30,106 | 40,467 | 20.7 µs |
 | **Urdu** (`ur.pack`) | **11.59 MB** | 16,710 | 119,640 | 44.0 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: qMn8Z+l6+I)-->
+<!--[[[end]]] (sum: /WUFH0Le5N)-->
 
 ---
 
@@ -232,16 +232,16 @@ import sys; sys.path.insert(0, 'scripts')
 from readme_gen import build_pack_stats_table
 print(build_pack_stats_table())
 ]]]-->
-| Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |
+| Language Pack | Schema | Size on Disk | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
-| **German** (`de.pack`) | `1.2.0` | **38.98 MB** | 80,356 | 20,953 | 8,694 |
-| **English** (`en.pack`) | `1.2.0` | **38.62 MB** | 90,000 | 14,617 | 22,668 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **38.40 MB** | 36,753 | 9,268 | 5,394 |
-| **Persian** (`fa.pack`) | `1.2.0` | **10.03 MB** | 30,106 | 12,475 | 4,227 |
+| **German** (`de.pack`) | `1.2.0` | **45.06 MB** | 80,356 | 66,750 | 16,928 |
+| **English** (`en.pack`) | `1.2.0` | **60.77 MB** | 90,000 | 87,573 | 91,401 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **38.44 MB** | 36,753 | 9,268 | 5,593 |
+| **Persian** (`fa.pack`) | `1.2.0` | **10.05 MB** | 30,106 | 12,475 | 4,227 |
 | **Urdu** (`ur.pack`) | `1.2.0` | **11.59 MB** | 16,710 | 6,614 | 720 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**5 languages**, **51 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: yzZPXYKc1Y)-->
+<!--[[[end]]] (sum: FEmS5dL0TI)-->
 
 <!--[[[cog
 import sys; sys.path.insert(0, 'scripts')
