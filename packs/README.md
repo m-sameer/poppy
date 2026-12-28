@@ -21,4 +21,4 @@ python -m data_pipeline.build_pack --lang de
 python -m data_pipeline.common.verify_pack packs/de.pack
 ```
 
-Every pack must remain strictly under **40 MB** on disk and pass `verify_pack.py` (SHA-256 manifest, SQLite integrity & foreign keys, and required license metadata).
+Every pack must pass `verify_pack.py` (SHA-256 manifest, SQLite integrity & foreign keys, and required license metadata).

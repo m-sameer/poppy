@@ -4,7 +4,7 @@ Ingests:
 - Kaikki.org English Wiktionary (CC BY-SA 4.0 / GFDL)
 - UniMorph eng (CC BY-SA 3.0)
 
-Outputs packs/en.pack/ (< 40 MB).
+Outputs packs/en.pack/.
 """
 
 from __future__ import annotations
@@ -302,7 +302,7 @@ def _default_tags_for_pos(upos: str) -> list[str]:
 
 
 def build_en_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
-    """Download datasets and compile packs/en.pack/ (< 40 MB)."""
+    """Download datasets and compile packs/en.pack/."""
     pack_dir = packs_root / "en.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from data_pipeline.common.verify_pack import MAX_PACK_SIZE_BYTES, verify_pack
+from data_pipeline.common.verify_pack import verify_pack
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DE_PACK = REPO_ROOT / "packs" / "de.pack"
@@ -23,7 +23,6 @@ def _bitset_get(blob: bytes, cols: int, r: int, c: int) -> bool:
 def test_de_pack_verified_and_linguistically_populated():
     summary = verify_pack(DE_PACK)
     assert summary["lang"] == "de"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
     assert summary["lemmas"] > 50_000
     assert summary["morph_forms"] > 100_000
 
@@ -71,7 +70,6 @@ def test_de_pack_verified_and_linguistically_populated():
 def test_ar_pack_verified_and_3part_compat_works():
     summary = verify_pack(AR_PACK)
     assert summary["lang"] == "ar"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
     assert summary["lemmas"] > 10_000
     assert summary["arabic_affixes"] > 1_000
     assert summary["arabic_stems"] > 30_000
@@ -125,7 +123,6 @@ def test_ar_pack_verified_and_3part_compat_works():
 def test_en_pack_verified_and_linguistically_populated():
     summary = verify_pack(EN_PACK)
     assert summary["lang"] == "en"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
     assert summary["lemmas"] > 50_000
     assert summary["morph_forms"] > 100_000
 
@@ -148,7 +145,6 @@ def test_en_pack_verified_and_linguistically_populated():
 def test_fa_pack_verified_and_linguistically_populated():
     summary = verify_pack(FA_PACK)
     assert summary["lang"] == "fa"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
     assert summary["lemmas"] > 10_000
     assert summary["morph_forms"] > 20_000
     assert summary["mwe_patterns"] > 100
@@ -170,7 +166,6 @@ def test_fa_pack_verified_and_linguistically_populated():
 def test_ur_pack_verified_and_linguistically_populated():
     summary = verify_pack(UR_PACK)
     assert summary["lang"] == "ur"
-    assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
     assert summary["lemmas"] > 10_000
     assert summary["morph_forms"] > 50_000
 
@@ -194,7 +189,6 @@ def test_all_shipped_packs_verified():
         pack = REPO_ROOT / "packs" / f"{lang}.pack"
         summary = verify_pack(pack)
         assert summary["lang"] == lang
-        assert summary["total_bytes"] < MAX_PACK_SIZE_BYTES
         assert summary["lemmas"] > 1_000
         assert summary["morph_forms"] > 0
 

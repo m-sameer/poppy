@@ -39,9 +39,9 @@ All coding agents (and human contributors) working in the **Poppy** repository M
 
 ---
 
-## 4. Performance & Size Budgets
+## 4. Performance Budgets
 
-1. **Pack Size Gate:** Every compiled language pack MUST be strictly **`< 40 MB`** total on disk (`verify_pack.py` fails the build if exceeded).
+1. **Pack Size:** No hard limit (the 40 MB cap was lifted by the maintainer, 2026-12-26). `verify_pack.py` reports the size; mention large increases in the pull request, because phones download these packs.
 2. **Latency Gate:** `morph-core` query latency MUST remain **`< 20 ms` p99** (target `< 5 ms` median) as measured by `cargo bench -p morph-core` on release builds.
 3. **Zero Cloud Calls:** `morph-core` MUST NOT link an HTTP client or perform any network I/O.
 

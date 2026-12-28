@@ -6,7 +6,7 @@ Ingests:
 - UniMorph fas (CC BY-SA 3.0)
 - Apertium apertium-pes monodix (GPL-3.0)
 
-Outputs packs/fa.pack/ (< 40 MB).
+Outputs packs/fa.pack/.
 """
 
 from __future__ import annotations
@@ -346,7 +346,7 @@ def _usually_past(path: Path) -> set[str]:
 
 
 def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
-    """Download datasets and compile packs/fa.pack/ (< 40 MB)."""
+    """Download datasets and compile packs/fa.pack/."""
     pack_dir = packs_root / "fa.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

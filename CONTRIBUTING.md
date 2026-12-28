@@ -10,8 +10,7 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) and [Engineering Rules (`A
 
 1. **Genuine Morphology Only**: Never add hardcoded word-to-parse lookup tables or ad-hoc regex hacks in Rust to fix a single word. All analyses must come from compiled offline pack data (`lexicon.db`, `*.fst`) processed by real morphological algorithms.
 2. **Open-Source Dataset Hygiene**: Only permissive or copyleft open-source datasets may be ingested in `data_pipeline/`. Proprietary or non-commercial datasets (such as LDC SAMA or CLE Urdu) are strictly prohibited.
-3. **Hard Performance & Size Gates**:
-   - Every language pack must stay strictly **`< 40 MB`** on disk (`verify_pack.py` enforces this).
+3. **Hard Performance Gates**:
    - `morph-core` query latency must stay **`< 20 ms` p99** (target `< 5 ms` median).
    - Zero network calls in `morph-core`.
 4. **BiDi Safety**: Any morpheme chip rendered in macOS SwiftUI or Android Jetpack Compose must wrap surface text in Unicode First-Strong Isolates (`U+2068` ... `U+2069`) and follow target-language direction (RTL for `ar`, `fa`, `ur`; LTR for `de`, `en`).

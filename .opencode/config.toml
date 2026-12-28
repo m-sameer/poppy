@@ -134,7 +134,7 @@ Key project structure:
 - crates/morph-uniffi/ - UniFFI bindings for native apps
 - apps/macos/ - macOS SwiftUI app
 - apps/android/ - Android Jetpack Compose app
-- packs/ - Compiled language packs (< 40 MB each)
+- packs/ - Compiled language packs
 
 When helping with Poppy:
 1. Always run tests after making changes

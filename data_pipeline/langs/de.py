@@ -11,7 +11,7 @@ Ingests:
   (the pinned UniMorph `deu` file is missing some frequent verbs such as
   sein/tun/arbeiten; their most frequent GSD forms come from DEMorphy)
 
-Outputs packs/de.pack/ (< 40 MB).
+Outputs packs/de.pack/.
 """
 
 from __future__ import annotations

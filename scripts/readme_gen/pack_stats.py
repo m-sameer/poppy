@@ -38,7 +38,7 @@ def build_pack_stats_table() -> str:
 
     manifests = _load_manifests()
     lines = [
-        "| Language Pack | Schema | Size on Disk (`< 40 MB`) | Lemmas | Etymologies | Literary Examples |",
+        "| Language Pack | Schema | Size on Disk | Lemmas | Etymologies | Literary Examples |",
         "| :--- | :---: | :---: | ---: | ---: | ---: |",
     ]
     for m in manifests:

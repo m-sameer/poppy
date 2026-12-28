@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **No size limit on language packs** (formerly 40 MB). Word origins and example sentences are no longer cut to fit: English has 87,573 origins (was 14,617) and 91,401 examples (was 22,668); German has 66,750 (was 20,953) and 16,928 (was 8,694). The English pack grows from 39 to 61 MB, the German one from 39 to 45 MB.
+
 ## [0.4.1] - 2026-12-25
 
 ### Fixed

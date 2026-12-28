@@ -1,4 +1,4 @@
-"""Pack verifier enforcing < 40 MB budget, referential integrity, SHA-256, and licenses."""
+"""Pack verifier enforcing referential integrity, SHA-256, and licenses."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from data_pipeline.common.classical import CLASSICAL_SOURCES
 from data_pipeline.common.download import PROHIBITED_PATTERNS, sha256_file
 from data_pipeline.common.schema_sql import REQUIRED_META_KEYS, SCHEMA_VERSION
 
-MAX_PACK_SIZE_BYTES = 40 * 1024 * 1024  # 40 MB hard cap (SPEC.md §1, AGENTS.md §4)
 BURNTSUSHI_FST_VERSION = 3
 
 
@@ -136,7 +135,7 @@ def verify_vocalize_component(pack_dir: Path, meta: dict[str, str]) -> dict[str,
 
 
 def verify_pack(pack_dir: Path) -> dict[str, object]:
-    """Run all pack integrity, size, license, SQLite, and FST checks.
+    """Run all pack integrity, license, SQLite, and FST checks.
 
     Raises ValueError on any violation; returns a summary dict on success.
     """
@@ -170,13 +169,9 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         if not (pack_dir / fname).is_file():
             raise ValueError(f"Missing required pack file: {fname}")
 
-    # 2. Total size budget (< 40 MB)
+    # 2. Total size (reported, not limited)
     all_files = sorted(p for p in pack_dir.rglob("*") if p.is_file())
     total_bytes = sum(p.stat().st_size for p in all_files)
-    if total_bytes >= MAX_PACK_SIZE_BYTES:
-        raise ValueError(
-            f"Pack size {total_bytes / (1024 * 1024):.2f} MB exceeds hard 40 MB budget!"
-        )
 
     # 3. Manifest SHA-256 verification
     manifest_files = manifest.get("files")
@@ -319,8 +314,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(
-        f"[verify_pack] OK: lang={summary['lang']} size={summary['total_mb']} MB "
-        f"(limit 40.0 MB), lemmas={summary['lemmas']}, forms={summary['morph_forms']}, "
+        f"[verify_pack] OK: lang={summary['lang']} size={summary['total_mb']} MB, "
+        f"lemmas={summary['lemmas']}, forms={summary['morph_forms']}, "
         f"licenses='{summary['licenses_summary']}'"
     )
     return 0

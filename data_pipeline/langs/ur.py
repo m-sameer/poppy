@@ -5,7 +5,7 @@ Ingests ONLY open-source datasets per SPEC.md §9.1 (strictly excluding CLE Urdu
 - UniMorph urd (CC BY-SA 3.0)
 - Apertium apertium-urd monodix (GPL-3.0)
 
-Outputs packs/ur.pack/ (< 40 MB).
+Outputs packs/ur.pack/.
 """
 
 from __future__ import annotations
@@ -428,7 +428,7 @@ def _parse_apertium_urd(
 
 
 def build_ur_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
-    """Download datasets and compile packs/ur.pack/ (< 40 MB)."""
+    """Download datasets and compile packs/ur.pack/."""
     pack_dir = packs_root / "ur.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

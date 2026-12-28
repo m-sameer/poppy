@@ -32,7 +32,7 @@ ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew assembleDebug
 Poppy stores extracted language packs in `filesDir/packs/<lang>.pack/` (never compressed inside the APK's `androidResources` so SQLite and BurntSushi `.fst` files can be `mmap`'d directly).
 
 - Open the **Poppy** app once to verify loaded packs or import `<lang>.pack/` directories.
-- Each pack is strictly `< 40 MB` and includes its own `LICENSE-<lang>.txt` and `manifest.json`.
+- Each pack includes its own `LICENSE-<lang>.txt` and `manifest.json`.
 
 ---
 

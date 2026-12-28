@@ -23,7 +23,7 @@ Choose permissive or copyleft open-source datasets only (MIT, Apache-2.0, CC BY,
    - Compile `surface.fst` and `stems.fst` via `compile_fst_map`.
    - Write `LICENSE-<lang>.txt` and `manifest.json` via `write_pack_license_and_manifest`.
 2. Register `<lang>` in `data_pipeline/build_pack.py` and `data_pipeline/common/verify_pack.py`.
-3. Verify the pack is strictly **`< 40 MB`** and passes integrity checks:
+3. Verify the pack passes integrity checks:
    ```bash
    python3 -m data_pipeline.build_pack --lang <lang>
    python3 -m data_pipeline.common.verify_pack packs/<lang>.pack

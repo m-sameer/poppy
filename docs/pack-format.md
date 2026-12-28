@@ -91,7 +91,7 @@ Scoring conventions (pinned by the parity fixture — Rust is bit-identical to t
 ## Verification Gate (`verify_pack.py`)
 
 Every compiled pack must pass `python3 -m data_pipeline.common.verify_pack packs/<lang>.pack`, which enforces:
-1. Total directory size strictly **`< 40 MB`**.
+1. Total directory size is reported; there is no limit.
 2. Valid `manifest.json` schema version (`1.2.0`) and matching SHA-256 checksums for every file on disk.
 3. Valid BurntSushi FST v3 headers on all `*.fst` files.
 4. SQLite `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.

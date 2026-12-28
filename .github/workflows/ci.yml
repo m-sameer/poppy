@@ -125,7 +125,7 @@ jobs:
           restore-keys: |
             datasets-v1-
 
-      - name: Build and verify all 5 offline language packs (< 40 MB each)
+      - name: Build and verify all 5 offline language packs
         run: |
           for lang in de en ar fa ur; do
             python3 -m data_pipeline.build_pack --lang "$lang"

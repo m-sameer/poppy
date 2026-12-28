@@ -16,7 +16,7 @@
 | :--- | :--- |
 | **Offline-First** | Zero network calls at query time. All lexicons, FSTs, and scoring tables live locally on disk. |
 | **Latency Budget** | `< 20 ms` p99 end-to-end query latency inside `morph-core` (target `< 5 ms` median on M-series macOS and mid-range Android ARM64). |
-| **Pack Size Budget** | `< 40 MB` per compiled language pack on disk (uncompressed or mmap-ready). |
+| **Pack Size** | No hard limit since 2026-12-26 (formerly `< 40 MB`). `verify_pack.py` reports each pack's size. |
 | **Shared Core** | Single Rust library (`morph-core`) exposed to Swift (macOS `.xcframework`) and Kotlin (Android `.so` via `cargo-ndk`) through **UniFFI**. |
 | **Linguistic Fidelity** | Genuine morphological analysis across concatenative (DE/EN), non-concatenative root-and-pattern (AR), and Perso-Arabic clitic/ZWNJ/case-inflected (FA/UR) families. No toy stemmers, regex hacks, or hardcoded test-word dictionaries. |
 | **Open-Source Licensing** | Only permissive or copyleft open-source code and linguistic datasets; every dataset license is explicitly documented and embedded in compiled pack metadata. |
@@ -97,7 +97,7 @@ poppy/
 │   │   ├── schema_sql.py            # Canonical SQLite DDL & pack_meta writer
 │   │   ├── unimorph_map.py          # Tag normalizer -> UniMorph 4.0 canonical tags
 │   │   ├── fst_compile.py           # Compiles BurntSushi .fst + AT&T/.rfst transducers
-│   │   └── verify_pack.py           # Enforces < 40 MB budget, referential integrity, license check
+│   │   └── verify_pack.py           # Enforces referential integrity, license check
 │   ├── langs/
 │   │   ├── de.py                    # DEMorphy + CharSplit + UniMorph deu + Kaikki de
 │   │   ├── en.py                    # UniMorph eng + Kaikki en + derivational affix rules
@@ -392,19 +392,19 @@ With no marks typed, scores are unchanged.
 
 Each language pack is a self-contained directory `<lang>.pack/` (distributable as an uncompressed `.zip` / `.poppypack` archive so internal files can be `mmap`'d directly or extracted once on install).
 
-### 5.1 Pack Contents & Size Budget (`< 40 MB` per language)
+### 5.1 Pack Contents & Size
 
 | File | Purpose | Typical Size | Loading Strategy |
 | :--- | :--- | :--- | :--- |
 | `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses, row counts | `< 4 KB` | Read once on open |
-| `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 26 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
+| `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 59 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
 | `surface.fst` | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset) | `1 – 6 MB` | `memmap2::Mmap` (zero-copy) |
 | `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |
 | `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
 | `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
 | `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
 | `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v1 (`POPVOC1\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~7 MB` | Read once on pack open |
-| **Total** | | **`11 – 38 MB`** | **Hard cap: `40 MB` enforced by `verify_pack.py`** |
+| **Total** | | **`10 – 61 MB`** | No hard limit; reported by `verify_pack.py` |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
 
@@ -912,7 +912,6 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
 | **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes about 8.6 ms on an M1 Pro) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
-| **Pack size** | `de.pack` total strictly < 40 MB including `syntax.bin` | verify |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
 

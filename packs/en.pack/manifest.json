@@ -3,7 +3,7 @@
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
   "built_at": "2026-12-25T16:57:32Z",
-  "total_bytes": 40500144,
+  "total_bytes": 63724464,
   "licenses_summary": "CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL",
   "datasets": [
     {
@@ -63,8 +63,8 @@
       "sha256": "edb1e5d8751eeb8b9d79639251fd3ec2442480a2a86cee8590a9371c49389830"
     },
     "lexicon.db": {
-      "size_bytes": 37224448,
-      "sha256": "f3f603e7b51c8d97c0090fdd2f6c429a9be26d4c9756c1fdea3a918a8b62eacd"
+      "size_bytes": 60448768,
+      "sha256": "f8bd035611f3ae15c4d5607df0dd01b5697d4b69706ada49b634ab578a35216e"
     },
     "stems.fst": {
       "size_bytes": 795687,
@@ -82,7 +82,7 @@
   "counts": {
     "lemmas": 90000,
     "morph_forms": 240167,
-    "etymologies": 14617,
-    "literary_examples": 22668
+    "etymologies": 87573,
+    "literary_examples": 91401
   }
 }

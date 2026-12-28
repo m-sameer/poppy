@@ -35,7 +35,6 @@ fn loaded_packs_reports_all_five_languages_with_licenses() {
         assert_eq!(p.schema_version, "1.2.0");
         assert!(!p.licenses_summary.is_empty());
         assert!(p.size_bytes > 0);
-        assert!(p.size_bytes < 40 * 1024 * 1024);
     }
 }
 

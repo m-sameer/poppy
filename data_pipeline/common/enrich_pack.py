@@ -23,10 +23,7 @@ from data_pipeline.common.download import sha256_file
 from data_pipeline.common.etymology import extract_etymology
 from data_pipeline.common.examples import extract_examples_for_entry
 from data_pipeline.common.schema_sql import SCHEMA_VERSION
-from data_pipeline.common.verify_pack import MAX_PACK_SIZE_BYTES, verify_pack
-
-# Enrichment stops here, leaving room under the hard cap for later pack growth.
-TARGET_PACK_SIZE_BYTES = MAX_PACK_SIZE_BYTES - 1024 * 1024
+from data_pipeline.common.verify_pack import verify_pack
 
 ALL_LANGS = ("de", "en", "ar", "fa", "ur")
 
@@ -59,17 +56,12 @@ def _find_kaikki_dump(cache_dir: Path, lang: str) -> Path | None:
     return matches[0] if matches else None
 
 
-def _dir_size_bytes(directory: Path) -> int:
-    return sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
-
-
 def enrich_pack(
     lang: str,
     *,
     packs_dir: Path = Path("packs"),
     cache_dir: Path = Path("data_pipeline/.cache"),
     max_examples_per_lemma: int = 2,
-    skip_examples_if_tight: bool = False,
 ) -> dict[str, int]:
     """Populate `etymologies` and `literary_examples` inside `packs/<lang>.pack/lexicon.db`."""
     pack_dir = packs_dir / f"{lang}.pack"
@@ -104,14 +96,6 @@ def enrich_pack(
     # own gloss is that lemma's entry and always wins; other entries with the same
     # spelling are only a fallback for lemmas that never see their own entry.
     extract_gloss = getattr(import_module(f"data_pipeline.langs.{lang}"), "_extract_gloss", None)
-
-    # Check pack headroom so we stay comfortably under 40 MB.
-    non_db_bytes = _dir_size_bytes(pack_dir) - db_path.stat().st_size
-    db_budget = MAX_PACK_SIZE_BYTES - non_db_bytes - 512 * 1024  # 512 KB safety margin
-    is_tight = (db_path.stat().st_size > db_budget - 4 * 1024 * 1024)
-    if is_tight:
-        # Compact empty JSON arrays in morph_forms if present.
-        conn.execute("UPDATE morph_forms SET morphemes_json = '' WHERE morphemes_json = '[]'")
 
     own_entry_seen: set[int] = set()
     etym_by_lemma: dict[int, tuple[str | None, bytes, bytes | None]] = {}
@@ -150,18 +134,14 @@ def enrich_pack(
                         etym_by_lemma[lid] = etym
 
             # Literary examples
-            if not (skip_examples_if_tight and is_tight):
-                need_ex = [lid for lid in target_ids if len(examples_by_lemma.get(lid, ())) < max_examples_per_lemma]
-                if need_ex:
-                    exs = extract_examples_for_entry(entry, lang=lang, max_per_entry=max_examples_per_lemma)
-                    for rank, kind, text_z, tr_z, attribution in exs:
-                        # On tight packs (de/en), skip untranslated usage sentences to stay under 40 MB.
-                        if is_tight and kind == "usage" and tr_z is None:
-                            continue
-                        for lid in need_ex:
-                            kept = examples_by_lemma.setdefault(lid, [])
-                            if len(kept) < max_examples_per_lemma:
-                                kept.append((kind, text_z, tr_z, attribution))
+            need_ex = [lid for lid in target_ids if len(examples_by_lemma.get(lid, ())) < max_examples_per_lemma]
+            if need_ex:
+                exs = extract_examples_for_entry(entry, lang=lang, max_per_entry=max_examples_per_lemma)
+                for _rank, kind, text_z, tr_z, attribution in exs:
+                    for lid in need_ex:
+                        kept = examples_by_lemma.setdefault(lid, [])
+                        if len(kept) < max_examples_per_lemma:
+                            kept.append((kind, text_z, tr_z, attribution))
 
     conn.executemany(
         "INSERT OR IGNORE INTO etymologies (lemma_id, origin_lang, summary_z, steps_json_z) VALUES (?, ?, ?, ?)",
@@ -183,23 +163,6 @@ def enrich_pack(
     conn.execute("ANALYZE")
     conn.execute("VACUUM")
     conn.commit()
-
-    # Trim to the target size, least useful rows first. Etymologies and examples are
-    # both kept for the most frequent lemmas rather than dropping either one outright.
-    trims = ["DELETE FROM literary_examples WHERE kind = 'usage' AND translation_z IS NULL"]
-    for keep in range(50_000, -1, -2_500):
-        for table in ("literary_examples", "etymologies"):
-            trims.append(
-                f"DELETE FROM {table} WHERE lemma_id NOT IN "
-                f"(SELECT id FROM lemmas ORDER BY log_freq DESC, id LIMIT {keep})"
-            )
-    for trim in trims:
-        if _dir_size_bytes(pack_dir) <= TARGET_PACK_SIZE_BYTES:
-            break
-        conn.execute(trim)
-        conn.commit()
-        conn.execute("VACUUM")
-        conn.commit()
 
     # Kept in the manifest because the README tables are checked where lexicon.db is absent.
     tables = ("lemmas", "morph_forms", "etymologies", "literary_examples")

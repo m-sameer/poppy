@@ -44,10 +44,10 @@ def _get_latency_hint(code: str) -> str:
 
 
 def build_performance_table() -> str:
-    """Generate the performance & pack budgets table Markdown."""
+    """Generate the performance & pack size table Markdown."""
     manifests = _load_manifests()
     lines = [
-        "| Language Pack | Size on Disk (`< 40 MB` limit) | Lemmas | Compiled Forms / Stems | Criterion Latency |",
+        "| Language Pack | Size on Disk | Lemmas | Compiled Forms / Stems | Criterion Latency |",
         "| :--- | :---: | ---: | ---: | :---: |",
     ]
     for m in manifests:

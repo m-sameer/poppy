@@ -7,7 +7,7 @@ Ingests:
 - Kaikki.org Arabic Wiktionary (CC BY-SA 4.0 / GFDL)
 - Three medieval dictionaries (public-domain texts; digital copy GPL-3.0)
 
-Outputs packs/ar.pack/ (< 40 MB) with 3-part analyzer tables (`arabic_affixes`,
+Outputs packs/ar.pack/ with 3-part analyzer tables (`arabic_affixes`,
 `arabic_stems`, `arabic_compat` AB/BC/AC bitsets), `surface.fst`, and `stems.fst`.
 """
 

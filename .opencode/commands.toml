@@ -39,7 +39,7 @@ Requirements:
 
 Consider:
 - Layer decoupling (Python ETL, Rust Core, UniFFI, Native Shells)
-- Performance budgets (< 20ms p99 latency, < 40MB pack size)
+- Performance budgets (< 20ms p99 latency)
 - Licensing hygiene for language data
 """
 
@@ -209,7 +209,7 @@ Build and verify a language pack.
 
 Steps:
 1. Run data_pipeline.build_pack --lang <lang>
-2. Verify pack size < 40 MB
+2. Report pack size (no hard limit)
 3. Run verify_pack.py
 4. Run golden tests
 5. Report any issues
