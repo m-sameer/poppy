@@ -49,13 +49,13 @@ jobs:
         run: ./scripts/run-golden-tests.sh --langs de,ar,fa
 
       - name: Upload pack archives
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-packs
           path: dist/packs/*.zip
 
       - name: Upload raw packs for native builds
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: raw-packs
           path: packs/*.pack/
@@ -90,7 +90,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent apps/macos/build/Poppy.app dist/macos/Poppy-macos-universal.zip
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: dist/macos/Poppy-macos-universal.zip
@@ -137,7 +137,7 @@ jobs:
           cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist/android/Poppy-android-debug.apk
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: dist/android/Poppy-android-debug.apk
