@@ -3,6 +3,17 @@ package com.poppy
 import android.app.Application
 import com.poppy.bridge.MorphEngineBridge
 import com.poppy.bridge.generated.MorphException
+import com.poppy.services.ArabertDpService
+import com.poppy.services.ArabicNeuroSymbolicPipeline
+import com.poppy.services.BayanTtsService
+import com.poppy.services.ByokKeyStore
+import com.poppy.services.ByokMeaningService
+import com.poppy.services.CamelBertSyntaxService
+import com.poppy.services.ModelDownloadManager
+import com.poppy.services.NativeTtsService
+import com.poppy.services.OnDeviceMeaningService
+import com.poppy.services.OnDeviceSlmService
+import com.poppy.services.OnDeviceTranslationService
 import com.poppy.settings.PoppyPreferences
 import com.poppy.storage.PackStorageManager
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +33,39 @@ class PoppyApplication : Application() {
     lateinit var preferences: PoppyPreferences
         private set
 
+    lateinit var modelManager: ModelDownloadManager
+        private set
+
+    lateinit var bayanTts: BayanTtsService
+        private set
+
+    lateinit var nativeTts: NativeTtsService
+        private set
+
+    lateinit var arabertDp: ArabertDpService
+        private set
+
+    lateinit var camelBertSyntax: CamelBertSyntaxService
+        private set
+
+    lateinit var arabicPipeline: ArabicNeuroSymbolicPipeline
+        private set
+
+    lateinit var byokKeyStore: ByokKeyStore
+        private set
+
+    lateinit var byokMeaning: ByokMeaningService
+        private set
+
+    lateinit var onDeviceMeaning: OnDeviceMeaningService
+        private set
+
+    lateinit var onDeviceSlm: OnDeviceSlmService
+        private set
+
+    lateinit var onDeviceTranslation: OnDeviceTranslationService
+        private set
+
     /** The current lookup, shared by the popup and the app. */
     lateinit var session: ReadingSession
         private set
@@ -32,8 +76,21 @@ class PoppyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.poppy.ui.ScriptTypography.attachContext(this)
         packStorage = PackStorageManager.forContext(this)
         preferences = PoppyPreferences.forContext(this)
+        preferences.load() // syncs ScriptTypography on startup
+        modelManager = ModelDownloadManager(this)
+        bayanTts = BayanTtsService(this, modelManager)
+        nativeTts = NativeTtsService(this)
+        arabertDp = ArabertDpService(modelManager)
+        camelBertSyntax = CamelBertSyntaxService(modelManager)
+        arabicPipeline = ArabicNeuroSymbolicPipeline(camelBertSyntax, arabertDp, bayanTts)
+        byokKeyStore = ByokKeyStore(this)
+        byokMeaning = ByokMeaningService()
+        onDeviceMeaning = OnDeviceMeaningService(modelManager)
+        onDeviceSlm = OnDeviceSlmService(this, modelManager)
+        onDeviceTranslation = OnDeviceTranslationService()
         session = ReadingSession(this, MainScope())
     }
 

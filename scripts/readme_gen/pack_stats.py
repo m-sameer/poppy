@@ -10,12 +10,10 @@ GOLDEN_PATH = ROOT / "tests" / "golden_tests.json"
 
 LANG_NAMES = {
     "de": "German",
-    "en": "English",
     "ar": "Arabic",
     "fa": "Persian",
-    "ur": "Urdu",
 }
-LANG_ORDER = ("de", "en", "ar", "fa", "ur")
+LANG_ORDER = ("de", "ar", "fa")
 
 
 def _load_manifests() -> list[dict[str, Any]]:

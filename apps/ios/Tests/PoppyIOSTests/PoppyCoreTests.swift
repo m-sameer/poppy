@@ -11,13 +11,12 @@ final class PoppyCoreTests: XCTestCase {
     // MARK: - Line-height hard mapping (AGENTS.md §6.2)
 
     func testLineHeightFollowsTheScriptFont() {
-        XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ur), 2.7)
         XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .fa), 2.4)
         XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: .ar), 1.76)
     }
 
     func testLineHeightRestIs12() {
-        for lang in [Language.de, .en] {
+        for lang in [Language.de] {
             XCTAssertEqual(BiDiFormatting.lineHeightMultiplier(for: lang), 1.2, "line-height for \(lang)")
         }
     }
@@ -25,14 +24,14 @@ final class PoppyCoreTests: XCTestCase {
     // MARK: - BiDi layout direction (SPEC.md §8.3)
 
     func testRTLLanguages() {
-        for lang in [Language.ar, .fa, .ur] {
+        for lang in [Language.ar, .fa] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .rightToLeft, "\(lang) must be RTL")
             XCTAssertTrue(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be true")
         }
     }
 
     func testLTRLanguages() {
-        for lang in [Language.de, .en] {
+        for lang in [Language.de] {
             XCTAssertEqual(BiDiFormatting.layoutDirection(for: lang), .leftToRight, "\(lang) must be LTR")
             XCTAssertFalse(BiDiFormatting.isRTL(lang), "\(lang) isRTL must be false")
         }
@@ -130,7 +129,6 @@ final class PoppyCoreTests: XCTestCase {
 
     func testLanguageBadgesAndNames() {
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ar), "AR")
-        XCTAssertEqual(BiDiFormatting.languageBadgeCode(.ur), "UR")
         XCTAssertEqual(BiDiFormatting.languageBadgeCode(.fa), "FA")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.de), "German")
         XCTAssertEqual(BiDiFormatting.languageDisplayName(.ar), "Arabic")
@@ -210,7 +208,7 @@ final class PoppyCoreTests: XCTestCase {
         UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
         let store = RecentLookupStore(suiteName: suite)
         for i in 0..<25 {
-            store.record(surface: "word\(i)", language: .en, lemma: "lemma\(i)")
+            store.record(surface: "word\(i)", language: .de, lemma: "lemma\(i)")
         }
         XCTAssertEqual(store.recent().count, RecentLookupStore.maxEntries)
         XCTAssertEqual(store.recent().first?.surface, "word24")

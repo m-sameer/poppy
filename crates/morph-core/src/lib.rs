@@ -3,6 +3,8 @@
 //! Zero network I/O, zero OS/UI dependencies, zero embedded pack data.
 
 pub mod analyzers;
+pub mod bayan;
+pub mod dictionaries;
 pub mod labels;
 mod lstm;
 pub mod normalize;
@@ -193,6 +195,205 @@ impl Engine {
             .and_then(|(entry, tables)| sarf::describe(&entry, tables, tags, pattern)))
     }
 
+    /// On-demand inflection paradigm for a German reading, built strictly from attested
+    /// `morph_forms` rows in `de.pack/lexicon.db` (declension for nouns/adjectives,
+    /// principal parts + 6-person conjugation for verbs).
+    pub fn german_paradigm(
+        &self,
+        lemma_id: i64,
+        pos: PartOfSpeech,
+    ) -> Result<Option<schema::Sarf>, MorphError> {
+        let Some(pack) = self.packs.get(&Language::De) else {
+            return Ok(None);
+        };
+        let Some((lemma, rows)) = pack.morph_forms_for_lemma(lemma_id)? else {
+            return Ok(None);
+        };
+        if rows.is_empty() {
+            return Ok(None);
+        }
+
+        let has_tag = |tags: &str, needle: &str| tags.split(';').any(|t| t == needle);
+        let find_form = |preds: &[&str]| -> Option<String> {
+            rows.iter()
+                .find(|(_, tags)| preds.iter().all(|p| has_tag(tags, p)))
+                .map(|(s, _)| s.clone())
+        };
+
+        let mut facts = Vec::new();
+        let mut forms = Vec::new();
+        let mut persons = Vec::new();
+
+        match pos {
+            PartOfSpeech::Verb | PartOfSpeech::Aux => {
+                let prt = find_form(&["IND", "PST", "SG", "1"])
+                    .or_else(|| find_form(&["IND", "PST", "SG", "3"]));
+                let ptcp_pst = find_form(&["V.PTCP", "PST"]);
+                let ptcp_prs = find_form(&["V.PTCP", "PRS"]);
+                let imp_sg = find_form(&["IMP", "SG", "2"]);
+                let imp_pl = find_form(&["IMP", "PL", "2"]);
+
+                let mut principal = vec![lemma.clone()];
+                if let Some(p) = &prt {
+                    principal.push(p.clone());
+                }
+                if let Some(p) = &ptcp_pst {
+                    principal.push(p.clone());
+                }
+                if principal.len() > 1 {
+                    facts.push(schema::SarfFact {
+                        label: "Principal parts".into(),
+                        term: principal.join(" · "),
+                        note: "Infinitive · Preterite · Past participle".into(),
+                    });
+                }
+                forms.push(schema::SarfForm {
+                    label: "Infinitive".into(),
+                    term: "NFIN".into(),
+                    form: lemma.clone(),
+                });
+                if let Some(f) = ptcp_prs {
+                    forms.push(schema::SarfForm {
+                        label: "Present participle".into(),
+                        term: "PTCP.PRS".into(),
+                        form: f,
+                    });
+                }
+                if let Some(f) = ptcp_pst {
+                    forms.push(schema::SarfForm {
+                        label: "Past participle".into(),
+                        term: "PTCP.PST".into(),
+                        form: f,
+                    });
+                }
+
+                let slots: [(&str, &str, &str, &str, &str); 6] = [
+                    ("1st singular", "ich", "1SG", "1", "SG"),
+                    ("2nd singular", "du", "2SG", "2", "SG"),
+                    ("3rd singular", "er / sie / es", "3SG", "3", "SG"),
+                    ("1st plural", "wir", "1PL", "1", "PL"),
+                    ("2nd plural", "ihr", "2PL", "2", "PL"),
+                    ("3rd plural", "sie / Sie", "3PL", "3", "PL"),
+                ];
+                for (label, pron, code, p, num) in slots {
+                    let prs = find_form(&["IND", "PRS", p, num]).unwrap_or_default();
+                    let pst = find_form(&["IND", "PST", p, num]).unwrap_or_default();
+                    let cmd = if p == "2" && num == "SG" {
+                        imp_sg.clone().unwrap_or_default()
+                    } else if p == "2" && num == "PL" {
+                        imp_pl.clone().unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    if !prs.is_empty() || !pst.is_empty() || !cmd.is_empty() {
+                        persons.push(schema::SarfPerson {
+                            person: label.into(),
+                            pronoun: pron.into(),
+                            term: code.into(),
+                            past: pst,
+                            present: prs,
+                            command: cmd,
+                        });
+                    }
+                }
+            }
+            PartOfSpeech::Noun | PartOfSpeech::Propn => {
+                let gender = if rows.iter().any(|(_, t)| has_tag(t, "MASC")) {
+                    Some(("Masculine (der)", "MASC"))
+                } else if rows.iter().any(|(_, t)| has_tag(t, "FEM")) {
+                    Some(("Feminine (die)", "FEM"))
+                } else if rows.iter().any(|(_, t)| has_tag(t, "NEUT")) {
+                    Some(("Neuter (das)", "NEUT"))
+                } else {
+                    None
+                };
+                if let Some((g_label, g_code)) = gender {
+                    facts.push(schema::SarfFact {
+                        label: "Grammatical gender".into(),
+                        term: g_label.into(),
+                        note: format!("UniMorph {g_code} noun declension"),
+                    });
+                }
+                let cases: [(&str, &str, &str, &str); 8] = [
+                    ("Nominative singular", "NOM.SG", "NOM", "SG"),
+                    ("Genitive singular", "GEN.SG", "GEN", "SG"),
+                    ("Dative singular", "DAT.SG", "DAT", "SG"),
+                    ("Accusative singular", "ACC.SG", "ACC", "SG"),
+                    ("Nominative plural", "NOM.PL", "NOM", "PL"),
+                    ("Genitive plural", "GEN.PL", "GEN", "PL"),
+                    ("Dative plural", "DAT.PL", "DAT", "PL"),
+                    ("Accusative plural", "ACC.PL", "ACC", "PL"),
+                ];
+                for (label, code, case_tag, num_tag) in cases {
+                    if let Some(f) = find_form(&[case_tag, num_tag]) {
+                        forms.push(schema::SarfForm {
+                            label: label.into(),
+                            term: code.into(),
+                            form: f,
+                        });
+                    }
+                }
+            }
+            PartOfSpeech::Adj => {
+                let cmpr = find_form(&["CMPR"]);
+                let sprl = find_form(&["SPRL"]);
+                let mut deg = vec![lemma.clone()];
+                if let Some(c) = &cmpr {
+                    deg.push(c.clone());
+                }
+                if let Some(s) = &sprl {
+                    deg.push(s.clone());
+                }
+                if deg.len() > 1 {
+                    facts.push(schema::SarfFact {
+                        label: "Comparison".into(),
+                        term: deg.join(" · "),
+                        note: "Positive · Comparative · Superlative".into(),
+                    });
+                }
+                let adj_slots: [(&str, &str, &[&str]); 6] = [
+                    (
+                        "Masculine nominative sg.",
+                        "NOM.MASC.SG",
+                        &["NOM", "MASC", "SG"],
+                    ),
+                    (
+                        "Feminine nominative sg.",
+                        "NOM.FEM.SG",
+                        &["NOM", "FEM", "SG"],
+                    ),
+                    (
+                        "Neuter nominative sg.",
+                        "NOM.NEUT.SG",
+                        &["NOM", "NEUT", "SG"],
+                    ),
+                    ("Plural nominative", "NOM.PL", &["NOM", "PL"]),
+                    ("Comparative", "CMPR", &["CMPR"]),
+                    ("Superlative", "SPRL", &["SPRL"]),
+                ];
+                for (label, code, preds) in adj_slots {
+                    if let Some(f) = find_form(preds) {
+                        forms.push(schema::SarfForm {
+                            label: label.into(),
+                            term: code.into(),
+                            form: f,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        if facts.is_empty() && forms.is_empty() && persons.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(schema::Sarf {
+            facts,
+            forms,
+            persons,
+        }))
+    }
+
     /// Analyze a surface token without surrounding sentence context.
     pub fn analyze(
         &self,
@@ -306,7 +507,6 @@ impl Engine {
             };
             let mut lang_parses = match lang {
                 Language::De => analyzers::german::analyze(pack, &cleaned, context)?,
-                Language::En => analyzers::english::analyze(pack, &cleaned, context)?,
                 Language::Ar => {
                     let (parses, forms) = vocalize::candidates::readings(pack, &cleaned)?;
                     let first = all_parses.len();
@@ -316,7 +516,6 @@ impl Engine {
                     continue;
                 }
                 Language::Fa => analyzers::persian::analyze(pack, &cleaned, context)?,
-                Language::Ur => analyzers::urdu::analyze(pack, &cleaned, context)?,
             };
             vowels::apply_final_ezafe(&cleaned, lang, &mut lang_parses);
             vowels::apply_vowel_evidence(&cleaned, lang, &mut lang_parses);
@@ -414,6 +613,11 @@ impl Engine {
         let lexical: Vec<LexicalFeatures> = word_of.iter().map(|at| words[*at].lexical).collect();
         let forms: Vec<&[Candidate]> = word_of.iter().map(|at| &words[*at].forms[..]).collect();
         let inputs = self.syntax_inputs(text, &mut tokens, &lexical, &forms, dominant_language);
+        let ambiguity_candidates = if dominant_language == Some(Language::Ar) {
+            syntax::arabic_dp::extract_candidates(text, &tokens, &forms, &sentences)
+        } else {
+            Vec::new()
+        };
         for token in &mut tokens {
             token.parses.truncate(limit);
             self.attach_details(&mut token.parses);
@@ -428,6 +632,7 @@ impl Engine {
             sentences,
             tokens,
             phrases,
+            ambiguity_candidates,
             elapsed_us: start.elapsed().as_micros() as u64,
         })
     }

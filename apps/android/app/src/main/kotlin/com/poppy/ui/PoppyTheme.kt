@@ -1,12 +1,17 @@
 package com.poppy.ui
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -21,6 +26,40 @@ import androidx.compose.ui.unit.em
 import com.poppy.R
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.PhraseRole
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+enum class ArabicFontChoice(val id: String, val displayName: String) {
+    AMIRI("amiri", "Amiri"),
+    TASHKEEL_KITAB("tashkeel-kitab", "Tashkeel Kitab (Live OpenType)");
+
+    companion object {
+        fun fromId(id: String?): ArabicFontChoice = entries.firstOrNull { it.id == id } ?: AMIRI
+    }
+}
+
+enum class TashkeelMode(val id: String, val displayName: String, val featureSettings: String?) {
+    FULL("full", "Full Tashkeel", null),
+    INTERNAL_ONLY("ss01", "Internal Vowels (ss01)", "\"ss01\" 1"),
+    PLAIN("ss02", "Plain (ss02)", "\"ss02\" 1");
+
+    companion object {
+        fun fromId(id: String?): TashkeelMode = entries.firstOrNull { it.id == id } ?: FULL
+    }
+}
+
+enum class TashkeelPalette(val index: Int, val displayName: String) {
+    AID_BLUE(0, "Writing-Aid Blue"),
+    BLACK_INK(1, "Black Ink"),
+    WHITE_INK(2, "White Ink"),
+    AMBER(3, "Warm Amber"),
+    EMERALD(4, "Emerald");
+
+    companion object {
+        fun fromIndex(idx: Int): TashkeelPalette = entries.firstOrNull { it.index == idx } ?: AID_BLUE
+    }
+}
 
 // Blue marks what can be tapped and how words are linked; red marks the current word.
 private val PoppyLightColorScheme = lightColorScheme(
@@ -124,16 +163,29 @@ fun PoppyTheme(
 }
 
 /**
- * Fonts of the studied languages (`SPEC.md §8.3`): Amiri for Arabic, IranNastaliq for
- * Persian, Gulzar for Urdu. They ship with the app, from `assets/fonts/`.
+ * Fonts of the studied languages (`SPEC.md §8.3`): Amiri / Tashkeel Kitab for Arabic,
+ * IranNastaliq for Persian. They ship with the app, from `assets/fonts/`.
  */
 object ScriptTypography {
-    private val arabic = FontFamily(
+    var arabicFontChoice by mutableStateOf(ArabicFontChoice.AMIRI)
+    var tashkeelMode by mutableStateOf(TashkeelMode.FULL)
+    var tashkeelPalette by mutableStateOf(TashkeelPalette.AID_BLUE)
+
+    private var appContext: Context? = null
+    private val paletteFontCache = HashMap<Int, FontFamily>()
+
+    fun attachContext(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private val arabicAmiri = FontFamily(
         Font(R.font.amiri_regular, FontWeight.Normal),
         Font(R.font.amiri_bold, FontWeight.Bold),
     )
+    private val arabicTashkeelKitab = FontFamily(
+        Font(R.font.tashkeel_kitab, FontWeight.Normal),
+    )
     private val persian = FontFamily(Font(R.font.iran_nastaliq))
-    private val urdu = FontFamily(Font(R.font.gulzar_regular))
 
     /** Arabic grammar terms in labels. Naskh book fonts blur at that size. */
     val grammarTerms = FontFamily(Font(R.font.noto_sans_arabic_medium))
@@ -144,7 +196,6 @@ object ScriptTypography {
     /** Room, in ems, for the stroke of a first ک or گ, which reaches past the word's right edge. */
     fun strokeRoomFor(language: Language): Float = when (language) {
         Language.FA -> 0.5f
-        Language.UR -> 0.25f
         else -> 0f
     }
 
@@ -157,9 +208,81 @@ object ScriptTypography {
     }
 
     fun fontFamilyFor(language: Language): FontFamily = when (language) {
-        Language.UR -> urdu
-        Language.AR -> arabic
+        Language.AR -> if (arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
+            tashkeelKitabForPalette(tashkeelPalette.index)
+        } else {
+            arabicAmiri
+        }
         Language.FA -> persian
-        Language.DE, Language.EN -> FontFamily.Serif
+        Language.DE -> FontFamily.Serif
     }
+
+    private fun tashkeelKitabForPalette(paletteIndex: Int): FontFamily {
+        if (paletteIndex <= 0) return arabicTashkeelKitab
+        synchronized(paletteFontCache) {
+            paletteFontCache[paletteIndex]?.let { return it }
+            val ctx = appContext ?: return arabicTashkeelKitab
+            val outFile = File(ctx.cacheDir, "tashkeel_kitab_p$paletteIndex.ttf")
+            if (!outFile.exists()) {
+                val raw = runCatching {
+                    ctx.resources.openRawResource(R.font.tashkeel_kitab).use { it.readBytes() }
+                }.getOrNull() ?: return arabicTashkeelKitab
+                patchCpalPaletteZero(raw, paletteIndex)
+                runCatching { outFile.writeBytes(raw) }.onFailure { return arabicTashkeelKitab }
+            }
+            val tf = runCatching { Typeface.createFromFile(outFile) }.getOrNull() ?: return arabicTashkeelKitab
+            val ff = FontFamily(tf)
+            paletteFontCache[paletteIndex] = ff
+            return ff
+        }
+    }
+
+    /**
+     * Copies CPAL palette `targetIndex` BGRA color record into palette 0 so Android Skia/Minikin
+     * (which always renders CPAL palette 0) renders the user's selected Tashkeel Kitab palette.
+     */
+    private fun patchCpalPaletteZero(ttf: ByteArray, targetIndex: Int) {
+        if (ttf.size < 12) return
+        val buf = ByteBuffer.wrap(ttf).order(ByteOrder.BIG_ENDIAN)
+        val numTables = buf.getShort(4).toInt() and 0xFFFF
+        for (i in 0 until numTables) {
+            val dirOff = 12 + i * 16
+            if (dirOff + 16 > ttf.size) break
+            if (ttf[dirOff] == 'C'.code.toByte() &&
+                ttf[dirOff + 1] == 'P'.code.toByte() &&
+                ttf[dirOff + 2] == 'A'.code.toByte() &&
+                ttf[dirOff + 3] == 'L'.code.toByte()
+            ) {
+                val tableOff = buf.getInt(dirOff + 8)
+                val tableLen = buf.getInt(dirOff + 12)
+                if (tableOff + 12 > ttf.size) return
+                val numPalettes = buf.getShort(tableOff + 4).toInt() and 0xFFFF
+                val recOff = buf.getInt(tableOff + 8)
+                if (targetIndex < 0 || targetIndex >= numPalettes) return
+                val srcRecIdx = buf.getShort(tableOff + 12 + targetIndex * 2).toInt() and 0xFFFF
+                val dstRecIdx = buf.getShort(tableOff + 12).toInt() and 0xFFFF
+                val srcPos = tableOff + recOff + srcRecIdx * 4
+                val dstPos = tableOff + recOff + dstRecIdx * 4
+                if (srcPos + 4 > ttf.size || dstPos + 4 > ttf.size) return
+                for (b in 0 until 4) ttf[dstPos + b] = ttf[srcPos + b]
+                // Recompute SFNT table checksum
+                var sum = 0L
+                val paddedLen = (tableLen + 3) and 3.inv()
+                var p = 0
+                while (p < paddedLen && tableOff + p + 4 <= ttf.size) {
+                    sum = (sum + (buf.getInt(tableOff + p).toLong() and 0xFFFFFFFFL)) and 0xFFFFFFFFL
+                    p += 4
+                }
+                buf.putInt(dirOff + 4, sum.toInt())
+                return
+            }
+        }
+    }
+
+    fun featureSettingsFor(language: Language): String? =
+        if (language == Language.AR && arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
+            tashkeelMode.featureSettings
+        } else {
+            null
+        }
 }

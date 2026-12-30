@@ -9,12 +9,10 @@ PACKS_DIR = ROOT / "packs"
 
 LANG_NAMES = {
     "de": "German",
-    "en": "English",
     "ar": "Arabic",
     "fa": "Persian",
-    "ur": "Urdu",
 }
-LANG_ORDER = ("de", "en", "ar", "fa", "ur")
+LANG_ORDER = ("de", "ar", "fa")
 
 
 def _load_manifests() -> list[dict[str, Any]]:
@@ -35,10 +33,8 @@ def _get_latency_hint(code: str) -> str:
     # In production, could parse bench JSON output for exact values
     latency_map = {
         "de": "29.8 – 74.2 µs",
-        "en": "38.9 µs",
         "ar": "28.1 – 76.9 µs",
         "fa": "20.7 µs",
-        "ur": "44.0 µs",
     }
     return latency_map.get(code, "—")
 

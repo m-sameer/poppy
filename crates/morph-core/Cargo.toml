@@ -6,19 +6,24 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 readme = "../../README.md"
-description = "Offline morphological decomposition engine for Poppy (DE, EN, AR, FA, UR)"
+description = "Offline morphological decomposition engine for Poppy (DE, AR, FA)"
 keywords = ["morphology", "nlp", "dictionary", "unimorph", "offline"]
 categories = ["text-processing", "internationalization"]
 
 [dependencies]
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 fst.workspace = true
+lzma-rs = "0.3"
 memmap2.workspace = true
+quick-xml = "0.37"
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
+tar = "0.4"
 thiserror.workspace = true
 unicode-normalization.workspace = true
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 criterion.workspace = true

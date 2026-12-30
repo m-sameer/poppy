@@ -168,10 +168,10 @@ pub fn rank_and_dedup(
         .collect()
 }
 
-/// Persian and Urdu homographs can share every visible field and differ only by lemma row.
+/// Persian homographs can share every visible field and differ only by lemma row.
 fn homograph_id(parse: &CandidateParse) -> Option<i64> {
     match parse.language {
-        Language::Fa | Language::Ur => parse.origin.lemma_id,
+        Language::Fa => parse.origin.lemma_id,
         _ => None,
     }
 }

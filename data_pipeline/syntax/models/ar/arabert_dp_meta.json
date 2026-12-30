@@ -1,0 +1,44 @@
+{
+  "paper": "arXiv:2610.02529 (Damom, Shormani et al., Oct 2026)",
+  "base_model": "aubmindlab/bert-base-arabertv02",
+  "format": "S [SEP] N1: cN1 [SEP] N2: cN2",
+  "max_length": 128,
+  "labels": {
+    "0": "N1 (High / Head / VP Attachment)",
+    "1": "N2 (Low / Embedded / NP Attachment)"
+  },
+  "licenses": {
+    "base_model": "Apache-2.0",
+    "shormani_dp_gold": "CC BY 4.0",
+    "ud_arabic_pud": "CC BY-SA 3.0",
+    "extended_quranic_treebank": "MIT / CC BY 4.0 / GPL"
+  },
+  "onnx_file": {
+    "name": "arabert_dp_int8.onnx",
+    "size_bytes": 136046184,
+    "sha256": "506d61e3360c243700e51835e05625ef3a26c40d499f50c96595c9e4f50f5908"
+  },
+  "vocab_file": {
+    "name": "arabert_vocab.txt",
+    "size_bytes": 824793,
+    "sha256": "ccf94b477c9f7fbea1c975ef1d2c4c72940bf07fcd5b75938f0fb922568a1b12"
+  },
+  "val_metrics": {
+    "accuracy": 0.8981,
+    "macro_f1": 0.8866,
+    "weighted_f1": 0.8981,
+    "binary_f1_n2": 0.9228,
+    "count": 432
+  },
+  "int8_test_metrics": {
+    "accuracy": 0.73,
+    "macro_f1": 0.5858,
+    "weighted_f1": 0.7129,
+    "binary_f1_n2": 0.3415,
+    "n1_precision": 0.7952,
+    "n1_recall": 0.8684,
+    "n2_precision": 0.4118,
+    "n2_recall": 0.2917,
+    "count": 100
+  }
+}

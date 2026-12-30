@@ -16,8 +16,22 @@ public struct ReadingView: View {
     public let classicalArticles: (String) throws -> [ClassicalArticle]
     /// Traditional morphology of an Arabic reading, from morph-core.
     public let sarf: (CandidateParse) throws -> Sarf?
+    public let dictionaryResults: [DictionaryResult]
+    public let dictionaryError: String?
+    public let copyCitation: (DictionaryResult, DictionaryEntry) -> Void
     public let onSelectParse: (Int) -> Void
     public let onSelectToken: (Int) -> Void
+    private let externalLeipzig: Binding<Bool>?
+    @State private var localLeipzig = false
+    @State private var showTier3Details = false
+
+    private var leipzigBinding: Binding<Bool> {
+        externalLeipzig ?? $localLeipzig
+    }
+
+    private var useLeipzigLabels: Bool {
+        leipzigBinding.wrappedValue
+    }
 
     public init(
         reading: Reading,
@@ -26,8 +40,12 @@ public struct ReadingView: View {
         openArticle: Binding<String?>,
         showCodes: Bool = true,
         showDiagnostics: Bool = false,
+        useLeipzigLabels: Binding<Bool>? = nil,
         classicalArticles: @escaping (String) throws -> [ClassicalArticle],
         sarf: @escaping (CandidateParse) throws -> Sarf?,
+        dictionaryResults: [DictionaryResult] = [],
+        dictionaryError: String? = nil,
+        copyCitation: @escaping (DictionaryResult, DictionaryEntry) -> Void = { _, _ in },
         onSelectParse: @escaping (Int) -> Void,
         onSelectToken: @escaping (Int) -> Void
     ) {
@@ -37,8 +55,12 @@ public struct ReadingView: View {
         _openArticle = openArticle
         self.showCodes = showCodes
         self.showDiagnostics = showDiagnostics
+        self.externalLeipzig = useLeipzigLabels
         self.classicalArticles = classicalArticles
         self.sarf = sarf
+        self.dictionaryResults = dictionaryResults
+        self.dictionaryError = dictionaryError
+        self.copyCitation = copyCitation
         self.onSelectParse = onSelectParse
         self.onSelectToken = onSelectToken
     }
@@ -114,38 +136,73 @@ public struct ReadingView: View {
     // MARK: - Word
 
     private func wordTab(_ parse: CandidateParse) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            wordHeading(parse)
-            wordParts(parse)
-            if parse.language == .ar { SarfSection(parse: parse, load: sarf) }
+        let others = ReadingRules.others(in: reading.response.parses, shown: reading.activeIndex)
+        let supportsParadigm = parse.language == .ar || parse.language == .de
+        let hasTier3 = !others.isEmpty || supportsParadigm || parse.etymology != nil || !parse.literaryExamples.isEmpty
 
-            let others = ReadingRules.others(in: reading.response.parses, shown: reading.activeIndex)
-            if !others.isEmpty {
-                ReadingSection("It could also be") {
-                    VStack(spacing: 0) {
-                        ForEach(others, id: \.index) { other in
-                            OtherReadingRow(other: other) { onSelectParse(other.index) }
+        return VStack(alignment: .leading, spacing: 18) {
+            // Tier 1: Overview (headword, lemma, concise gloss, plain/Leipzig form, ambiguity badge)
+            wordHeading(parse, otherCount: others.count)
+
+            // Tier 1 + Tier 2: Interactive SegmentedWordBar with inline Morpheme Inspector
+            wordParts(parse)
+
+            // External dictionaries (closed one-line rows that open in place)
+            DictionarySection(
+                results: dictionaryResults,
+                errorMessage: dictionaryError,
+                onCopyCitation: copyCitation
+            )
+
+            // Tier 3: Details on Demand (collapsible MorphInspectorDrawer)
+            if hasTier3 {
+                let summaryParts: [String] = [
+                    others.isEmpty ? nil : "\(others.count) other reading\(others.count == 1 ? "" : "s")",
+                    parse.language == .ar ? "Ṣarf & dictionaries" : (parse.language == .de ? "Inflection paradigm" : nil),
+                    parse.etymology != nil ? "Etymology" : nil,
+                    parse.literaryExamples.isEmpty ? nil : "Examples",
+                ].compactMap { $0 }
+
+                MorphInspectorDrawer(
+                    title: "Details & paradigms",
+                    summary: summaryParts.joined(separator: " · "),
+                    isExpanded: $showTier3Details
+                ) {
+                    if !others.isEmpty {
+                        ReadingSection("It could also be") {
+                            VStack(spacing: 0) {
+                                ForEach(others, id: \.index) { other in
+                                    OtherReadingRow(other: other) { onSelectParse(other.index) }
+                                }
+                            }
                         }
                     }
+                    if supportsParadigm { SarfSection(parse: parse, load: sarf) }
+                    if let etymology = parse.etymology {
+                        ReadingSection("Where it comes from") { origin(etymology) }
+                    }
+                    if let example = parse.literaryExamples.first {
+                        ReadingSection(Self.title(of: example.kind)) { quotation(example, parse.language) }
+                    }
+                    if parse.language == .ar, let root = parse.root {
+                        ClassicalSection(root: root, articles: Result { try classicalArticles(root) }, open: $openArticle)
+                    }
                 }
-            }
-
-            if let etymology = parse.etymology {
-                ReadingSection("Where it comes from") { origin(etymology) }
-            }
-            if let example = parse.literaryExamples.first {
-                ReadingSection(Self.title(of: example.kind)) { quotation(example, parse.language) }
-            }
-            if parse.language == .ar, let root = parse.root {
-                ClassicalSection(root: root, articles: Result { try classicalArticles(root) }, open: $openArticle)
             }
             source(parse)
         }
         .padding(ReadingLayout.margin)
     }
 
-    private func wordHeading(_ parse: CandidateParse) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func wordHeading(_ parse: CandidateParse, otherCount: Int) -> some View {
+        let formText = useLeipzigLabels
+            ? ([String(describing: parse.pos).uppercased()] + parse.unimorphTags).joined(separator: ".")
+            : ReadingRules.form(parse)
+        let currentToken = reading.tokens.indices.contains(reading.selectedTokenIndex)
+            ? reading.tokens[reading.selectedTokenIndex]
+            : nil
+
+        return VStack(alignment: .leading, spacing: 6) {
             FlowLayout(spacing: 12) {
                 ScriptText(ReadingRules.headword(parse), parse.language, 34, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
@@ -159,9 +216,26 @@ public struct ReadingView: View {
             if !parse.gloss.isEmpty {
                 Text(BiDiFormatting.isolate(parse.gloss)).readingFont(21)
             }
-            Text(ReadingRules.form(parse)).foregroundColor(ReadingColor.quiet)
+            FlowLayout(spacing: 8) {
+                Text(formText)
+                    .foregroundColor(ReadingColor.quiet)
+                if otherCount > 0 {
+                    AmbiguityBadge("+\(otherCount) reading\(otherCount == 1 ? "" : "s")") {
+                        showTier3Details = true
+                    }
+                }
+                if let tok = currentToken, ReadingRules.hasUncertainVowels(tok) {
+                    AmbiguityBadge("Vowels uncertain", isWarning: true)
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
             if let form = ReadingRules.dictionaryForm(parse) {
-                (Text("Dictionary form: ") + .script(form, parse.language))
+                (Text("Lemma: ") + .script(form, parse.language))
+                    .foregroundColor(ReadingColor.quiet)
+            } else if parse.language == .de,
+                      reading.response.normalizedSurface.lowercased() != parse.lemma.lowercased()
+            {
+                (Text("Surface form: ") + .script(reading.response.querySurface, .de))
                     .foregroundColor(ReadingColor.quiet)
             }
         }
@@ -172,25 +246,16 @@ public struct ReadingView: View {
     @ViewBuilder
     private func wordParts(_ parse: CandidateParse) -> some View {
         let parts = ReadingRules.parts(of: parse, written: reading.response.normalizedSurface)
-        if parts.count > 1 || parse.root != nil {
-            ReadingSection("How it is built") {
-                if parts.count > 1 {
-                    FlowLayout(spacing: 6, isRightToLeft: BiDiFormatting.isRTL(parse.language)) {
-                        ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                            PartCell(part: part, language: parse.language)
-                        }
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                }
-                if let root = parse.root {
-                    HStack(spacing: 24) {
-                        LabelledForm(label: "Root", value: root, language: parse.language)
-                        if let pattern = parse.pattern {
-                            LabelledForm(label: "Pattern", value: pattern, language: parse.language)
-                        }
-                    }
-                }
-            }
+        let activeArc = reading.arcs.first(where: { $0.dependentIndex == reading.selectedTokenIndex })
+        let roleLine = activeArc.map { reading.roleLine($0) }
+        if !parts.isEmpty || parse.root != nil {
+            SegmentedWordBar(
+                parse: parse,
+                parts: parts,
+                syntacticRoleLine: roleLine,
+                syntacticDeprel: activeArc?.label,
+                useLeipzig: leipzigBinding
+            )
         }
     }
 
@@ -349,15 +414,21 @@ private struct SarfSection: View {
                     Text("This couldn’t be opened: \(String(describing: error))").foregroundColor(ReadingColor.quiet)
                 }
             case .success(let sarf?):
-                ReadingSection("Traditional grammar") {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("How Arabic grammars describe it")
-                        ArabicTerm("(الصرف)", 15)
+                let isArabic = parse.language == .ar
+                ReadingSection(isArabic ? "Traditional grammar" : "Inflection paradigm") {
+                    if isArabic {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("How Arabic grammars describe it")
+                            ArabicTerm("(الصرف)", 15)
+                        }
+                        .foregroundColor(ReadingColor.quiet)
+                    } else {
+                        Text("Attested German forms from the lexicon")
+                            .foregroundColor(ReadingColor.quiet)
                     }
-                    .foregroundColor(ReadingColor.quiet)
-                    ForEach(Array(sarf.facts.enumerated()), id: \.offset) { _, fact in factRow(fact) }
-                    if !sarf.forms.isEmpty { table(of: sarf.forms) }
-                    if !sarf.persons.isEmpty { persons(sarf.persons) }
+                    ForEach(Array(sarf.facts.enumerated()), id: \.offset) { _, fact in factRow(fact, isArabic: isArabic) }
+                    if !sarf.forms.isEmpty { table(of: sarf.forms, language: parse.language) }
+                    if !sarf.persons.isEmpty { persons(sarf.persons, language: parse.language) }
                 }
             case .success(nil):
                 EmptyView()
@@ -367,26 +438,37 @@ private struct SarfSection: View {
         .task(id: parse) { result = Result { try load(parse) } }
     }
 
-    private func factRow(_ fact: SarfFact) -> some View {
+    private func factRow(_ fact: SarfFact, isArabic: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(fact.label).readingFont(14).foregroundColor(ReadingColor.quiet)
-            ArabicTerm(fact.term, 17)
+            if isArabic {
+                ArabicTerm(fact.term, 17)
+            } else {
+                Text(fact.term).readingFont(16, .semibold)
+            }
             if !fact.note.isEmpty { Text(fact.note).foregroundColor(ReadingColor.quiet) }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func table(of forms: [SarfForm]) -> some View {
-        VStack(spacing: 0) {
+    private func table(of forms: [SarfForm], language: Language) -> some View {
+        let isArabic = language == .ar
+        return VStack(spacing: 0) {
             ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
                 ReadingRule()
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(form.label)
-                        ArabicTerm(form.term, 14).foregroundColor(ReadingColor.quiet)
+                        if isArabic {
+                            ArabicTerm(form.term, 14).foregroundColor(ReadingColor.quiet)
+                        } else {
+                            Text(form.term)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(ReadingColor.quiet)
+                        }
                     }
                     Spacer(minLength: 0)
-                    ScriptText(form.form, .ar, 21, weight: .bold)
+                    ScriptText(form.form, language, isArabic ? 21 : 17, weight: .bold)
                         .multilineTextAlignment(.trailing)
                         .environment(\.layoutDirection, .leftToRight)
                 }
@@ -399,7 +481,8 @@ private struct SarfSection: View {
     }
 
     @ViewBuilder
-    private func persons(_ rows: [SarfPerson]) -> some View {
+    private func persons(_ rows: [SarfPerson], language: Language) -> some View {
+        let isArabic = language == .ar
         Button { showPersons.toggle() } label: {
             Text(showPersons ? "Hide all persons" : "Show all persons")
                 .readingFont(16, .semibold)
@@ -414,12 +497,19 @@ private struct SarfSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(row.person).readingFont(14)
-                        ArabicTerm("\(row.pronoun) (\(row.term))", 14)
+                        if isArabic {
+                            ArabicTerm("\(row.pronoun) (\(row.term))", 14)
+                        } else {
+                            Text("\(row.pronoun) (\(row.term))").readingFont(14, .semibold)
+                        }
                     }
                     .foregroundColor(ReadingColor.quiet)
-                    FlowLayout(spacing: 18, isRightToLeft: true) {
-                        ForEach([row.past, row.present, row.command].filter { !$0.isEmpty }, id: \.self) {
-                            ScriptText($0, .ar, 21, weight: .bold)
+                    let cols = isArabic
+                        ? [row.past, row.present, row.command].filter { !$0.isEmpty }
+                        : [row.present, row.past, row.command].filter { !$0.isEmpty }
+                    FlowLayout(spacing: 18, isRightToLeft: isArabic) {
+                        ForEach(cols, id: \.self) {
+                            ScriptText($0, language, isArabic ? 21 : 17, weight: .bold)
                         }
                     }
                     .environment(\.layoutDirection, .leftToRight)
@@ -428,9 +518,13 @@ private struct SarfSection: View {
                 .accessibilityElement(children: .combine)
             }
             .textSelection(.enabled)
-            Text("From the right: past, present and, for “you”, the command.")
-                .readingFont(14)
-                .foregroundColor(ReadingColor.quiet)
+            Text(
+                isArabic
+                    ? "From the right: past, present and, for “you”, the command."
+                    : "Left to right: present, preterite and, for 2nd person, imperative."
+            )
+            .readingFont(14)
+            .foregroundColor(ReadingColor.quiet)
         }
     }
 }

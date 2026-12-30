@@ -10,10 +10,8 @@ GOLDEN_PATH = ROOT / "tests" / "golden_tests.json"
 
 LANG_NAMES = {
     "de": "German",
-    "en": "English",
     "ar": "Arabic",
     "fa": "Persian",
-    "ur": "Urdu",
 }
 
 

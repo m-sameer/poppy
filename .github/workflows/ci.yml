@@ -97,7 +97,7 @@ jobs:
         run: pytest data_pipeline/tests/test_unimorph_map.py data_pipeline/tests/test_schema_and_verify.py -v
 
   packs-and-golden:
-    name: Build 5 Packs & Run 51-Case Golden Oracle
+    name: Build 3 Packs & Run 31-Case Golden Oracle
     needs: [rust-lint, python-etl-unit]
     runs-on: ubuntu-latest
     steps:
@@ -125,9 +125,9 @@ jobs:
           restore-keys: |
             datasets-v1-
 
-      - name: Build and verify all 5 offline language packs
+      - name: Build and verify all 3 offline language packs
         run: |
-          for lang in de en ar fa ur; do
+          for lang in de ar fa; do
             python3 -m data_pipeline.build_pack --lang "$lang"
             python3 -m data_pipeline.common.enrich_pack --lang "$lang"
             python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
@@ -139,8 +139,8 @@ jobs:
       - name: Run full Rust workspace tests
         run: cargo test --workspace
 
-      - name: Run 51-case golden test oracle (all 5 languages)
-        run: ./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+      - name: Run 31-case golden test oracle (all 3 languages)
+        run: ./scripts/run-golden-tests.sh --langs de,ar,fa
 
       - name: Latency guard (bench p99 must stay <= 10 ms, AGENTS.md §4)
         run: ./scripts/check-latency.sh

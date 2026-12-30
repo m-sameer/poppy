@@ -25,7 +25,7 @@ from data_pipeline.common.examples import extract_examples_for_entry
 from data_pipeline.common.schema_sql import SCHEMA_VERSION
 from data_pipeline.common.verify_pack import verify_pack
 
-ALL_LANGS = ("de", "en", "ar", "fa", "ur")
+ALL_LANGS = ("de", "ar", "fa")
 
 ENRICHMENT_DDL = """
 CREATE TABLE IF NOT EXISTS etymologies (

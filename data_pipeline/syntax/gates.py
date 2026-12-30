@@ -19,7 +19,6 @@ from __future__ import annotations
 # `ar` dates from the S1 design and is met with engine inputs.
 UAS_THRESHOLD: dict[str, float] = {
     "de": 82.0,
-    "en": 82.0,
     "ar": 85.0,
     "fa": 85.0,
 }
@@ -44,20 +43,6 @@ SYNTAX_FORMAT_VERSION = 1
 #   hidden 96 / emb 24: UAS 83.32, LAS 76.64 (767K params)  <- shipped
 # Both had levelled off when training stopped.
 ARCHITECTURE: dict[str, dict[str, float]] = {
-    "en": {
-        "seq_len_cap": 128,
-        "window": 15,
-        "hidden": 128,
-        "emb_dim": 24,
-        "char_buckets": 25000,
-        "upos_dim": 18,
-        "feats_dim": 6,
-        "input_dim": 48,
-        "n_offsets": 31,
-        "dropout": 0.4,
-        "input_dropout": 0.2,
-        "word_dropout": 0.15,
-    },
     "fa": {
         "seq_len_cap": 128,
         "window": 15,

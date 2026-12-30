@@ -7,7 +7,7 @@ import PoppyBridge
 /// list. For root tokens `isRoot` is `true` and `headIndex == dependentIndex`;
 /// the UI keys off `isRoot` structurally, never off `label` (the model is not
 /// required to emit the literal label "root").
-public struct DependencyArc: Equatable {
+public struct DependencyArc: Equatable, Sendable {
     public let dependentIndex: Int
     public let headIndex: Int
     public let label: String

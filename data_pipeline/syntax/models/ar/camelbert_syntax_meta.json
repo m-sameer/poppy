@@ -1,0 +1,81 @@
+{
+  "backbone": "CAMeL-Lab/bert-base-arabic-camelbert-mix",
+  "backbone_license": "MIT",
+  "datasets": [
+    "Extended Quranic Treebank (MIT / CC BY 4.0 / GPL)",
+    "UD_Arabic-PUD (CC BY-SA 3.0)",
+    "Tashkeela-Fadel (GPL / open vocalized Arabic corpus)"
+  ],
+  "quantization": "dynamic-int8",
+  "num_labels": 28,
+  "labels": [
+    "root",
+    "irab:adj",
+    "irab:app",
+    "irab:cert",
+    "irab:circ",
+    "irab:cog",
+    "irab:cond",
+    "irab:conj",
+    "irab:emph",
+    "irab:exp",
+    "irab:gen",
+    "irab:ipred",
+    "irab:isubj",
+    "irab:link",
+    "irab:neg",
+    "irab:obj",
+    "irab:other",
+    "irab:pass",
+    "irab:poss",
+    "irab:pred",
+    "irab:pro",
+    "irab:prp",
+    "irab:res",
+    "irab:rslt",
+    "irab:spec",
+    "irab:sub",
+    "irab:subj",
+    "irab:voc"
+  ],
+  "irab_classes": [
+    "",
+    "َ",
+    "ُ",
+    "ِ",
+    "ْ",
+    "ً",
+    "ٌ",
+    "ٍ",
+    "َّ",
+    "ُّ",
+    "ِّ",
+    "ًّ",
+    "ٌّ",
+    "ٍّ"
+  ],
+  "metrics": {
+    "quranic_uas_fp32": 81.55,
+    "quranic_las_fp32": 63.44,
+    "msa_pud_uas_fp32": 88.98,
+    "msa_pud_las_fp32": 84.08,
+    "tashkeela_irab_acc_fp32": 96.62,
+    "msa_pud_uas_int8": 86.71,
+    "msa_pud_las_int8": 80.88,
+    "tashkeela_irab_acc_int8": 95.77
+  },
+  "artifacts": {
+    "camelbert_syntax_int8.onnx": {
+      "bytes": 110233404,
+      "sha256": "33e3c187709c474636e617c39b294a4b9b7410f0c1342b10aafbd78346de1fba"
+    },
+    "vocab.txt": {
+      "bytes": 304561,
+      "sha256": "1df5f8da6ad6c56153c7a974c0b149bb7a0a6e332bcfa795c99deee6c1136ce2"
+    },
+    "labels.json": {
+      "bytes": 409,
+      "sha256": "619961224f9a857897a1dfd51f68bb6f83ecabd959e86d5ebe193f529f810d35"
+    }
+  }
+}

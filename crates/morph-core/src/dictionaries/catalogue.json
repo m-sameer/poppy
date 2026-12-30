@@ -1,0 +1,247 @@
+[
+  {
+    "id": "lane-ar",
+    "meta": {
+      "title": "An Arabic-English Lexicon",
+      "language": "ar",
+      "edition": "1863",
+      "author": "Edward William Lane",
+      "license": "CC BY-SA 3.0 US",
+      "url": "https://github.com/alpheios-project/lan",
+      "format": "tei"
+    },
+    "summary": "Classical Arabic lexicon arranged by root (Perseus text with Alpheios corrections).",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u$0.xml",
+        "sha512": "906a921e67e93fe671f6d0993656d6eb0800c5563a669059e19fd928bfeef89dc30163b7ac8bf803f4db704114bc767eba1c970cb485200f641659925fccacc5",
+        "size_bytes": 2776735
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_0.xml",
+        "sha512": "858f138db15d948286cbb360df7be74a1795ef6551b50303030d4562980fb782a48713fb5ba314f732933abeb6439f8549884be5be516c04737a0d581e3a4cc3",
+        "size_bytes": 843289
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_A0.xml",
+        "sha512": "4e98331d3ee7bb1563755a8652eb353174e802fcac9528dc4cff1115d375913fbc090388b91645bb96f3a0710ab613aa6fe2ab515717990aaecc579845c9ad6c",
+        "size_bytes": 2545532
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_D0.xml",
+        "sha512": "39eca3fd303151cc6e8947445a59aaef79df5a763b8a8fc834aff82b98fa1375fc77c9a41b6d0504e760e6e84c56c1bcfe6bb0b31c2f4023a9ff392c5ce92695",
+        "size_bytes": 1087619
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_E0.xml",
+        "sha512": "70f184dc643f3b32e18127be824804f1fa2f7e1e611061c5592912c60525daf2941b23db60f7ad5232fbcbb433657fa7246fc4c8c9f5dfac56047069601f81a8",
+        "size_bytes": 5346083
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_H0.xml",
+        "sha512": "ea05efea8a4733fa64f364f21ab9c6b83cce11c237bbd634fd552facd270c99612b176b50038ab306415c9532a9942d90b51c36e534099a8780c75828f6b7085",
+        "size_bytes": 3773723
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_S0.xml",
+        "sha512": "83046ffc2346280c073981da2e8d9d74c2a7b59281a35772e676e67efbd1fe2de3f9171e716ac1b71a27bc2e69aa7223877cf27991334d28a55346eb493f8ea5",
+        "size_bytes": 2269193
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_T0.xml",
+        "sha512": "5e2fa1c65f0a86d79bf4206fe26b47eb24512316f03cb617bdcfc962a347d7c7406d39f5b402d3168dc69ffb80fe2b7cb9c45ec582faa126e46e049bb5890209",
+        "size_bytes": 1620522
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_Y0.xml",
+        "sha512": "e43a38feb551fab76dfc3cc9e8a4a928634d07905bc7492817247af6cceccf1a7e9ee37d6041cd964417787a2ded5f67f3e84884416f3e0548c2197401f9d441",
+        "size_bytes": 121489
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_Y1.xml",
+        "sha512": "81359a68fac870e1c567d12936b04c19632290da9145f88351a272fbc5a94fe22cd9cb7c9de7d453ad4344f1575ff4c38fa2a4001edec7ff06246a78404436a1",
+        "size_bytes": 39512
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/u_Z0.xml",
+        "sha512": "3e9f1d6e94a1337e550dcb44ced1f70fc09dc51e76c2f91f3d3205cc819a4b54369e975d7a80c7cfb5773cbbb1384f08ee21b8567c43e0aee42a875093d4fb7d",
+        "size_bytes": 416165
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ua0.xml",
+        "sha512": "a1239faf78ddb6d5cfebeb53355e5ffff030727ed69e19a93a2019711726c75854c40c03c71d12a8a3e026f70542ebe6196248107de4561c484e0d997aab1848",
+        "size_bytes": 843288
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ub0.xml",
+        "sha512": "6b3686fd49a0a7e6fbcbbb95d6af2906f53765702a9f78fab4fd24f1e92c117e041d1ad239da232528bdf953e2aa7712019a6ddf7ada82b9b5c94684be2c884f",
+        "size_bytes": 2820255
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ud0.xml",
+        "sha512": "75334a2a2682da1f6ef0e6e5a37c83f9f459904451ff89f82dfe33c865361a16d53a50e8096077b97c3bd09b7e6fa4b8b5fead2f57b5fffea5eb5c33d05156b5",
+        "size_bytes": 2026062
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uf0.xml",
+        "sha512": "49111d19fc954538f93db329f8123e047ede3f27b3878915330815e0b74c4409115457353a5167b9c63b855b0c852f5c63b1de542ef5eb38321f09a9416df1fe",
+        "size_bytes": 2850276
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ug0.xml",
+        "sha512": "50e1d38801c0283c28bc26d74d9a65a1c31d751ff774f2b9bca7ce23e745c1c7b8a69ecdd376eac607212aebc1b768d12b6519f6375e5ccfb3d555605cd2af4c",
+        "size_bytes": 1883624
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uh0.xml",
+        "sha512": "089f4c2b56c25e56f2f8f8e70921e48290f85a2fcc2ed3cf498d040e533adf2f7149e49d477a730273d018b368cda19a1ad58c6aa123b51567f448421313912f",
+        "size_bytes": 725829
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uh1.xml",
+        "sha512": "a43ab8a0295271cfe21f99078272bae665ba50759778ddc277faecbf8e5c34ecba64139c53947413373e64cdd801f1f7903210e6bc61e879ade24309850da2ef",
+        "size_bytes": 146250
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uj0.xml",
+        "sha512": "b0ae527810faf02bd1068538574c549f0205334e85c064c9e389f63d9d0ad824f360132a338063cc10c97322d4cf8a1fda75e672a5175d137d35eb4a9e4b603b",
+        "size_bytes": 2423870
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uk0.xml",
+        "sha512": "e924e7860746b676571ff1761560aa464ebd2ac95fc51aee95f4d2b984ebc76f4b814bdfbd027106c5450ca6e6c48993a5d59b9a6b0557f36bad08540a0a9846",
+        "size_bytes": 1048368
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uk1.xml",
+        "sha512": "1dfcccacd49fb54b2eb212b14d42579417fd68f86118ee27680fe38ce71317e111803b8d90fe0575934ba42af995ef97930fa8429d7dea4cf54003d44921192e",
+        "size_bytes": 175908
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ul0.xml",
+        "sha512": "64e6d75caae05a96ef26e2964c2f1a19cf5bb557f4086c1e3f35c939f04855bfda5a6659a0a614521a16eba50285f4e921ade2c286af51a433fede28dca07f59",
+        "size_bytes": 801421
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ul1.xml",
+        "sha512": "a8ba597b61444bd547acbfe7d48cf9f7315702cfafb57a60efb50fc6b2e84245db0beb347cedac852a70b057fcf724c14104d6097e96f9c11d200b42087be2c5",
+        "size_bytes": 188889
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/um0.xml",
+        "sha512": "bf9a0a3c60dc04f17c6e0fda7f7b319666b82487aa0040f0eb64146c1ecb2e95896268e26a01f5cf86740bafb5135d539d316a3e990afb8d661980f84dea863d",
+        "size_bytes": 1092324
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/um1.xml",
+        "sha512": "117e29a372f35fde1a39092aea7ce139cfe7a4c8228c695173ffb4dde3becb3be8cdb9ecae9dcc9dd743f8d15609f2c7ebcb284e96d2aff39e66b08be4a5ecfe",
+        "size_bytes": 257409
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/un0.xml",
+        "sha512": "40cd101976e0e1ae33400aedf44b2e83e6f7f6206152ea59d16904a4ca735228d6588003a69d97545f825d70bf5790296836888812d65be5689feed5d74c03fb",
+        "size_bytes": 2138826
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/un1.xml",
+        "sha512": "0373a22625161770a67ed0a45eb227f369c2d001ba0d5c5428f64a5e6b547e909b2140849adc523929eb53f6628ef754cb614741125a96fff7524e56ed2bf366",
+        "size_bytes": 333444
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uq0.xml",
+        "sha512": "2dbee23ab645c88336b44764da18732f802fd0f9ebc9f1e4ca01f66cb48ef37942d1613926a25a8e696edf6c58bd7b2274f0364b14514017fbf84fc8af4715ef",
+        "size_bytes": 1886654
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uq1.xml",
+        "sha512": "33e9ce3f02feda104d5fbbdd7fd91b3f04882b6e05efbc07020f11e6137f173d0e1964f69834e9f56844b0a1962d3aa398a6fe32107f93c171e420799fd5f5cc",
+        "size_bytes": 367897
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uq2.xml",
+        "sha512": "a105f07fadf8dcb8644c3a3d7189a1e03d25f903ef050feddb8d458be2899249847caf957224caa865392415824041db0b70e33583448dcc6fd68409723d9ab3",
+        "size_bytes": 459444
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ur0.xml",
+        "sha512": "daddc5f8287b81fe61ca917438ca2114b8bd4c61830e997a53c38fb20a864e444861fa4b08e39189ac8e4508f5d4389131f59cece49c1fb26c7cc05141f0a215",
+        "size_bytes": 4031906
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/us0.xml",
+        "sha512": "4b1053e080d95ff94ecdf893004b4c1b22ce7d19fde9e9a299f234665756194f18fe078311afd4a1617b74f025a84879b87b579ae02d53f17e49650aa303382b",
+        "size_bytes": 3882510
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ut0.xml",
+        "sha512": "3822f223bbf94adb62d6fcce89e300d871aa7b8ddd2d12489c8f021054e565465f636b8532137272893f5ebbbff7d17ae14d5832d212e0dbbea81560788f1e38",
+        "size_bytes": 669836
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uv0.xml",
+        "sha512": "1f6f21bf2b900f727345e79915eb31cc8d3572827aab0d73505dc79af76f8cb02128ed5614d24a002e74714cecaa80682089d7a937832304b98b4acfa8038f86",
+        "size_bytes": 770803
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uw0.xml",
+        "sha512": "1915ddd6dcbcba79445d712e247731f1bb7dcc953380a887b462619413abf1bcf4e2e0a2f2507f54cd701d8fb73f800329a8e106e5134dd357c40c7222503550",
+        "size_bytes": 1037452
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uw1.xml",
+        "sha512": "0636c93df14c48ba4f52d597c8c0a40e8f43138ab48add2249a4ede16cee63c825ac47d94b22c333affefe5d05d795d784b781970ee1b90c51dfdb1f5e1c78db",
+        "size_bytes": 329717
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/ux0.xml",
+        "sha512": "be4c2eff828d0c1fdd1694b26929aef282fa1b97c5393163e3858c94b9c37996262f55304505fdbafb3af81e280198d5d4be7871793ed9008fa5bf871a46bf0b",
+        "size_bytes": 2805549
+      },
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/lan/7dd04e1182c13a4b0883978867d2a3b04616542a/db/lexica/ara/lan/uz0.xml",
+        "sha512": "548f510ccb365767680c20e386c314fea3b5377237cf5326de3cdd1547aca4c2da5db7f02576ff4fe21f15cfb64b226cb4d98d1254f4760b28aa187876ced1c3",
+        "size_bytes": 1427809
+      }
+    ]
+  },
+  {
+    "id": "freedict-arabic-english-ar",
+    "meta": {
+      "title": "FreeDict Arabic-English",
+      "language": "ar",
+      "edition": "0.6.3",
+      "author": "Arabeyes / FreeDict",
+      "license": "GPL-2.0-or-later",
+      "url": "https://freedict.org/downloads/",
+      "format": "tei"
+    },
+    "summary": "Open Arabic-English dictionary (~53,000 headwords).",
+    "files": [
+      {
+        "url": "https://download.freedict.org/dictionaries/ara-eng/0.6.3/freedict-ara-eng-0.6.3.src.tar.xz",
+        "sha512": "d911846859d6a6a92f2e04f0f255951ae22f3ad1f14e5dfa42c9267236b93c6e1135b02809491bd9772d8d47d76b512ae52425c266c0cc4fbb958eed06fb4995",
+        "size_bytes": 817392
+      }
+    ]
+  },
+  {
+    "id": "freedict-german-english-de",
+    "meta": {
+      "title": "FreeDict German-English",
+      "language": "de",
+      "edition": "1.9-fd1",
+      "author": "Frank Richter (Ding) / FreeDict",
+      "license": "GPL-3.0-or-later / AGPL-3.0-or-later",
+      "url": "https://freedict.org/downloads/",
+      "format": "tei"
+    },
+    "summary": "Comprehensive German-English dictionary (~517,000 headwords).",
+    "files": [
+      {
+        "url": "https://download.freedict.org/dictionaries/deu-eng/1.9-fd1/freedict-deu-eng-1.9-fd1.src.tar.xz",
+        "sha512": "31c7143ae53074a5f357b80f4a6ccce8fa26f77a237476edca1353d5783293a0a8aef3a47f087de3e0c38f5aa7064196b7347886e1049116dc2964c6532397bc",
+        "size_bytes": 18183480
+      }
+    ]
+  }
+]

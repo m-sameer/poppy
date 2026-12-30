@@ -16,7 +16,7 @@ class EvidenceLineTest {
         translit: String? = null,
     ) = CandidateParse(
         rank = 1u,
-        language = Language.UR,
+        language = Language.FA,
         score = 1f,
         lemma = "علم",
         lemmaUnvocalized = null,
@@ -46,8 +46,8 @@ class EvidenceLineTest {
         val arabic = parse(Evidence.DERIVED, vocalized = "كِتَابُهُ").copy(language = Language.AR, lemma = "كِتَاب")
         assertEquals("كِتَابُهُ", headword(arabic))
         assertEquals("كِتَاب", dictionaryForm(arabic))
-        val urdu = parse(Evidence.ATTESTED, vocalized = "عِلْم")
-        assertEquals("عِلْم", headword(urdu))
-        assertNull(dictionaryForm(urdu))
+        val persian = parse(Evidence.ATTESTED, vocalized = "عِلْم")
+        assertEquals("عِلْم", headword(persian))
+        assertNull(dictionaryForm(persian))
     }
 }

@@ -197,77 +197,6 @@
       "why": "final kasra marks ezafe"
     },
     {
-      "id": "ur-01",
-      "language": "ur",
-      "surface": "عِلْم",
-      "expect": {
-        "lemma": "علم",
-        "gloss_contains": "knowledge",
-        "evidence": "attested",
-        "translit": "'ilm"
-      },
-      "why": "against ʿalam \"mark, sign\""
-    },
-    {
-      "id": "ur-02",
-      "language": "ur",
-      "surface": "عَلَم",
-      "expect": {
-        "lemma": "علم",
-        "gloss_contains": "sign",
-        "evidence": "attested",
-        "translit": "'alam"
-      },
-      "why": "against ʿilm \"knowledge\""
-    },
-    {
-      "id": "ur-03",
-      "language": "ur",
-      "surface": "دَور",
-      "expect": {
-        "lemma": "دور",
-        "gloss_contains": "period",
-        "evidence": "attested",
-        "translit": "daur"
-      },
-      "why": "against dūr \"far\""
-    },
-    {
-      "id": "ur-04",
-      "language": "ur",
-      "surface": "قِدَم",
-      "expect": {
-        "lemma": "قدم",
-        "gloss_contains": "antiquity",
-        "evidence": "attested",
-        "translit": "qidam"
-      },
-      "why": "against qadam \"step\""
-    },
-    {
-      "id": "ur-05",
-      "language": "ur",
-      "surface": "وزیرِ",
-      "expect": {
-        "lemma": "وزیر",
-        "gloss_contains": "minister",
-        "evidence": "attested",
-        "tag": "EZ"
-      },
-      "why": "final kasra marks ezafe"
-    },
-    {
-      "id": "ur-06",
-      "language": "ur",
-      "surface": "کتاب",
-      "expect": {
-        "lemma": "کتاب",
-        "gloss_contains": "book",
-        "evidence": "attested"
-      },
-      "why": "the headword outranks the plural of kātib \"writer\""
-    },
-    {
       "id": "de-01",
       "language": "de",
       "surface": "Quellenkritik",
@@ -299,28 +228,6 @@
         "evidence": "attested"
       },
       "why": "separable participle"
-    },
-    {
-      "id": "en-01",
-      "language": "en",
-      "surface": "intertextuality",
-      "expect": {
-        "lemma": "intertextuality",
-        "gloss_contains": "text",
-        "evidence": "attested"
-      },
-      "why": "listed term"
-    },
-    {
-      "id": "en-02",
-      "language": "en",
-      "surface": "decontextualization",
-      "expect": {
-        "lemma": "decontextualization",
-        "gloss_contains": "formed from contextual",
-        "evidence": "conjectured"
-      },
-      "why": "unlisted derivation is labelled as inferred"
     },
     {
       "id": "fa-08",
@@ -382,64 +289,6 @@
       "why": "plural and \"some\" together"
     },
     {
-      "id": "en-03",
-      "language": "en",
-      "surface": "because",
-      "expect": {
-        "lemma": "because",
-        "gloss_contains": "cause",
-        "evidence": "attested"
-      },
-      "why": "everyday words with short dictionary entries are not cut"
-    },
-    {
-      "id": "en-04",
-      "language": "en",
-      "surface": "these",
-      "expect": {
-        "lemma": "this",
-        "gloss_contains": "here",
-        "evidence": "attested",
-        "tag": "PL"
-      },
-      "why": "listed only as a form of \"this\""
-    },
-    {
-      "id": "en-05",
-      "language": "en",
-      "surface": "is",
-      "expect": {
-        "lemma": "be",
-        "gloss_contains": "auxiliary",
-        "evidence": "attested",
-        "tag": "PRS"
-      },
-      "why": "a form of \"be\", not a word of its own"
-    },
-    {
-      "id": "en-06",
-      "language": "en",
-      "surface": "his",
-      "expect": {
-        "lemma": "his",
-        "gloss_contains": "belonging",
-        "evidence": "attested"
-      },
-      "why": "the everyday word before \"plural of hi\""
-    },
-    {
-      "id": "en-07",
-      "language": "en",
-      "surface": "saw",
-      "expect": {
-        "lemma": "see",
-        "gloss_contains": "perceive",
-        "evidence": "attested",
-        "tag": "PST"
-      },
-      "why": "past of \"see\" before \"to cut with a saw\""
-    },
-    {
       "id": "fa-13",
       "language": "fa",
       "surface": "مرد",
@@ -498,66 +347,6 @@
         "tag": "INDF"
       },
       "why": "the longest stem goes first, not کم \"few\""
-    },
-    {
-      "id": "en-08",
-      "language": "en",
-      "surface": "people",
-      "expect": {
-        "lemma": "people",
-        "gloss_contains": "Persons",
-        "evidence": "attested",
-        "tag": "N"
-      },
-      "why": "keeps its own meaning next to \"plural of person\""
-    },
-    {
-      "id": "en-09",
-      "language": "en",
-      "surface": "better",
-      "expect": {
-        "lemma": "better",
-        "gloss_contains": "Greater",
-        "evidence": "attested",
-        "tag": "ADJ"
-      },
-      "why": "keeps its own meaning next to \"comparative of good\""
-    },
-    {
-      "id": "en-10",
-      "language": "en",
-      "surface": "years",
-      "expect": {
-        "lemma": "year",
-        "gloss_contains": "time",
-        "evidence": "attested",
-        "tag": "PL"
-      },
-      "why": "a plural before \"a very long time\""
-    },
-    {
-      "id": "en-11",
-      "language": "en",
-      "surface": "asked",
-      "expect": {
-        "lemma": "ask",
-        "gloss_contains": "request",
-        "evidence": "attested",
-        "tag": "PST"
-      },
-      "why": "a past tense before the rare adjective"
-    },
-    {
-      "id": "en-12",
-      "language": "en",
-      "surface": "duck",
-      "expect": {
-        "lemma": "duck",
-        "gloss_contains": "bird",
-        "evidence": "attested",
-        "tag": "N"
-      },
-      "why": "the fuller entry stands for the word, not \"a cave passage\""
     }
   ],
   "known_gaps": [
@@ -582,34 +371,9 @@
       "planned_phase": 4
     },
     {
-      "language": "ur",
-      "surface": "مخطوطہ",
-      "planned_phase": 4
-    },
-    {
-      "language": "ur",
-      "surface": "اسلوبیات",
-      "planned_phase": 4
-    },
-    {
       "language": "de",
       "surface": "Geschichtlichkeit",
       "planned_phase": 4
-    },
-    {
-      "language": "en",
-      "surface": "codicological",
-      "planned_phase": 4
-    },
-    {
-      "language": "en",
-      "surface": "performativity",
-      "planned_phase": 4
-    },
-    {
-      "language": "en",
-      "surface": "tafsīr",
-      "planned_phase": 5
     }
   ]
 }

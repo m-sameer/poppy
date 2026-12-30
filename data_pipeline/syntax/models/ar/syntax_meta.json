@@ -1,5 +1,5 @@
 {
-  "syntax_bin_sha256": "eb712667ded38d9986b9be77592ef64c6decdff3062dbe5748b08a12d7ece7bb",
+  "syntax_bin_sha256": "c585c436d6f06de861990500f77a11f828fa1d221f264f42b17c1df954e9da78",
   "labels": [
     "root",
     "irab:adj",
@@ -33,15 +33,16 @@
   "pack_meta_syntax": {
     "format": 1,
     "language": "ar",
-    "uas_dev": 86.75,
-    "uas_dev_fp32": 86.75,
-    "las_dev": 79.69,
+    "uas_dev": 86.53,
+    "uas_dev_fp32": 86.53,
+    "las_dev": 79.19,
     "features": "engine",
     "quantization": "int8-symmetric",
-    "dataset": "Extended Quranic Treebank (e791af7), whole verses; dev = chapters 3, 12, 19, 26, 36, 40, 55, 67, 78, vowelled and plain",
-    "dataset_license": "MIT",
+    "dataset": "Extended Quranic Treebank (e791af7) + UD_Arabic-PUD (CC BY-SA 3.0); dev = chapters 3, 12, 19, 26, 36, 40, 55, 67, 78, vowelled and plain",
+    "dataset_license": "MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus); CC BY-SA 3.0 (UD_Arabic-PUD)",
     "train_split_sha256": {
-      "quranic_treebank": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813"
+      "quranic_treebank": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813",
+      "ud_arabic_pud": "a6d574a46815f6d6e7fa2e92944a2bbde0acaad5013010d92a99f1ef711ce17b"
     },
     "dev_split_sha256": "5ad7bdda8bd67bedaa4fd30a4a118d7c588250b7055f43e85f91390ac2ba7813",
     "tokens_cap": 128,
@@ -91,7 +92,7 @@
           "upos": "NOUN|VERB|ADJ",
           "feats": "Num=1|Case=1|Gender=1|Person=1|Chosen=8650753",
           "head": 5,
-          "relation": "irab:pred"
+          "relation": "irab:app"
         },
         {
           "surface": "القيوم",

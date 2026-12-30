@@ -30,21 +30,29 @@ let package = Package(
             path: "Frameworks/MorphCore.xcframework"
         ),
         .target(
+            name: "COnnxRuntime",
+            path: "Sources/COnnxRuntime",
+            publicHeadersPath: "include"
+        ),
+        .target(
             name: "PoppyBridge",
             dependencies: ["MorphCoreFFI"],
             path: "Sources/Bridge"
         ),
         .target(
             name: "PoppyMacOSCore",
-            dependencies: ["PoppyBridge"],
+            dependencies: ["PoppyBridge", "COnnxRuntime"],
             path: "Sources",
-            exclude: ["Bridge", "Launcher", "SmokeRunner"],
-            sources: ["Capture", "UI", "PoppyApp.swift"],
+            exclude: ["Bridge", "COnnxRuntime", "Launcher", "SmokeRunner"],
+            sources: ["Capture", "Dictionaries", "Services", "UI", "PoppyApp.swift"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("ApplicationServices"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreText"),
+                .linkedFramework("Security"),
             ]
         ),
         .executableTarget(

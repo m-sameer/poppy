@@ -65,10 +65,8 @@ final class SmokeTests: XCTestCase {
         let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
 
         XCTAssertEqual(BiDiFormatting.layoutDirection(for: .de), .leftToRight)
-        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .en), .leftToRight)
         XCTAssertEqual(BiDiFormatting.layoutDirection(for: .ar), .rightToLeft)
         XCTAssertEqual(BiDiFormatting.layoutDirection(for: .fa), .rightToLeft)
-        XCTAssertEqual(BiDiFormatting.layoutDirection(for: .ur), .rightToLeft)
 
         let deTop = try XCTUnwrap(
             bridge.analyze(surface: "Arbeitsvertragsrecht", languageHint: .de, maxParses: 5).parses.first
@@ -398,5 +396,153 @@ final class SmokeTests: XCTestCase {
                 return
             }
         }
+    }
+
+    func testArabicDpAmbiguityAndOnnxResolution() throws {
+        let packsURL = packsDirectoryURL()
+        let bridge = try MorphEngineBridge(packsDir: packsURL.path)
+        let sentence = try bridge.analyzeSentence(
+            text: "اعتمدت على كتاب الطالب الكبير",
+            languageHint: .ar,
+            maxParsesPerToken: 5
+        )
+        XCTAssertFalse(
+            sentence.ambiguityCandidates.isEmpty,
+            "Expected ConstructState ambiguity candidate for كتاب الطالب الكبير"
+        )
+        let repoRoot = packsURL.deletingLastPathComponent()
+        let modelURL = repoRoot.appendingPathComponent("dist/models/arabert-dp/arabert_dp_int8.onnx")
+        let vocabURL = repoRoot.appendingPathComponent("dist/models/arabert-dp/arabert_vocab.txt")
+        let resolved: [ArabertDpResolution] = ArabertDpService.shared.resolve(
+            sentence: sentence.text,
+            candidates: sentence.ambiguityCandidates,
+            modelPath: modelURL,
+            vocabPath: vocabURL
+        )
+        XCTAssertEqual(resolved.count, sentence.ambiguityCandidates.count)
+        let first = try XCTUnwrap(resolved.first)
+        XCTAssertEqual(first.probN1 + first.probN2, 1.0, accuracy: 1e-4)
+        if FileManager.default.fileExists(atPath: modelURL.path) {
+            XCTAssertTrue(first.modelBacked, "Expected live int8 AraBERTv02 ONNX inference on macOS")
+        }
+
+        // Verify DP resolution directly updates the syntactic tree without cycles.
+        let baseArcs = DependencyArcs.build(tokens: sentence.tokens, sentences: sentence.sentences)
+        let (updatedTokens, updatedArcs, appliedCount) = ArabertDpService.applyToSyntax(
+            tokens: sentence.tokens,
+            sentences: sentence.sentences,
+            arcs: baseArcs,
+            resolutions: resolved
+        )
+        XCTAssertGreaterThan(appliedCount, 0)
+        let dep = Int(first.candidate.modifierTokenIndex)
+        let expectedHead = Int(first.prefersN1 ? first.candidate.headN1Index : first.candidate.complementN2Index)
+        let updatedArc = try XCTUnwrap(updatedArcs.first(where: { $0.dependentIndex == dep }))
+        XCTAssertEqual(updatedArc.headIndex, expectedHead)
+        XCTAssertTrue(updatedTokens[dep].syntax?.source.contains("arXiv:2610.02529") == true)
+
+        // Verify Chu-Liu/Edmonds MST breaks a 2-cycle optimally.
+        // Nodes: 0=ROOT, 1, 2. Cycle 1<->2 with weights 10, 10; 1<-0 has weight 5, 2<-0 has weight 2.
+        // Optimal MST breaks 1->2 so 1 attaches to 0 (5) and 2 attaches to 1 (10) = total 15.
+        let scores: [Float] = [
+            -1e9, -1e9, -1e9,
+             5.0, -1e9, 10.0,
+             2.0, 10.0, -1e9,
+        ]
+        let mst = ArabicNeuroSymbolicPipeline.shared.decodeChuLiuEdmonds(scores: scores, n: 3)
+        XCTAssertEqual(mst, [0, 0, 1])
+
+        // End-to-end integrated pipeline test (Symboliser + CAMeLBERT-Mix + AraBERTv02 DP + MST)
+        let modelsRoot = repoRoot.appendingPathComponent("dist/models")
+        let pipelineOut = ArabicNeuroSymbolicPipeline.shared.run(
+            sentenceText: sentence.text,
+            tokens: sentence.tokens,
+            sentences: sentence.sentences,
+            baseArcs: baseArcs,
+            ambiguityCandidates: sentence.ambiguityCandidates,
+            overrideResolutions: nil,
+            modelsRoot: modelsRoot
+        )
+        XCTAssertEqual(pipelineOut.arcs.count, sentence.tokens.count)
+        if FileManager.default.fileExists(atPath: modelsRoot.appendingPathComponent("camelbert-syntax/camelbert_syntax_int8.onnx").path) {
+            XCTAssertTrue(pipelineOut.usedCamelBert, "Expected live CAMeLBERT-Mix Biaffine int8 ONNX inference")
+            XCTAssertTrue(pipelineOut.usedNeuralIrab, "Expected live multi-task CAMeLBERT-Mix iʿrāb head output")
+            // Verify tree-guided i'rab + tanwin legality: كتاب (mudaf after على), الطالب (definite poss), الكبير (definite adj)
+            for idx in [2, 3, 4] where idx < pipelineOut.tokens.count {
+                let voc = try XCTUnwrap(pipelineOut.tokens[idx].vocalization?.text)
+                XCTAssertFalse(
+                    voc.contains("\u{064B}") || voc.contains("\u{064C}") || voc.contains("\u{064D}"),
+                    "Definite or construct-state noun \(voc) must not take tanwīn"
+                )
+            }
+        }
+
+        // Verify semantic homograph feedback promotes matching parse & preserves final case ending
+        let targetTok = pipelineOut.tokens[2] // كتاب
+        if let firstLemma = targetTok.parses.last?.lemma {
+            let (semUpdated, matchedIdx) = ArabicNeuroSymbolicPipeline.applyRecommendedReading(
+                reading: firstLemma,
+                to: targetTok
+            )
+            XCTAssertNotNil(matchedIdx)
+            XCTAssertNotNil(semUpdated.vocalization?.text)
+        }
+    }
+
+    func testBayanUniFFIPipelineAndWavRendering() throws {
+        let expanded = bayanExpandNumbers(text: "في عام 2025")
+        XCTAssertTrue(expanded.contains("ألفان") || expanded.contains("عشرون"))
+        let packet = try bayanPhonemizePhrase(vowelledSentence: "اَلْكِتَابُ كَبِيرٌ", voice: "pm2")
+        XCTAssertFalse(packet.tokensNoCues.isEmpty)
+        XCTAssertEqual(packet.tokensNoCues.count, packet.stressNoCues.count)
+        let wav = try bayanRenderWav(phraseWaveforms: [[0.0, 0.25, -0.25, 0.1]])
+        XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF")
+    }
+
+    func testGermanParityParadigmTreeReconciliationAndSemanticFeedback() throws {
+        let bridge = try MorphEngineBridge(packsDir: packsDirectoryURL().path)
+        // 1. German verb paradigm (gehen -> principal parts + 6 persons)
+        let verbResp = try bridge.analyze(surface: "gingen", languageHint: .de, maxParses: 5)
+        let gehenParse = try XCTUnwrap(verbResp.parses.first(where: { $0.lemma == "gehen" }))
+        let verbParadigm = try XCTUnwrap(try bridge.sarf(of: gehenParse))
+        XCTAssertFalse(verbParadigm.facts.isEmpty, "Expected principal parts for German verb gehen")
+        XCTAssertGreaterThanOrEqual(verbParadigm.persons.count, 4, "Expected person conjugation rows for gehen")
+
+        // 2. German noun paradigm (Häuser -> gender + declension forms)
+        let nounResp = try bridge.analyze(surface: "Häuser", languageHint: .de, maxParses: 5)
+        let hausParse = try XCTUnwrap(nounResp.parses.first(where: { $0.lemma == "Haus" }))
+        let nounParadigm = try XCTUnwrap(try bridge.sarf(of: hausParse))
+        XCTAssertFalse(nounParadigm.forms.isEmpty, "Expected declension forms for German noun Haus")
+
+        // 3. German tree-guided reconciliation & semantic homograph feedback
+        let sent = try bridge.analyzeSentence(text: "Der Mann sieht den Hund", languageHint: .de, maxParsesPerToken: 5)
+        let arcs = DependencyArcs.build(tokens: sent.tokens, sentences: sent.sentences)
+        let reconciled = ArabicNeuroSymbolicPipeline.reconcileGermanParsesWithTree(tokens: sent.tokens, arcs: arcs)
+        XCTAssertEqual(reconciled.count, sent.tokens.count)
+
+        let (updatedTok, matchedIdx) = ArabicNeuroSymbolicPipeline.applyRecommendedReading(
+            reading: "Mann",
+            to: reconciled[1]
+        )
+        XCTAssertNotNil(matchedIdx, "Expected Latin/German semantic reading promotion to match 'Mann'")
+        XCTAssertEqual(updatedTok.surface, reconciled[1].surface)
+    }
+
+    func testTashkeelKitabSettingsPersistence() {
+        let suite = "org.poppy.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = PoppySettings(defaults: defaults)
+        XCTAssertEqual(settings.arabicFontChoice, .amiri)
+        settings.arabicFontChoice = .tashkeelKitab
+        settings.tashkeelMode = .internalOnly
+        settings.tashkeelPalette = .emerald
+
+        let reloaded = PoppySettings(defaults: defaults)
+        XCTAssertEqual(reloaded.arabicFontChoice, .tashkeelKitab)
+        XCTAssertEqual(reloaded.tashkeelMode, .internalOnly)
+        XCTAssertEqual(reloaded.tashkeelPalette, .emerald)
     }
 }

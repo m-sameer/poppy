@@ -25,7 +25,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("db", "fst", "rfst", "hfstol")
+        noCompress += listOf("db", "fst", "rfst", "hfstol", "onnx", "ttf")
     }
 
     // F-Droid reproducibility requirement: omit encrypted Google dependency metadata block
@@ -87,6 +87,9 @@ dependencies {
     // (BOM 2024.10.01 maps material3 to 1.3.0; 1.3.1 carries the sheet fixes).
     implementation("androidx.compose.material3:material3:1.3.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
 
     implementation("net.java.dev.jna:jna:5.17.0@aar")
 

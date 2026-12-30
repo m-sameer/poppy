@@ -21,8 +21,8 @@ object BiDiFormatting {
 
     /** Returns the required chip-row layout direction for a target language (`SPEC.md §8.3.1`). */
     fun layoutDirectionFor(language: Language, surface: String? = null): LayoutDirection = when (language) {
-        Language.AR, Language.FA, Language.UR -> LayoutDirection.Rtl
-        Language.DE, Language.EN -> LayoutDirection.Ltr
+        Language.AR, Language.FA -> LayoutDirection.Rtl
+        Language.DE -> LayoutDirection.Ltr
     }
 
     fun isRtl(language: Language, surface: String? = null): Boolean =
@@ -30,26 +30,21 @@ object BiDiFormatting {
 
     /** Line height the script's font is drawn for (`SPEC.md §8.3`); less makes Nastaliq lines collide. */
     fun lineHeightMultiplierFor(language: Language, surface: String? = null): Float = when (language) {
-        Language.UR -> 2.7f
         Language.FA -> 2.4f
         Language.AR -> 1.76f
-        Language.DE, Language.EN -> 1.2f
+        Language.DE -> 1.2f
     }
 
     fun languageBadgeCode(language: Language): String = when (language) {
         Language.DE -> "DE"
-        Language.EN -> "EN"
         Language.AR -> "AR"
         Language.FA -> "FA"
-        Language.UR -> "UR"
     }
 
     fun languageDisplayName(language: Language): String = when (language) {
         Language.DE -> "German"
-        Language.EN -> "English"
         Language.AR -> "Arabic"
         Language.FA -> "Persian"
-        Language.UR -> "Urdu"
     }
 }
 

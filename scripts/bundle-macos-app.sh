@@ -26,6 +26,12 @@ cp "$MACOS_DIR/Resources/StatusBarIcon@2x.png" "$APP_BUNDLE/Contents/Resources/S
 cp -R "$REPO_ROOT/assets/fonts" "$APP_BUNDLE/Contents/Resources/fonts"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$APP_BUNDLE/Contents/Resources/"
 
+# Bundle universal2 ONNX Runtime library for Bayan Arabic TTS, AraBERTv02 DP, and Persian Opus-MT.
+if [[ -f "$MACOS_DIR/Frameworks/OnnxRuntime/libonnxruntime.dylib" ]]; then
+  mkdir -p "$APP_BUNDLE/Contents/Frameworks"
+  cp "$MACOS_DIR/Frameworks/OnnxRuntime/libonnxruntime.dylib" "$APP_BUNDLE/Contents/Frameworks/libonnxruntime.dylib"
+fi
+
 # Copy compiled offline language packs as external data resources (never embedded in binary).
 for pack in "$REPO_ROOT"/packs/*.pack; do
   if [[ -d "$pack" ]]; then

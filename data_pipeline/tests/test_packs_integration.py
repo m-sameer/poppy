@@ -9,10 +9,8 @@ from data_pipeline.common.verify_pack import verify_pack
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DE_PACK = REPO_ROOT / "packs" / "de.pack"
-EN_PACK = REPO_ROOT / "packs" / "en.pack"
 AR_PACK = REPO_ROOT / "packs" / "ar.pack"
 FA_PACK = REPO_ROOT / "packs" / "fa.pack"
-UR_PACK = REPO_ROOT / "packs" / "ur.pack"
 
 
 def _bitset_get(blob: bytes, cols: int, r: int, c: int) -> bool:
@@ -120,28 +118,6 @@ def test_ar_pack_verified_and_3part_compat_works():
         conn.close()
 
 
-def test_en_pack_verified_and_linguistically_populated():
-    summary = verify_pack(EN_PACK)
-    assert summary["lang"] == "en"
-    assert summary["lemmas"] > 50_000
-    assert summary["morph_forms"] > 100_000
-
-    conn = sqlite3.connect(f"file:{EN_PACK / 'lexicon.db'}?mode=ro", uri=True)
-    try:
-        for lemma in ("believe", "establish", "bring", "child", "go", "run", "happy"):
-            row = conn.execute("SELECT id, gloss FROM lemmas WHERE lemma = ?", (lemma,)).fetchone()
-            assert row is not None, f"Missing English lemma: {lemma}"
-            assert row[1]
-
-        for surf in ("brought", "children", "went", "running", "happiest"):
-            row = conn.execute(
-                "SELECT id FROM morph_forms WHERE surface_norm = ?", (surf,)
-            ).fetchone()
-            assert row is not None, f"Missing English inflected form: {surf}"
-    finally:
-        conn.close()
-
-
 def test_fa_pack_verified_and_linguistically_populated():
     summary = verify_pack(FA_PACK)
     assert summary["lang"] == "fa"
@@ -163,29 +139,8 @@ def test_fa_pack_verified_and_linguistically_populated():
         conn.close()
 
 
-def test_ur_pack_verified_and_linguistically_populated():
-    summary = verify_pack(UR_PACK)
-    assert summary["lang"] == "ur"
-    assert summary["lemmas"] > 10_000
-    assert summary["morph_forms"] > 50_000
-
-    conn = sqlite3.connect(f"file:{UR_PACK / 'lexicon.db'}?mode=ro", uri=True)
-    try:
-        for lemma in ("لڑکا", "کتاب", "شہر", "پڑھنا", "کھانا", "سمجھنا"):
-            row = conn.execute("SELECT id FROM lemmas WHERE lemma = ?", (lemma,)).fetchone()
-            assert row is not None, f"Missing Urdu lemma: {lemma}"
-
-        for surf in ("لڑکوں", "کتابیں", "شہروں"):
-            row = conn.execute(
-                "SELECT id FROM morph_forms WHERE surface_norm = ?", (surf,)
-            ).fetchone()
-            assert row is not None, f"Missing Urdu inflected form: {surf}"
-    finally:
-        conn.close()
-
-
 def test_all_shipped_packs_verified():
-    for lang in ("de", "en", "ar", "fa", "ur"):
+    for lang in ("de", "ar", "fa"):
         pack = REPO_ROOT / "packs" / f"{lang}.pack"
         summary = verify_pack(pack)
         assert summary["lang"] == lang
@@ -205,14 +160,5 @@ def test_ar_pack_carries_traditional_morphology():
         assert active == "كَاتِب"
         kinds = dict(conn.execute("SELECT kind, count(*) FROM sarf_derived GROUP BY kind"))
         assert set(kinds) == {"masdar", "active", "passive", "elative"}
-    finally:
-        conn.close()
-
-
-def test_everyday_english_words_are_not_cut():
-    conn = sqlite3.connect(f"file:{EN_PACK / 'lexicon.db'}?mode=ro", uri=True)
-    try:
-        for word in ("because", "their", "also", "am", "these", "than"):
-            assert conn.execute("SELECT 1 FROM morph_forms WHERE surface_norm = ?", (word,)).fetchone(), word
     finally:
         conn.close()

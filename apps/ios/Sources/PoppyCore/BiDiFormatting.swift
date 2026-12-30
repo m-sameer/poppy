@@ -26,9 +26,9 @@ public enum BiDiFormatting {
     /// Returns the required chip-row layout direction for a target language (`SPEC.md §8.3`).
     public static func layoutDirection(for language: Language, surface: String? = nil) -> LayoutDirection {
         switch language {
-        case .ar, .fa, .ur:
+        case .ar, .fa:
             return .rightToLeft
-        case .de, .en:
+        case .de:
             return .leftToRight
         }
     }
@@ -38,14 +38,12 @@ public enum BiDiFormatting {
         layoutDirection(for: language, surface: surface) == .rightToLeft
     }
 
-    /// Two-letter badge shown next to the query (e.g. `AR`, `UR`).
+    /// Two-letter badge shown next to the query (e.g. `AR`, `FA`).
     public static func languageBadgeCode(_ language: Language) -> String {
         switch language {
         case .de: return "DE"
-        case .en: return "EN"
         case .ar: return "AR"
         case .fa: return "FA"
-        case .ur: return "UR"
         }
     }
 
@@ -53,10 +51,8 @@ public enum BiDiFormatting {
     public static func languageDisplayName(_ language: Language) -> String {
         switch language {
         case .de: return "German"
-        case .en: return "English"
         case .ar: return "Arabic"
         case .fa: return "Persian"
-        case .ur: return "Urdu"
         }
     }
 
@@ -64,15 +60,14 @@ public enum BiDiFormatting {
     /// Nastaliq lines collide.
     public static func lineHeightMultiplier(for language: Language, surface: String? = nil) -> CGFloat {
         switch language {
-        case .ur: return 2.7
         case .fa: return 2.4
         case .ar: return 1.76
-        case .de, .en: return 1.2
+        case .de: return 1.2
         }
     }
 
-    /// Amiri, IranNastaliq and Gulzar ship with the app (`assets/fonts/`); the
-    /// rest are system fonts for tools that run outside the app bundle.
+    /// Amiri, Tashkeel Kitab, and IranNastaliq ship with the app (`assets/fonts/`);
+    /// the rest are system fonts for tools that run outside the app bundle.
     public static func surfaceFont(
         for language: Language,
         size: CGFloat,
@@ -81,13 +76,11 @@ public enum BiDiFormatting {
     ) -> Font {
         let candidates: [String]
         switch language {
-        case .ur:
-            candidates = ["Gulzar", "Noto Nastaliq Urdu", "Geeza Pro"]
         case .ar:
             candidates = ["Amiri", "Geeza Pro"]
         case .fa:
             candidates = ["IranNastaliq", "Geeza Pro"]
-        case .de, .en:
+        case .de:
             return .system(size: size, weight: weight, design: .default)
         }
 

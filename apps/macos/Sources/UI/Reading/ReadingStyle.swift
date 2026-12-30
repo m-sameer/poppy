@@ -171,8 +171,8 @@ struct ScriptText: View {
 
     private func font(_ points: CGFloat) -> Font {
         switch language {
-        case .de, .en: return .system(size: points, weight: weight, design: .serif)
-        case .ar, .fa, .ur:
+        case .de: return .system(size: points, weight: weight, design: .serif)
+        case .ar, .fa:
             return BiDiFormatting.surfaceFont(for: language, size: points, weight: weight).weight(weight)
         }
     }
@@ -204,7 +204,6 @@ enum ScriptSpacing {
     static func strokeRoom(_ language: Language) -> CGFloat {
         switch language {
         case .fa: return 0.5
-        case .ur: return 0.25
         default: return 0
         }
     }

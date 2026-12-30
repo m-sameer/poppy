@@ -32,10 +32,8 @@ class PoppySettingsTest {
 
         for (lang in listOf(
             Language.DE,
-            Language.EN,
             Language.AR,
             Language.FA,
-            Language.UR,
         )) {
             val encoded = PoppyPreferences.encodeLanguage(lang)
             val decoded = PoppyPreferences.decodeLanguage(encoded)

@@ -19,6 +19,9 @@ pub const EXPECTED_SCHEMA_VERSION: &str = "1.2.0";
 /// Older schemas that still load; their rows simply carry no provenance.
 const LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
+/// Lemma and its attested `(surface_norm, unimorph_tags)` rows from `morph_forms`.
+pub type LemmaForms = (String, Vec<(String, String)>);
+
 #[derive(Debug, Clone)]
 pub struct LemmaRow {
     pub id: i64,
@@ -642,6 +645,37 @@ impl LoadedPack {
             })
         })
         .collect()
+    }
+
+    /// All attested inflected forms for a lemma from `morph_forms` (used for on-demand
+    /// inflection paradigms such as German noun declension, verb conjugation, and adjective comparison).
+    pub fn morph_forms_for_lemma(&self, lemma_id: i64) -> Result<Option<LemmaForms>, MorphError> {
+        let failed = |e: rusqlite::Error| MorphError::Internal {
+            message: format!("paradigm lookup failed for lemma {lemma_id}: {e}"),
+        };
+        let conn = self.conn()?;
+        let lemma: Option<String> = conn
+            .query_row(
+                "SELECT lemma FROM lemmas WHERE id = ?1",
+                [lemma_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(lemma) = lemma else {
+            return Ok(None);
+        };
+        let mut stmt = conn
+            .prepare("SELECT surface_norm, unimorph_tags FROM morph_forms WHERE lemma_id = ?1")
+            .map_err(failed)?;
+        let rows = stmt
+            .query_map([lemma_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(failed)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(failed)?;
+        Ok(Some((lemma, rows)))
     }
 
     /// The entry behind a reading, or `None` for packs made before 0.4.0. Reads every stem row,

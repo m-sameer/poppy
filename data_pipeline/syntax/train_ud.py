@@ -37,10 +37,9 @@ from data_pipeline.syntax.train import (
 from data_pipeline.syntax.train_ar import batches
 
 DATASETS = {
-    "en": "UD v2.14 English-EWT (r2.14)",
     "fa": "UD v2.14 Persian-PerDT (r2.14)",
 }
-EPOCHS = {"en": 40, "fa": 25}
+EPOCHS = {"fa": 25}
 BATCH = 32
 LEARNING_RATE = 2e-3
 
@@ -54,7 +53,7 @@ def load_split(lang: str, split: str) -> list[ConlluSentence]:
 
 def main() -> int:
     if len(sys.argv) != 2 or sys.argv[1] not in DATASETS:
-        print("usage: train_ud.py en|fa", file=sys.stderr)
+        print("usage: train_ud.py fa", file=sys.stderr)
         return 2
     lang = sys.argv[1]
     arch = ARCHITECTURE[lang]

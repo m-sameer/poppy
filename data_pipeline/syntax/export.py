@@ -41,7 +41,7 @@ from data_pipeline.syntax.gates import (
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-CHECKPOINT_DIRS = {"de": "de-gsd", "ar": "ar-quranic", "en": "en-ewt", "fa": "fa-perdt"}
+CHECKPOINT_DIRS = {"de": "de-gsd", "ar": "ar-quranic", "fa": "fa-perdt"}
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -388,7 +388,7 @@ def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--selftest":
         return _selftest()
     if len(sys.argv) < 2 or sys.argv[1] not in ARCHITECTURE:
-        print("usage: export.py de|ar|en|fa [--force] | --selftest", file=sys.stderr)
+        print("usage: export.py de|ar|fa [--force] | --selftest", file=sys.stderr)
         return 2
     lang = sys.argv[1]
     # --force: dev-only escape hatch to write the artifacts even when the UAS
@@ -416,8 +416,9 @@ def main() -> int:
         from data_pipeline.syntax import train_ar
 
         ws_dev = train_ar.load_dev()
-        scope = train_ar.scope_filter()
-    elif lang in ("en", "fa"):
+        # No Quran-only scope filter: trained jointly on Quranic + UD_Arabic-PUD MSA prose.
+        scope = None
+    elif lang == "fa":
         from data_pipeline.syntax import train_ud
 
         ws_dev = train_ud.load_split(lang, "dev")

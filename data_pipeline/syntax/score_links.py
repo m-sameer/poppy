@@ -24,8 +24,8 @@ PACKS = Path(__file__).resolve().parents[2] / "packs"
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or sys.argv[1] not in ("en", "fa"):
-        print("usage: score_links.py en|fa", file=sys.stderr)
+    if len(sys.argv) != 2 or sys.argv[1] != "fa":
+        print("usage: score_links.py fa", file=sys.stderr)
         return 2
     lang = sys.argv[1]
     sentences = treebank.load(treebank_files(lang)["test"])

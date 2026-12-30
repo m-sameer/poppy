@@ -42,7 +42,6 @@ UD_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_German-GSD
 HDT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_German-HDT/r2.14"
 UD_ATTRIBUTION = "Universal Dependencies German-GSD (UD v2.14)"
 HDT_ATTRIBUTION = "Universal Dependencies German-HDT (UD v2.14)"
-EWT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.14"
 PERDT_BASE = "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-PerDT/r2.14"
 UD_LICENSE = "CC BY-SA 4.0"
 
@@ -69,13 +68,6 @@ _UD_SPEC = {
             "train-b-1": "de_hdt-ud-train-b-1.conllu",
             "train-b-2": "de_hdt-ud-train-b-2.conllu",
         },
-    },
-    "en": {
-        "id_prefix": "ud-en-ewt",
-        "name": "Universal Dependencies English-EWT (UD v2.14)",
-        "url_base": EWT_BASE,
-        "cache_dir": "en-ewt",
-        "files": {split: f"en_ewt-ud-{split}.conllu" for split in ("train", "dev", "test")},
     },
     "fa": {
         "id_prefix": "ud-fa-perdt",
@@ -183,14 +175,14 @@ def download_ud_de_hdt(cache_dir: Path | None = None, force: bool = False) -> di
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download pinned UD treebank splits.")
-    parser.add_argument("lang", nargs="?", default="de", choices=["de", "en", "fa"])
+    parser.add_argument("lang", nargs="?", default="de", choices=["de", "fa"])
     parser.add_argument("--cache-dir", type=Path, default=None)
     parser.add_argument("--force", action="store_true", help="Re-download even if cached")
     args = parser.parse_args(argv)
 
     if args.lang != "de":
         if args.cache_dir:
-            parser.error("--cache-dir works for de only: en and fa are read from data_pipeline/.cache")
+            parser.error("--cache-dir works for de only: fa is read from data_pipeline/.cache")
         for spec in treebank_specs(args.lang):
             found = download_dataset(spec, force=args.force)
             print(f"[ud] {spec.id}: sha256={found.sha256[:12]}... {found.path}")

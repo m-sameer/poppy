@@ -254,10 +254,10 @@ pub fn compare_romanized(typed: &str, translit: &str) -> VowelFit {
     fit
 }
 
-/// A kasra typed at the end of a Persian or Urdu word marks ezafe (`کتابِ`): the word heads
+/// A kasra typed at the end of a Persian word marks ezafe (`کتابِ`): the word heads
 /// a following noun or adjective. Record that on nominal readings and lower the others.
 pub fn apply_final_ezafe(surface: &str, language: Language, parses: &mut [CandidateParse]) {
-    if !matches!(language, Language::Fa | Language::Ur) || !ends_in_kasra(surface) {
+    if !matches!(language, Language::Fa) || !ends_in_kasra(surface) {
         return;
     }
     for parse in parses {

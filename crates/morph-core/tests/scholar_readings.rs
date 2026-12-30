@@ -108,21 +108,6 @@ fn a_typed_ta_marbuta_is_never_read_as_a_pronoun() {
         .any(|p| p.unimorph_tags.iter().any(|t| t == "PSS3MS")));
 }
 
-#[test]
-fn a_kasra_inside_a_listed_urdu_word_is_not_ezafe() {
-    let engine = open_engine();
-    for word in ["عِلْم", "مِلّت", "حاضِر"] {
-        let found = parses(&engine, word, Language::Ur);
-        assert!(!found.is_empty(), "{word}");
-        assert!(
-            found
-                .iter()
-                .all(|p| !p.unimorph_tags.iter().any(|t| t == "EZ")),
-            "{word}"
-        );
-    }
-}
-
 /// Without vowels or context, the everyday reading comes first (`SPEC.md §4.2`).
 #[test]
 fn unmarked_arabic_puts_the_common_reading_first() {

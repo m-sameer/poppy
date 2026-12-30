@@ -55,7 +55,7 @@ class ReadingStateTest {
     @Test
     fun otherReadingsNeverRepeatWhatIsOnScreen() {
         MorphEngineBridge(System.getProperty("poppy.packs.dir")!!).use { engine ->
-            val parses = engine.analyze("کتابیں", Language.UR, 5u).parses
+            val parses = engine.analyze("کتاب‌ها", Language.FA, 5u).parses
             val lines = otherReadings(parses, 0).map { Triple(headword(it.parse), it.parse.gloss, it.detail) }
             assertEquals(lines.distinct(), lines)
             assertEquals(emptyList<OtherReading>(), otherReadings(emptyList(), 0))

@@ -7,6 +7,7 @@
 //! pinned together by the reference-vector tests here and by
 //! `data_pipeline/tests/test_syntax_export.py`.
 
+pub mod arabic_dp;
 pub mod features;
 pub mod format;
 pub mod model;

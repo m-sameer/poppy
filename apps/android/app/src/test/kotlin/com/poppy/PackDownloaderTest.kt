@@ -8,10 +8,10 @@ import org.junit.Test
 class PackDownloaderTest {
 
     @Test
-    fun officialCatalogCoversAllFiveLanguagesWithHttpsUrls() {
+    fun officialCatalogCoversAllThreeLanguagesWithHttpsUrls() {
         val codes = PackDownloader.OFFICIAL_PACKS.map { it.code }.toSet()
         assertEquals(
-            setOf("de", "en", "ar", "fa", "ur"),
+            setOf("de", "ar", "fa"),
             codes,
         )
         PackDownloader.OFFICIAL_PACKS.forEach { entry ->

@@ -65,6 +65,7 @@ fn main() -> ExitCode {
         "root" => cmd_root(&args[1..]),
         "syntax-features" => cmd_syntax_features(&args[1..]),
         "sarf" => cmd_sarf(&args[1..]),
+        "dict" => cmd_dict(&args[1..]),
         "tokenize" => cmd_tokenize(&args[1..]),
         "vowel-candidates" => cmd_vowel_candidates(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
@@ -89,10 +90,182 @@ fn print_usage() {
          morph-cli root --packs <DIR> <ARABIC ROOT, e.g. ك-ت-ب>\n  \
          morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>\n  \
          morph-cli sarf --packs <DIR> [--max <K>] <ARABIC WORD>\n  \
+         morph-cli dict <list|inspect|import|lookup> [--library <DIR>] [--packs <DIR>] [--lang <CODE>] [ARG]\n  \
          morph-cli tokenize < <ONE SENTENCE PER LINE>\n  \
          morph-cli vowel-candidates --packs <DIR> < <WORD [TAB KNOWN FORM]...>
   morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
+}
+
+/// Manage and query external dictionaries (`list`, `inspect`, `import`, `lookup`).
+fn cmd_dict(args: &[String]) -> ExitCode {
+    use morph_core::dictionaries::import::NoopProgress;
+    use morph_core::dictionaries::{Library, LookupTerms};
+
+    let Some(sub) = args.first().map(|s| s.as_str()) else {
+        print_usage();
+        return ExitCode::from(2);
+    };
+    let mut lib_dir = PathBuf::from("dictionaries");
+    let mut packs_dir = PathBuf::from("packs");
+    let mut lang_opt: Option<Language> = None;
+    let mut positional: Vec<String> = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--library" if i + 1 < args.len() => {
+                lib_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--packs" if i + 1 < args.len() => {
+                packs_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--lang" if i + 1 < args.len() => {
+                lang_opt = Language::parse_code(&args[i + 1]);
+                i += 2;
+            }
+            other => {
+                positional.push(other.to_string());
+                i += 1;
+            }
+        }
+    }
+
+    let lib = match Library::open(&lib_dir) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("dict open failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match sub {
+        "list" => {
+            for d in lib.list() {
+                println!(
+                    "{}\t{}\t{}\t{} entries\t{} bytes\t{}",
+                    d.id,
+                    d.meta.language.as_code(),
+                    d.meta.title,
+                    d.entry_count,
+                    d.size_bytes,
+                    if d.enabled { "on" } else { "off" }
+                );
+            }
+            for (f, reason) in lib.damaged() {
+                eprintln!("damaged: {f}: {reason}");
+            }
+            ExitCode::SUCCESS
+        }
+        "inspect" => {
+            let Some(path) = positional.first() else {
+                eprintln!("dict inspect requires <PATH>");
+                return ExitCode::from(2);
+            };
+            match lib.inspect(&PathBuf::from(path)) {
+                Ok(p) => {
+                    println!(
+                        "format={:?} title=\"{}\" language={:?} license={:?}",
+                        p.format, p.title, p.language, p.license
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("dict inspect failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "import" => {
+            let Some(path) = positional.first() else {
+                eprintln!("dict import requires <PATH>");
+                return ExitCode::from(2);
+            };
+            match lib.import(&PathBuf::from(path), lang_opt, &NoopProgress) {
+                Ok(info) => {
+                    println!(
+                        "Imported {} ({}): {} entries, {} bytes",
+                        info.meta.title, info.id, info.entry_count, info.size_bytes
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("dict import failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "lookup" => {
+            let Some(word) = positional.first() else {
+                eprintln!("dict lookup requires <WORD>");
+                return ExitCode::from(2);
+            };
+            let terms = if let Ok(engine) = Engine::open(&packs_dir) {
+                if let Ok(resp) = engine.analyze(word, lang_opt, 1) {
+                    if let Some(p) = resp.parses.first() {
+                        LookupTerms {
+                            language: p.language,
+                            lemma: p.lemma.clone(),
+                            lemma_unvocalized: p.lemma_unvocalized.clone(),
+                            surface: word.clone(),
+                            root: p.root.clone(),
+                        }
+                    } else {
+                        LookupTerms {
+                            language: lang_opt.unwrap_or(Language::De),
+                            lemma: word.clone(),
+                            lemma_unvocalized: None,
+                            surface: word.clone(),
+                            root: None,
+                        }
+                    }
+                } else {
+                    LookupTerms {
+                        language: lang_opt.unwrap_or(Language::De),
+                        lemma: word.clone(),
+                        lemma_unvocalized: None,
+                        surface: word.clone(),
+                        root: None,
+                    }
+                }
+            } else {
+                LookupTerms {
+                    language: lang_opt.unwrap_or(Language::De),
+                    lemma: word.clone(),
+                    lemma_unvocalized: None,
+                    surface: word.clone(),
+                    root: None,
+                }
+            };
+            match lib.lookup(&terms) {
+                Ok(results) if results.is_empty() => {
+                    println!("No dictionary entries for {word}.");
+                    ExitCode::SUCCESS
+                }
+                Ok(results) => {
+                    for r in results {
+                        println!("=== {} ({}) ===", r.dictionary.meta.title, r.entries.len());
+                        for e in r.entries {
+                            println!("  {}", e.headword);
+                            for b in e.blocks {
+                                println!("    - {}", b.plain_text());
+                            }
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("dict lookup failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        other => {
+            eprintln!("Unknown dict subcommand: {other}");
+            ExitCode::from(2)
+        }
+    }
 }
 
 /// Print what the medieval dictionaries say about an Arabic root.

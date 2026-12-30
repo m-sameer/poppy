@@ -233,7 +233,6 @@ def test_uas_thresholds_present_for_pilot_languages() -> None:
     # de 82.0: maintainer-approved 2026-12-23, measured with engine inputs.
     # See SPEC.md §10.6 / §11 item 7.
     assert gates.UAS_THRESHOLD["de"] == 82.0
-    assert gates.UAS_THRESHOLD["en"] == 82.0
     assert gates.UAS_THRESHOLD["fa"] == 85.0
     assert gates.UAS_THRESHOLD["ar"] == 85.0
 
@@ -360,10 +359,14 @@ def test_scope_key_ignores_vowels_and_quranic_spelling() -> None:
     assert scope_bits("رب", "العالمين", 4096) != scope_bits("العالمين", "رب", 4096)
 
 
-def test_arabic_model_must_be_limited_to_its_texts(tmp_path: Path) -> None:
+def test_arabic_model_allows_unscoped_msa_and_quranic(tmp_path: Path) -> None:
     _write_minimal_bin(tmp_path / "syntax.bin", lang="ar")
-    with pytest.raises(ValueError, match="scope"):
-        verify_syntax_component(tmp_path, "ar", _valid_meta())
+    meta = _valid_meta(uas=86.5)
+    sms = json.loads(meta["syntax"])
+    sms["language"] = "ar"
+    meta["syntax"] = json.dumps(sms)
+    summary = verify_syntax_component(tmp_path, "ar", meta)
+    assert summary["syntax_uas_dev"] == 86.5
 
 
 def test_quranic_words_take_the_link_that_leaves_them() -> None:

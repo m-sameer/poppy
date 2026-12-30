@@ -40,7 +40,7 @@ public struct Reading: Equatable {
     }
 
     public var language: Language {
-        sentenceLanguage ?? active?.language ?? response.languageCandidates.first?.language ?? .en
+        sentenceLanguage ?? active?.language ?? response.languageCandidates.first?.language ?? .de
     }
 
     public func roleLine(_ arc: DependencyArc) -> String {
@@ -102,13 +102,44 @@ public struct ClauseLine: Equatable {
     public var phrases: [Phrase]
 }
 
-/// A piece of the written word with its meaning.
+/// A piece of the written word with its Leipzig/UD metadata and Bertin role.
 public struct WordPart: Equatable {
     public enum Kind { case core, affix, link }
 
     public let text: String
     public let gloss: String
     public let kind: Kind
+    public let role: MorphSegmentRole
+    public let boundaryPrefix: String
+    public let boundarySuffix: String
+    public let leipzigGloss: String
+    public let functionNote: String
+    public let rootOverlay: String?
+    public let patternOverlay: String?
+
+    public init(
+        text: String,
+        gloss: String,
+        kind: Kind,
+        role: MorphSegmentRole = .stem,
+        boundaryPrefix: String = "",
+        boundarySuffix: String = "",
+        leipzigGloss: String = "",
+        functionNote: String = "",
+        rootOverlay: String? = nil,
+        patternOverlay: String? = nil
+    ) {
+        self.text = text
+        self.gloss = gloss
+        self.kind = kind
+        self.role = role
+        self.boundaryPrefix = boundaryPrefix
+        self.boundarySuffix = boundarySuffix
+        self.leipzigGloss = leipzigGloss
+        self.functionNote = functionNote
+        self.rootOverlay = rootOverlay
+        self.patternOverlay = patternOverlay
+    }
 }
 
 /// Another reading of the same word; `detail` says how it differs.
@@ -175,30 +206,79 @@ public enum ReadingRules {
     }
 
     /// The written pieces of a word. An Arabic root and pattern share the same
-    /// letters, so together they form one piece showing those letters.
+    /// letters, so together they form one piece showing those letters with a
+    /// non-concatenative root + pattern overlay slot.
     public static func parts(of parse: CandidateParse, written: String) -> [WordPart] {
         MorphemeChipLayout.buildSlots(from: parse.morphemes).map { slot in
             switch slot {
-            case .stackedRootPattern(let root, _):
+            case .stackedRootPattern(let root, let pattern):
                 return WordPart(
                     text: BiDiFormatting.isolate(letters(of: root, in: written) ?? root.surface),
                     gloss: root.gloss,
-                    kind: .core
+                    kind: .core,
+                    role: .root,
+                    leipzigGloss: leipzigCompact(root.gloss, fallback: "ROOT"),
+                    functionNote: "Non-concatenative Semitic root and vocalic template: the consonants carry core lexical meaning while the pattern encodes voice, derivation, and form.",
+                    rootOverlay: root.surface,
+                    patternOverlay: pattern.surface
                 )
             case .single(let morpheme):
                 let kind: WordPart.Kind
+                let role: MorphSegmentRole
+                var bPrefix = ""
+                var bSuffix = ""
+                let note: String
                 switch morpheme.morphemeType {
-                case .stem, .root, .pattern: kind = .core
-                case .linkingElement, .zeroMorpheme: kind = .link
-                case .proclitic, .prefix, .suffix, .enclitic: kind = .affix
+                case .root:
+                    kind = .core; role = .root
+                    note = "Consonantal root carrying the core lexical meaning."
+                case .pattern:
+                    kind = .core; role = .derivational
+                    note = "Morphological template/pattern shaping the word’s grammatical form."
+                case .stem:
+                    kind = .core; role = .stem
+                    note = "Core lexical stem of the word."
+                case .proclitic:
+                    kind = .affix; role = .clitic; bSuffix = "="
+                    note = "Proclitic (=): attached to the start of the word (e.g. definite article, preposition, or conjunction)."
+                case .enclitic:
+                    kind = .affix; role = .clitic; bPrefix = "="
+                    note = "Enclitic (=): attached to the end of the word (e.g. possessive or object pronoun)."
+                case .prefix:
+                    kind = .affix; role = .derivational; bSuffix = "-"
+                    note = "Prefix (-): modifies tense, person, negation, or derivation before the stem."
+                case .suffix:
+                    kind = .affix; role = .inflectional; bPrefix = "-"
+                    note = "Inflectional suffix (-): marks grammatical case, number, gender, or person."
+                case .linkingElement, .zeroMorpheme:
+                    kind = .link; role = .link; bPrefix = "-"; bSuffix = "-"
+                    note = "Linking element (Fugenlaut / connector) joining compound stems."
                 }
                 return WordPart(
                     text: MorphemeChipLayout.formattedSurface(for: morpheme),
                     gloss: morpheme.gloss,
-                    kind: kind
+                    kind: kind,
+                    role: role,
+                    boundaryPrefix: bPrefix,
+                    boundarySuffix: bSuffix,
+                    leipzigGloss: leipzigCompact(morpheme.gloss, fallback: role.rawValue),
+                    functionNote: note,
+                    rootOverlay: (role == .root || role == .stem) ? parse.root : nil,
+                    patternOverlay: (role == .root || role == .stem) ? parse.pattern : nil
                 )
             }
         }
+    }
+
+    private static func leipzigCompact(_ gloss: String, fallback: String) -> String {
+        let trimmed = gloss.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return fallback }
+        // Leipzig glossing uses `.` for fused multi-feature glosses.
+        let tokens = trimmed.split(whereSeparator: { $0 == " " || $0 == "," || $0 == ";" })
+        if tokens.count <= 3 {
+            return tokens.joined(separator: ".")
+        }
+        return tokens.prefix(3).joined(separator: ".")
     }
 
     private static func letters(of morpheme: Morpheme, in written: String) -> String? {
@@ -212,7 +292,12 @@ public enum ReadingRules {
     /// The word as shown in its sentence: Arabic carries the vowels the engine chose there
     /// (`SPEC.md §4.5`).
     public static func written(_ token: TokenAnalysis) -> String {
-        token.vocalization?.text ?? token.surface
+        #if os(macOS)
+        if BiDiFormatting.arabicFontChoice == .tashkeelKitab {
+            return token.surface
+        }
+        #endif
+        return token.vocalization?.text ?? token.surface
     }
 
     public static let uncertainVowels = "Vowels uncertain"

@@ -16,9 +16,12 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
     private let settings = PoppySettings()
     private var floatingPanel: FloatingPanel?
     private var guideWindow: NSWindow?
+    private var dictionariesWindow: NSWindow?
     private var settingsWindow: NSWindow?
 
     private var engineBridge: MorphEngineBridge?
+    private var dictionaryLibrary: DictionaryLibraryBridge?
+    private var dictionariesModel: DictionariesModel?
     private var engineLoadError: String?
     private var packsDirPath: String?
     private var selectedCombo: HotkeyCombo = .defaultLookup
@@ -32,6 +35,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         NSApp.setActivationPolicy(.accessory)
 
         setupFloatingPanel()
+        setupDictionaryLibrary()
         setupStatusItem()
         loadPacks(from: Self.resolveInitialPacksDirectory())
         registerHotkey(selectedCombo)
@@ -269,15 +273,39 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         demoDe.target = self
         statusMenu.addItem(demoDe)
 
+        let demoArDp = NSMenuItem(
+            title: "Demo: كتاب الطالب الكبير (AR · DP Ambiguity)",
+            action: #selector(runDemoArabicDp),
+            keyEquivalent: ""
+        )
+        demoArDp.target = self
+        statusMenu.addItem(demoArDp)
+
         let demoAr = NSMenuItem(
-            title: "Demo: أفإستسقيناكموها (AR)",
+            title: "Demo: أفإستسقيناكموها (AR · Morphology)",
             action: #selector(runDemoArabic),
             keyEquivalent: ""
         )
         demoAr.target = self
         statusMenu.addItem(demoAr)
 
+        let demoFa = NSMenuItem(
+            title: "Demo: توانا بود هر که دانا بود (FA)",
+            action: #selector(runDemoPersian),
+            keyEquivalent: ""
+        )
+        demoFa.target = self
+        statusMenu.addItem(demoFa)
+
         statusMenu.addItem(.separator())
+
+        let dictItem = NSMenuItem(
+            title: "Dictionaries…",
+            action: #selector(openDictionariesWindow),
+            keyEquivalent: ""
+        )
+        dictItem.target = self
+        statusMenu.addItem(dictItem)
 
         let guideItem = NSMenuItem(
             title: "Quick Guide…",
@@ -346,6 +374,17 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         )
     }
 
+    @objc private func runDemoArabicDp() {
+        analyzeAndShow(
+            surface: "الكبير",
+            contextSentence: "اعتمدت على كتاب الطالب الكبير",
+            cursorUtf16Offset: nil,
+            languageHint: .ar,
+            anchorRect: CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1)),
+            forceRibbon: true
+        )
+    }
+
     @objc private func runDemoArabic() {
         analyzeAndShow(
             surface: "أفإستسقيناكموها",
@@ -353,6 +392,17 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             cursorUtf16Offset: nil,
             languageHint: .ar,
             anchorRect: CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1))
+        )
+    }
+
+    @objc private func runDemoPersian() {
+        analyzeAndShow(
+            surface: "توانا",
+            contextSentence: "توانا بود هر که دانا بود",
+            cursorUtf16Offset: 0,
+            languageHint: .fa,
+            anchorRect: CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1)),
+            forceRibbon: true
         )
     }
 
@@ -380,6 +430,44 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         guideWindow = window
     }
 
+    private func setupDictionaryLibrary() {
+        guard let lib = try? DictionaryLibraryBridge() else { return }
+        self.dictionaryLibrary = lib
+        popupViewModel.lookUpDictionaries = { parse, surface in
+            try await Task.detached(priority: .userInitiated) {
+                try lib.lookup(parse: parse, surface: surface)
+            }.value
+        }
+    }
+
+    @MainActor
+    @objc private func openDictionariesWindow() {
+        if let existing = dictionariesWindow {
+            dictionariesModel?.refresh()
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        guard let lib = dictionaryLibrary ?? (try? DictionaryLibraryBridge()) else { return }
+        self.dictionaryLibrary = lib
+        let model = dictionariesModel ?? DictionariesModel(store: lib)
+        self.dictionariesModel = model
+        let hosting = NSHostingView(rootView: DictionariesView(model: model))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Poppy — Dictionaries"
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        dictionariesWindow = window
+    }
+
     @objc private func openSettingsWindow() {
         let view = SettingsView(settings: settings)
         let hosting = NSHostingView(rootView: view)
@@ -390,8 +478,8 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             return
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 390),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 620),
+            styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -551,6 +639,11 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             switch analysisResult {
             case .success(let response):
                 self.popupViewModel.present(response)
+                if self.settings.autoFetchByok,
+                   (!self.settings.byokApiKey.isEmpty || self.settings.byokProvider == .custom || self.settings.byokProvider == .onDeviceSlm)
+                {
+                    self.popupViewModel.fetchByokMeaning(response: response, settings: self.settings)
+                }
                 self.loadSentenceRibbon(
                     contextText: contextSentence,
                     surface: surface,

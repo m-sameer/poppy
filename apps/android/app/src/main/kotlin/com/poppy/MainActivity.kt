@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             onUpdateSettings = { settings = app.preferences.save(it) },
                             onResetDefaults = { settings = app.preferences.reset() },
+                            session = app.session,
+                            loadApiKey = { app.byokKeyStore.loadKey(it) },
+                            saveApiKey = { provider, key -> app.byokKeyStore.saveKey(provider, key) },
                         )
                     }
                 }

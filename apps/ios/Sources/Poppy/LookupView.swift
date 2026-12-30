@@ -42,7 +42,7 @@ struct LookupView: View {
             Menu {
                 Picker("Language", selection: $hint) {
                     Text("Auto-detect").tag(Language?.none)
-                    ForEach([Language.de, .en, .ar, .fa, .ur], id: \.self) { language in
+                    ForEach([Language.de, .ar, .fa], id: \.self) { language in
                         Text(BiDiFormatting.languageDisplayName(language)).tag(Language?.some(language))
                     }
                 }

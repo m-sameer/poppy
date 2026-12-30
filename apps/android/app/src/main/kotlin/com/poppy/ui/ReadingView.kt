@@ -2,6 +2,7 @@ package com.poppy.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +18,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,10 +67,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.poppy.AppPage
 import com.poppy.ReadingSession
 import com.poppy.ReadingTab
 import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
+import com.poppy.bridge.generated.DpAmbiguityType
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Sarf
@@ -74,6 +82,8 @@ import com.poppy.bridge.generated.formLabel
 import com.poppy.bridge.generated.partLabel
 import com.poppy.bridge.generated.relationLabel
 import com.poppy.capture.SelectionTrimmer
+import com.poppy.services.AndroidModelBundle
+import kotlin.math.roundToInt
 
 /** The reading screen for every language, in the popup and in the app (`SPEC.md §8.3`). */
 @Composable
@@ -133,7 +143,7 @@ private fun Loaded(session: ReadingSession, state: ReadingState.Loaded, showCode
     val language = state.sentence?.dominantLanguage
         ?: active?.language
         ?: state.response.languageCandidates.firstOrNull()?.language
-        ?: Language.EN
+        ?: Language.DE
     val sentence = state.sentence?.takeIf { it.tokens.size > 1 }
 
     val hasMap = session.tab == ReadingTab.SENTENCE && sentence?.phrases?.isNotEmpty() == true
@@ -173,6 +183,417 @@ private fun Loaded(session: ReadingSession, state: ReadingState.Loaded, showCode
         )
     } else {
         WordTab(session, state, active, showCodes)
+    }
+
+    AuxiliaryToolsSection(session, language)
+}
+
+@Composable
+private fun AuxiliaryToolsSection(session: ReadingSession, language: Language) {
+    val colors = MaterialTheme.colorScheme
+    val warn = warningColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        HorizontalDivider(color = colors.outlineVariant)
+
+        // Action strip: Bayan TTS + Tashkeel Kitab toggle (Arabic), On-Device Translate, BYOK AI
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (language == Language.AR) {
+                AssistChip(
+                    onClick = {
+                        if (session.bayanSpeaking) session.stopBayan() else session.speakWithBayan()
+                    },
+                    label = { Text(if (session.bayanSpeaking) "Stop Bayan" else "Listen (Bayan)") },
+                )
+
+                val isTk = ScriptTypography.arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB
+                FilterChip(
+                    selected = isTk,
+                    onClick = {
+                        val next = if (isTk) ArabicFontChoice.AMIRI else ArabicFontChoice.TASHKEEL_KITAB
+                        session.setArabicTypography(next, ScriptTypography.tashkeelMode)
+                    },
+                    label = { Text(if (isTk) "Tashkeel Kitab" else "Amiri") },
+                )
+                if (isTk) {
+                    AssistChip(
+                        onClick = {
+                            val modes = TashkeelMode.entries
+                            val next = modes[(modes.indexOf(ScriptTypography.tashkeelMode) + 1) % modes.size]
+                            session.setArabicTypography(ArabicFontChoice.TASHKEEL_KITAB, next)
+                        },
+                        label = { Text(ScriptTypography.tashkeelMode.displayName) },
+                    )
+                }
+            } else {
+                AssistChip(
+                    onClick = {
+                        if (session.nativeTtsSpeaking) session.stopNativeTts() else session.speakWithNativeTts()
+                    },
+                    label = { Text(if (session.nativeTtsSpeaking) "Stop" else "Listen") },
+                )
+            }
+
+            AssistChip(
+                onClick = { if (!session.isTranslating) session.translateSentence() },
+                label = { Text(if (session.isTranslating) "Translating…" else "Translate") },
+            )
+
+            AssistChip(
+                onClick = { if (!session.isComputingLocalMeaning) session.computeOnDeviceMeaning() },
+                label = { Text(if (session.isComputingLocalMeaning) "Scoring…" else "Local Sense") },
+            )
+
+            AssistChip(
+                onClick = { if (!session.isFetchingByok) session.fetchByokMeaning() },
+                label = { Text(if (session.isFetchingByok) "Asking AI…" else "Context AI") },
+            )
+        }
+
+        // Bayan vocalized output
+        session.bayanLastVowelled?.takeIf { it.isNotBlank() }?.let { vowelled ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "Bayan Diacritized Reading",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                InDirectionOf(Language.AR) {
+                    ScriptText(vowelled, Language.AR, 19f, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        session.bayanError?.let { err ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(warn.tint, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(err, style = MaterialTheme.typography.bodySmall, color = warn.ink)
+                val status = session.modelDownloadStatus[AndroidModelBundle.BAYAN_TTS]
+                if (status != null) {
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                } else if (!session.isModelInstalled(AndroidModelBundle.BAYAN_TTS)) {
+                    Button(onClick = { session.downloadModel(AndroidModelBundle.BAYAN_TTS) }) {
+                        Text("Download Bayan TTS (~212 MB)")
+                    }
+                }
+            }
+        }
+
+        // On-device ML Kit sentence translation card
+        session.translationResult?.takeIf { it.text.isNotBlank() }?.let { tr ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Sentence Translation",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        tr.engineLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Text(tr.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+            }
+        }
+        session.translationError?.let { err ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(warn.tint, RoundedCornerShape(10.dp))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(err, style = MaterialTheme.typography.bodySmall, color = warn.ink, modifier = Modifier.weight(1f))
+                Text(
+                    "✕",
+                    fontSize = 13.sp,
+                    color = warn.ink,
+                    modifier = Modifier
+                        .clickable(role = Role.Button) { session.dismissTranslationError() }
+                        .padding(4.dp),
+                )
+            }
+        }
+
+        // On-device context-aware word meaning card (multilingual-e5-small int8 ONNX)
+        session.onDeviceMeaningResult?.let { local ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "On-Device Context Meaning",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        local.engineLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        local.bestSense,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${(local.confidence * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                    )
+                }
+                Text(
+                    "Reading: ${BiDiFormatting.isolate(local.recommendedReading)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.primary,
+                )
+                if (local.rankedSenses.size > 1) {
+                    local.rankedSenses.forEach { s ->
+                        val pct = (s.probability * 100f).roundToInt()
+                        Text(
+                            "• $pct%  ${BiDiFormatting.isolate(s.reading)} — ${s.gloss}",
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        session.onDeviceMeaningError?.let { err ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(warn.tint, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(err, style = MaterialTheme.typography.bodySmall, color = warn.ink)
+                val status = session.modelDownloadStatus[AndroidModelBundle.CONTEXT_MEANING]
+                if (status != null) {
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                } else if (!session.isModelInstalled(AndroidModelBundle.CONTEXT_MEANING)) {
+                    Button(onClick = { session.downloadModel(AndroidModelBundle.CONTEXT_MEANING) }) {
+                        Text("Download E5-Small (~129 MB)")
+                    }
+                }
+            }
+        }
+
+        // BYOK Context Meaning card
+        session.byokResult?.let { byok ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Context Meaning (BYOK)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        byok.providerLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    byok.contextMeaning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                )
+                byok.recommendedReading?.takeIf { it.isNotBlank() }?.let { rec ->
+                    Text(
+                        "Reading: ${BiDiFormatting.isolate(rec)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.primary,
+                    )
+                }
+                if (byok.explanation.isNotBlank()) {
+                    Text(
+                        byok.explanation,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        session.byokError?.let { err ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(warn.tint, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(err, style = MaterialTheme.typography.bodySmall, color = warn.ink)
+                if (err.contains("Qwen2.5-1.5B") && !session.isModelInstalled(AndroidModelBundle.LOCAL_SLM)) {
+                    val status = session.modelDownloadStatus[AndroidModelBundle.LOCAL_SLM]
+                    if (status != null) {
+                        Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                    } else {
+                        Button(onClick = { session.downloadModel(AndroidModelBundle.LOCAL_SLM) }) {
+                            Text("Download Qwen2.5-1.5B (~1.6 GB)")
+                        }
+                    }
+                } else {
+                    OutlinedButton(onClick = { session.page = AppPage.SETTINGS }) {
+                        Text("Open Settings")
+                    }
+                }
+            }
+        }
+
+        // Arabic DP Ambiguity (arXiv:2610.02529)
+        if (session.dpResolutions.isNotEmpty()) {
+            val modelBacked = session.dpResolutions.firstOrNull()?.modelBacked == true
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Arabic DP Ambiguity (arXiv:2610.02529)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        session.pipelineStatusBadge ?: ((if (modelBacked) "AraBERTv02 int8" else "Symbolic prior") +
+                            if (session.dpAppliedToTreeCount > 0) " · Tree updated" else ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (modelBacked) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
+
+                session.dpResolutions.forEachIndexed { idx, res ->
+                    val c = res.candidate
+                    val n1Pct = (res.probN1 * 100f).roundToInt()
+                    val n2Pct = 100 - n1Pct
+                    val label = when (c.ambiguityType) {
+                        DpAmbiguityType.CONSTRUCT_STATE -> "Construct State (iḍāfa)"
+                        DpAmbiguityType.COORDINATED_DP -> "Coordinated DP"
+                        DpAmbiguityType.VP_NP_ATTACHMENT -> "VP / NP Attachment"
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.primary,
+                            )
+                            ScriptText(c.modifierSurface, Language.AR, 16f)
+                        }
+                        Text(
+                            "• High ($n1Pct%): ${c.n1Interpretation}",
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                            color = if (res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { session.overrideDpAttachment(idx, preferN1 = true) }
+                                .padding(vertical = 2.dp),
+                        )
+                        Text(
+                            "• Low ($n2Pct%): ${c.n2Interpretation}",
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                            color = if (!res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { session.overrideDpAttachment(idx, preferN1 = false) }
+                                .padding(vertical = 2.dp),
+                        )
+                        if (c.agreementFeatures.isNotBlank()) {
+                            Text(
+                                "Agree: ${c.agreementFeatures}",
+                                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { res.probN1.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        )
+                    }
+                }
+
+                if (!modelBacked) {
+                    val status = session.modelDownloadStatus[AndroidModelBundle.ARABERT_DP]
+                    if (status != null) {
+                        Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                    } else {
+                        OutlinedButton(onClick = { session.downloadModel(AndroidModelBundle.ARABERT_DP) }) {
+                            Text("Download AraBERTv02 int8 (~130 MB)")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -349,8 +770,18 @@ private fun WordTab(
     showCodes: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val useLeipzig = session.useLeipzigLabels
+    var showTier3 by remember(parse.lemma, state.selectedTokenIndex) { mutableStateOf(false) }
+    val others = remember(parse, state.response) {
+        otherReadings(state.response.parses, state.response.parses.indexOf(parse))
+    }
+    val activeArc = state.arcs.firstOrNull { it.dependentIndex == state.selectedTokenIndex }
+    val roleSummary = state.sentence?.let { sent -> activeArc?.let { roleLine(it, sent) } }
+    val currentToken = state.sentence?.tokens?.getOrNull(state.selectedTokenIndex)
+
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        // Tier 1: Overview (headword, lemma, concise gloss, plain/Leipzig form, ambiguity badge)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -369,79 +800,109 @@ private fun WordTab(
             if (parse.gloss.isNotBlank()) {
                 Text(BiDiFormatting.isolate(parse.gloss), fontSize = 21.sp, lineHeight = 27.sp)
             }
-            Text(
-                remember(parse) { formLabel(parse.language, parse.pos, parse.unimorphTags) },
-                color = colors.onSurfaceVariant,
-            )
+            val formText = if (useLeipzig) {
+                (listOf(parse.pos.name) + parse.unimorphTags).joinToString(".")
+            } else {
+                remember(parse) { formLabel(parse.language, parse.pos, parse.unimorphTags) }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(formText, color = colors.onSurfaceVariant)
+                if (others.isNotEmpty()) {
+                    AmbiguityBadge(
+                        "+${others.size} reading${if (others.size == 1) "" else "s"}",
+                        onClick = { showTier3 = true },
+                    )
+                }
+                if (currentToken != null && hasUncertainVowels(currentToken)) {
+                    AmbiguityBadge("Vowels uncertain", isWarning = true)
+                }
+            }
             dictionaryForm(parse)?.let {
-                Text(withScript("Dictionary form: ", it, parse.language), color = colors.onSurfaceVariant)
+                Text(withScript("Lemma: ", it, parse.language), color = colors.onSurfaceVariant)
+            } ?: if (parse.language == Language.DE &&
+                !state.response.normalizedSurface.equals(parse.lemma, ignoreCase = true)
+            ) {
+                Text(withScript("Surface form: ", state.response.querySurface, Language.DE), color = colors.onSurfaceVariant)
+            } else {
+                Unit
             }
         }
 
+        // Tier 1 + Tier 2: Interactive SegmentedWordBar with inline Morpheme Inspector
         val parts = remember(parse, state.response) { wordParts(parse, state.response.normalizedSurface) }
-        if (parts.size > 1 || parse.root != null) {
-            Section("How it is built") {
-                if (parts.size > 1) {
-                    InDirectionOf(parse.language) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            parts.forEach { PartCell(it, parse.language) }
+        if (parts.isNotEmpty() || parse.root != null) {
+            SegmentedWordBar(
+                parse = parse,
+                parts = parts,
+                syntacticRoleLine = roleSummary,
+                syntacticDeprel = activeArc?.label,
+                useLeipzig = useLeipzig,
+                onToggleLeipzig = { session.toggleLeipzigLabels() },
+            )
+        }
+
+        // Tier 3: Details on Demand (collapsible MorphInspectorDrawer)
+        val supportsParadigm = parse.language == Language.AR || parse.language == Language.DE
+        val hasTier3 = others.isNotEmpty() || supportsParadigm ||
+            parse.etymology != null || parse.literaryExamples.isNotEmpty()
+        if (hasTier3) {
+            val summary = listOfNotNull(
+                if (others.isNotEmpty()) "${others.size} other reading${if (others.size == 1) "" else "s"}" else null,
+                when (parse.language) {
+                    Language.AR -> "Ṣarf & dictionaries"
+                    Language.DE -> "Inflection paradigm"
+                    else -> null
+                },
+                if (parse.etymology != null) "Etymology" else null,
+                if (parse.literaryExamples.isNotEmpty()) "Examples" else null,
+            ).joinToString(" · ")
+
+            MorphInspectorDrawer(
+                title = "Details & paradigms",
+                summary = summary,
+                expanded = showTier3,
+                onToggle = { showTier3 = !showTier3 },
+            ) {
+                if (others.isNotEmpty()) {
+                    Section("It could also be") {
+                        Column { others.forEach { OtherReadingRow(it) { session.selectParse(it.index) } } }
+                    }
+                }
+                if (supportsParadigm) SarfSection(session, parse)
+                parse.etymology?.let { etymology ->
+                    Section("Where it comes from") {
+                        // Cognates are relatives, not ancestors, so they stay out of the chain.
+                        val ancestors = etymology.steps.filter { it.rel != "cog" }
+                        if (ancestors.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ancestors.forEachIndexed { index, step ->
+                                    val term = step.term?.let { " ${BiDiFormatting.isolate(it)}" }.orEmpty()
+                                    Text(if (index == 0) "${step.lang}$term" else "← ${step.lang}$term")
+                                }
+                            }
                         }
+                        Text(BiDiFormatting.isolate(etymology.summary), color = colors.onSurfaceVariant)
                     }
                 }
-                parse.root?.let { root ->
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Labelled("Root", root, parse.language)
-                        parse.pattern?.let { Labelled("Pattern", it, parse.language) }
-                    }
-                }
-            }
-        }
-
-        if (parse.language == Language.AR) SarfSection(session, parse)
-
-        val others = remember(parse, state.response) {
-            otherReadings(state.response.parses, state.response.parses.indexOf(parse))
-        }
-        if (others.isNotEmpty()) {
-            Section("It could also be") {
-                Column { others.forEach { OtherReadingRow(it) { session.selectParse(it.index) } } }
-            }
-        }
-
-        parse.etymology?.let { etymology ->
-            Section("Where it comes from") {
-                // Cognates are relatives, not ancestors, so they stay out of the chain.
-                val ancestors = etymology.steps.filter { it.rel != "cog" }
-                if (ancestors.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ancestors.forEachIndexed { index, step ->
-                            val term = step.term?.let { " ${BiDiFormatting.isolate(it)}" }.orEmpty()
-                            Text(if (index == 0) "${step.lang}$term" else "← ${step.lang}$term")
+                parse.literaryExamples.firstOrNull()?.let { example ->
+                    Section(if (example.kind == ExampleKind.USAGE) "In use" else example.kind.name.lowercase().replaceFirstChar(Char::uppercase)) {
+                        InDirectionOf(parse.language) {
+                            Column(Modifier.fillMaxWidth()) {
+                                example.text.lines().filter { it.isNotBlank() }.forEach {
+                                    ScriptText(it, parse.language, 19f)
+                                }
+                            }
                         }
+                        example.translation?.takeIf { it.isNotBlank() }?.let { Text(it, fontStyle = FontStyle.Italic) }
+                        example.attribution?.takeIf { it.isNotBlank() }?.let { Text(it, color = colors.onSurfaceVariant) }
                     }
                 }
-                Text(BiDiFormatting.isolate(etymology.summary), color = colors.onSurfaceVariant)
+                parse.root?.takeIf { parse.language == Language.AR }?.let { ClassicalSection(session, it) }
             }
         }
-
-        parse.literaryExamples.firstOrNull()?.let { example ->
-            Section(if (example.kind == ExampleKind.USAGE) "In use" else example.kind.name.lowercase().replaceFirstChar(Char::uppercase)) {
-                InDirectionOf(parse.language) {
-                    Column(Modifier.fillMaxWidth()) {
-                        example.text.lines().filter { it.isNotBlank() }.forEach {
-                            ScriptText(it, parse.language, 19f)
-                        }
-                    }
-                }
-                example.translation?.takeIf { it.isNotBlank() }?.let { Text(it, fontStyle = FontStyle.Italic) }
-                example.attribution?.takeIf { it.isNotBlank() }?.let { Text(it, color = colors.onSurfaceVariant) }
-            }
-        }
-
-        parse.root?.takeIf { parse.language == Language.AR }?.let { ClassicalSection(session, it) }
 
         Column {
             Box(
@@ -473,8 +934,8 @@ private fun WordTab(
 }
 
 /**
- * Arabic grammar's own account of the word (صرف): what kind of word it is, the forms made from the
- * same verb, and on request all fourteen persons.
+ * Traditional Arabic morphology (صرف) or German inflection paradigm (declension / conjugation),
+ * rendered from attested lexicon rows in `morph-core`.
  */
 @Composable
 private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
@@ -483,19 +944,28 @@ private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
     val sarf = result?.getOrNull()
     val error = result?.exceptionOrNull()
     if (sarf == null && error == null) return
-    Section("Traditional grammar") {
+    val isArabic = parse.language == Language.AR
+    Section(if (isArabic) "Traditional grammar" else "Inflection paradigm") {
         if (sarf == null) {
             Text("This couldn’t be opened: ${error?.message ?: error}", color = colors.onSurfaceVariant)
             return@Section
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("How Arabic grammars describe it", color = colors.onSurfaceVariant)
-            ArabicTerm("(الصرف)", 15f, colors.onSurfaceVariant)
+        if (isArabic) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("How Arabic grammars describe it", color = colors.onSurfaceVariant)
+                ArabicTerm("(الصرف)", 15f, colors.onSurfaceVariant)
+            }
+        } else {
+            Text("Attested German forms from the lexicon", color = colors.onSurfaceVariant)
         }
         sarf.facts.forEach { fact ->
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(fact.label, fontSize = 14.sp, color = colors.onSurfaceVariant)
-                ArabicTerm(fact.term, 17f, colors.onSurface)
+                if (isArabic) {
+                    ArabicTerm(fact.term, 17f, colors.onSurface)
+                } else {
+                    Text(fact.term, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                }
                 if (fact.note.isNotEmpty()) Text(fact.note, color = colors.onSurfaceVariant)
             }
         }
@@ -514,10 +984,19 @@ private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(form.label)
-                                ArabicTerm(form.term, 14f, colors.onSurfaceVariant)
+                                if (isArabic) {
+                                    ArabicTerm(form.term, 14f, colors.onSurfaceVariant)
+                                } else {
+                                    Text(
+                                        form.term,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
                             }
                             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                ScriptText(form.form, Language.AR, 21f, weight = FontWeight.Bold)
+                                ScriptText(form.form, parse.language, if (isArabic) 21f else 17f, weight = FontWeight.Bold)
                             }
                         }
                     }
@@ -525,7 +1004,7 @@ private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
                 }
             }
         }
-        if (sarf.persons.isNotEmpty()) SarfPersons(sarf.persons)
+        if (sarf.persons.isNotEmpty()) SarfPersons(sarf.persons, parse.language)
     }
 }
 
@@ -536,8 +1015,9 @@ private fun ArabicTerm(text: String, size: Float, color: Color) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SarfPersons(persons: List<SarfPerson>) {
+private fun SarfPersons(persons: List<SarfPerson>, language: Language) {
     val colors = MaterialTheme.colorScheme
+    val isArabic = language == Language.AR
     var open by remember(persons) { mutableStateOf(false) }
     Box(
         Modifier
@@ -557,12 +1037,21 @@ private fun SarfPersons(persons: List<SarfPerson>) {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.person, fontSize = 14.sp, color = colors.onSurfaceVariant)
-                ArabicTerm("${row.pronoun} (${row.term})", 14f, colors.onSurfaceVariant)
+                if (isArabic) {
+                    ArabicTerm("${row.pronoun} (${row.term})", 14f, colors.onSurfaceVariant)
+                } else {
+                    Text("${row.pronoun} (${row.term})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                }
             }
-            InDirectionOf(Language.AR) {
+            val cols = if (isArabic) {
+                listOf(row.past, row.present, row.command).filter { it.isNotEmpty() }
+            } else {
+                listOf(row.present, row.past, row.command).filter { it.isNotEmpty() }
+            }
+            InDirectionOf(language) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    listOf(row.past, row.present, row.command).filter { it.isNotEmpty() }.forEach {
-                        ScriptText(it, Language.AR, 21f, weight = FontWeight.Bold)
+                    cols.forEach {
+                        ScriptText(it, language, if (isArabic) 21f else 17f, weight = FontWeight.Bold)
                     }
                 }
             }
@@ -570,7 +1059,11 @@ private fun SarfPersons(persons: List<SarfPerson>) {
         }
     }
     Text(
-        "From the right: past, present and, for “you”, the command.",
+        if (isArabic) {
+            "From the right: past, present and, for “you”, the command."
+        } else {
+            "Left to right: present, preterite and, for 2nd person, imperative."
+        },
         fontSize = 14.sp,
         color = colors.onSurfaceVariant,
     )
@@ -801,7 +1294,10 @@ internal fun ScriptText(
         modifier.absolutePadding(right = with(LocalDensity.current) { (points * ScriptTypography.strokeRoomFor(language)).sp.toDp() }),
         fontFamily = ScriptTypography.fontFamilyFor(language),
         // Nastaliq fonts have one weight; a simulated bold smears the strokes.
-        style = LocalTextStyle.current.copy(fontSynthesis = FontSynthesis.None),
+        style = LocalTextStyle.current.copy(
+            fontSynthesis = FontSynthesis.None,
+            fontFeatureSettings = ScriptTypography.featureSettingsFor(language),
+        ),
         fontSize = points.sp,
         lineHeight = (points * BiDiFormatting.lineHeightMultiplierFor(language)).sp,
         fontWeight = weight,

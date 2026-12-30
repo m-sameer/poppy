@@ -65,10 +65,6 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
     if sbin.labels[0] != "root":
         raise ValueError("syntax.bin label table must begin with 'root'")
 
-    if lang == "ar" and sbin.scope is None:
-        # Trained on the Quran alone; on modern prose half its links are wrong.
-        raise ValueError("Arabic syntax.bin must carry the scope that limits it to Quranic text")
-
     raw = meta.get("syntax")
     if not raw:
         raise ValueError("pack_meta missing 'syntax' key for a pack with syntax.bin")
@@ -163,7 +159,7 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
     if lang == "ar":
         required_files += ["vocalize.bin", "syntax.bin"]
-    if lang in ("en", "fa"):
+    if lang == "fa":
         required_files.append("syntax.bin")
     for fname in required_files:
         if not (pack_dir / fname).is_file():

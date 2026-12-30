@@ -39,7 +39,7 @@ final class ReadingModelTests: XCTestCase {
     }
 
     func testOtherReadingsNeverRepeatWhatIsOnScreen() throws {
-        let parses = try engine().analyze(surface: "کتابیں", languageHint: .ur).parses
+        let parses = try engine().analyze(surface: "کتاب‌ها", languageHint: .fa).parses
         let lines = ReadingRules.others(in: parses, shown: 0).map {
             [ReadingRules.headword($0.parse), $0.parse.gloss, $0.detail]
         }

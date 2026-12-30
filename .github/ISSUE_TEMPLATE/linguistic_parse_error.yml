@@ -9,10 +9,8 @@ body:
       label: Language
       options:
         - German (de)
-        - English (en)
         - Arabic (ar)
         - Persian (fa)
-        - Urdu (ur)
         - Multi-language / Script Disambiguation
     validations:
       required: true
@@ -20,7 +18,7 @@ body:
     id: surface
     attributes:
       label: Input word (surface form)
-      placeholder: "e.g., وبكتابهم or کتابهایمان or وزیرِاعظم"
+      placeholder: "e.g., وبكتابهم or کتابهایمان or Arbeitsvertragsrecht"
     validations:
       required: true
   - type: input

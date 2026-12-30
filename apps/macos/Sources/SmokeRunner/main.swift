@@ -100,10 +100,8 @@ func runAllTests() {
 
         // 2. BiDi & LTR/RTL Chip Ordering Tests (SPEC.md §8.3)
         assertCheck(BiDiFormatting.layoutDirection(for: .de) == .leftToRight, "DE must be LTR")
-        assertCheck(BiDiFormatting.layoutDirection(for: .en) == .leftToRight, "EN must be LTR")
         assertCheck(BiDiFormatting.layoutDirection(for: .ar) == .rightToLeft, "AR must be RTL")
         assertCheck(BiDiFormatting.layoutDirection(for: .fa) == .rightToLeft, "FA must be RTL")
-        assertCheck(BiDiFormatting.layoutDirection(for: .ur) == .rightToLeft, "UR must be RTL")
 
         // German LTR slot ordering: Arbeit | -s- | vertrag | -s- | recht
         let deSlots = MorphemeChipLayout.buildSlots(from: topDe.morphemes)

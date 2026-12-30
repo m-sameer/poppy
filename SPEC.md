@@ -1,9 +1,9 @@
 # Poppy — Offline Morphological Popup Dictionary Specification (`SPEC.md`)
 
-**Version:** 0.1.0-draft  
-**Status:** Architecture & Specification (Pre-Implementation)  
+**Version:** 0.5.0  
+**Status:** Production Architecture & Specification  
 **Target Platforms:** macOS (Apple Silicon + Intel) and Android (ARM64 + x86_64 emulator)  
-**Target Languages:** German (`de`), English (`en`), Arabic (`ar`), Persian (`fa`), Urdu (`ur`)
+**Target Languages:** German (`de`), Arabic (`ar`), Persian (`fa`)
 
 ---
 
@@ -936,11 +936,11 @@ The notice "more than half of the links marked like this were wrong" depends on 
 
 ### 10.8 Arabic (`ar`)
 
-- **Data:** the Extended Quranic Treebank, the only Arabic treebank found whose stated licence allows distribution. Trained on whole verses, vowelled and plain; tuned on verses inside the training chapters. Chapters 3, 12, 19, 26, 36, 40, 55, 67 and 78 are held out.
-- **Labels** are those of traditional grammar (`irab:subj` فاعل, `irab:pred` خبر, …), not Universal Dependencies. A verse may have several roots.
+- **Data:** trained jointly on the Extended Quranic Treebank (vowelled and plain verses) and `UD_Arabic-PUD` (CC BY-SA 3.0, 80/20 deterministic split, 3× oversampled) so both Quranic and Modern Standard Arabic prose receive dependency links and phrase maps. Chapters 3, 12, 19, 26, 36, 40, 55, 67 and 78 remain held out.
+- **Labels** are those of traditional grammar (`irab:subj` فاعل, `irab:pred` خبر, …), with `UD_Arabic-PUD` relations mapped onto the same `irab:*` set. A verse may have several roots.
 - **Architecture:** as §10.3 with hidden 128 and, as extra inputs, 31 bits of the one reading the vowelling model chose. The vowelling therefore runs first.
-- **Measured** (int8, held-out chapters): UAS **86.75**, LAS **79.69**; through the full app path on printed verses 86.83 / 79.92. Linking every word to the one before it gives about 65–71.
-- **Scope:** on modern sentences (PUD) only about 53 % of links are right, so the model is not used there. `syntax.bin` carries a filter of the word pairs in the Quran; a sentence gets links only when at least half of its pairs are known. This admits every held-out verse, 0.1 % of PUD sentences and 1.1 % of classical test lines, which are mostly quotations of the Quran.
+- **Measured** (int8, engine inputs): Quranic held-out chapters UAS **86.53**, LAS **79.19** (0.00 pt int8 drop); `UD_Arabic-PUD` held-out MSA dev UAS **70.70**, LAS **59.44** (up from ~53% before joint training).
+- **Scope:** no Quran-only bigram filter — all Arabic sentences (Quranic, classical, and modern MSA) receive dependency links and phrase maps, with the standard uncertainty marker (`?` when confidence < 0.7).
 
 ### 10.9 English (`en`) and Persian (`fa`)
 
@@ -981,3 +981,24 @@ The notice "more than half of the links marked like this were wrong" depends on 
    - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.31, LAS 77.05. Through the full app path, GSD test: 83.02 / 75.55 (83.07 / 75.26 in 0.3.0, before 0.3.1 aligned the possessive labels; 82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
    - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
    - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.
+
+---
+## 12. Extended Arabic & Native-Shell Capabilities (v0.5.0)
+
+1. **Language Scope (`de`, `ar`, `fa`)**
+   - English (`en`) and Urdu (`ur`) were removed from `morph-core`, `data_pipeline/`, `packs/`, `tests/golden_tests.json` (31 cases: `de: 11, ar: 10, fa: 10`), and native shells.
+2. **Tashkeel Kitab Live OpenType Arabic Font (`ieasybooks/tashkeel-kitab`, SIL OFL 1.1)**
+   - Bundled as `assets/fonts/TashkeelKitab.ttf` (v2.2) alongside Amiri in macOS and Android.
+   - Users toggle between Amiri and Tashkeel Kitab, OpenType feature sets (`ccmp` Full Tashkeel, `ss01` Internal Vowels Only, `ss02` Plain), and `COLR`/`CPAL` palettes (`0..4`).
+3. **Bayan Arabic TTS (`Amawawdeh/bayan-arabic-tts`, Apache-2.0)**
+   - Pure-Rust preprocessing, consensus voting, MSA grammar/pausal/linking fusion, Tiny-Voca phonemizer, and 24 kHz WAV renderer live in `crates/morph-core/src/bayan.rs` and are exported via `morph-uniffi`.
+   - Native shells run the full 4-ONNX ensemble (`catt_eo.onnx`, `catt_ed_encoder.onnx`, `catt_ed_decoder.onnx`, `rawi_ensemble.onnx` + `rawi_vocab.json`, `tiny-voca.onnx`, ~212 MB downloaded on demand with SHA-256 verification) using ONNX Runtime (`libonnxruntime.dylib` on macOS, `onnxruntime-android` on Android).
+4. **Neuro-Symbolic Arabic DP Syntactic Ambiguity Resolution (`arXiv:2610.02529`)**
+   - Symbolic generative DP candidate generator (`Merge` / `Agree` / Minimalist Feature Sharing) in `crates/morph-core/src/syntax/arabic_dp.rs` detects `ConstructState` (*iḍāfa*), `CoordinatedDp`, and `VpNpAttachment` ambiguities and produces exact WordPiece input tensors (`encode_arabert_dp`).
+   - Native shells score candidates with the fine-tuned int8 quantized `aubmindlab/bert-base-arabertv02` ONNX model (`arabert_dp_int8.onnx`, ~130 MB, trained exclusively on commercial-friendly open corpora: Shormani et al. CC BY 4.0, `UD_Arabic-PUD` CC BY-SA 3.0, and Extended Quranic Treebank MIT/CC BY 4.0/GPL — excluding `UD_Arabic-PADT`), with symbolic-prior fallback when the model is not yet downloaded.
+5. **Context-Aware Word Meaning — On-Device & BYOK (Shell-Only)**
+   - **On-Device (`multilingual-e5-small` int8 ONNX, ~129 MB, MIT):** Bi-encoder word-sense disambiguation (`OnDeviceMeaningService`) embeds the marked sentence (`"query: ..."`) against Poppy's own offline `morph-core` candidate parses/glosses (`"passage: ..."`) using ONNX Runtime, ranking senses with L2-normalized cosine similarity + temperature softmax (`T = 0.05`) across `ar`, `de`, and `fa` with zero hallucination.
+   - **BYOK LLM:** Strictly implemented in native shells (`apps/macos/`, `apps/android/`); `morph-core` links zero HTTP clients (`AGENTS.md §4.3`). Supports OpenAI, Anthropic, Google Gemini, and custom OpenAI-compatible endpoints (including local Ollama). API keys are stored exclusively in macOS Keychain / Android Keystore AES-256-GCM.
+6. **On-Device Sentence Translation (`ar`, `de`, `fa` → English)**
+   - **macOS:** Apple `Translation` framework (`TranslationSession`) for `de`/`ar`, plus quantized `Xenova/opus-mt-mul-en` MarianMT ONNX (Unigram Viterbi tokenizer) for Persian (`fa → en`) and offline fallback.
+   - **Android:** Google ML Kit On-Device Translation (`com.google.mlkit:translate`) for `ar`, `de`, and `fa` → `en`.

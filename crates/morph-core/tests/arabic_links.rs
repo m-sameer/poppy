@@ -40,10 +40,15 @@ fn the_vocative_may_be_typed_apart() {
 }
 
 #[test]
-fn modern_prose_gets_no_links() {
+fn modern_prose_gets_links() {
     let answer = analyze("أعلنت الحكومة اليوم خطة جديدة لدعم الاقتصاد الوطني");
-    assert!(answer.tokens.iter().all(|t| t.syntax.is_none()));
+    assert!(answer.tokens.iter().all(|t| t.syntax.is_some()));
     assert!(answer.tokens.iter().any(|t| t.vocalization.is_some()));
+    assert!(!answer.phrases.is_empty());
+
+    let dp = analyze("اعتمدت على كتاب الطالب الكبير");
+    assert!(dp.tokens.iter().all(|t| t.syntax.is_some()));
+    assert!(!dp.phrases.is_empty());
 }
 
 #[test]

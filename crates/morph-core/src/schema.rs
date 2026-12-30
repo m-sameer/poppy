@@ -6,36 +6,30 @@ use thiserror::Error;
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     De,
-    En,
     Ar,
     Fa,
-    Ur,
 }
 
 impl Language {
     pub fn as_code(self) -> &'static str {
         match self {
             Language::De => "de",
-            Language::En => "en",
             Language::Ar => "ar",
             Language::Fa => "fa",
-            Language::Ur => "ur",
         }
     }
 
     pub fn parse_code(code: &str) -> Option<Self> {
         match code.trim().to_ascii_lowercase().as_str() {
             "de" => Some(Language::De),
-            "en" => Some(Language::En),
             "ar" => Some(Language::Ar),
             "fa" => Some(Language::Fa),
-            "ur" => Some(Language::Ur),
             _ => None,
         }
     }
 
     pub fn is_rtl(self) -> bool {
-        matches!(self, Language::Ar | Language::Fa | Language::Ur)
+        matches!(self, Language::Ar | Language::Fa)
     }
 
     /// Surface-aware RTL check (kept for API stability; with the current
@@ -417,6 +411,45 @@ pub struct Phrase {
     pub depth: u32,
 }
 
+/// Structural ambiguity configuration in Arabic Determiner Phrases (`arXiv:2610.02529 §2.6, §3.2`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DpAmbiguityType {
+    /// Construct state (*iḍāfa*): `[NP N1 [NP N2]] + Modifier`.
+    ConstructState,
+    /// Coordinated DP: `[DP1 wa/aw DP2] + Modifier`.
+    CoordinatedDp,
+    /// Competing High/VP vs Low/NP attachment: `[V ... NP] + PP`.
+    VpNpAttachment,
+}
+
+/// Candidate-conditioned structural ambiguity pair `C(S) = (c_N1, c_N2)` (`arXiv:2610.02529` Eq. 1–3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DpAmbiguityCandidate {
+    pub modifier_token_index: u32,
+    pub modifier_end_index: u32,
+    pub head_n1_index: u32,
+    pub complement_n2_index: u32,
+    pub ambiguity_type: DpAmbiguityType,
+    pub head_n1_surface: String,
+    pub complement_n2_surface: String,
+    pub modifier_surface: String,
+    pub n1_interpretation: String,
+    pub n2_interpretation: String,
+    pub agreement_features: String,
+    pub arabert_prompt: String,
+    pub symbolic_n1_prior: f32,
+}
+
+/// AraBERTv02 WordPiece tensors for `S [SEP] N1: cN1 [SEP] N2: cN2` (`arXiv:2610.02529 §3.7`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArabertEncoding {
+    pub input_ids: Vec<i64>,
+    pub attention_mask: Vec<i64>,
+    pub token_type_ids: Vec<i64>,
+    pub formatted_prompt: String,
+}
+
 /// Full response for sentence-level morphological analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SentenceAnalysisResponse {
@@ -429,6 +462,9 @@ pub struct SentenceAnalysisResponse {
     /// Empty when the sentence has no links.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub phrases: Vec<Phrase>,
+    /// Generative-informed symbolic Arabic DP syntactic ambiguity candidates (`arXiv:2610.02529`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ambiguity_candidates: Vec<DpAmbiguityCandidate>,
     pub elapsed_us: u64,
 }
 
@@ -550,6 +586,10 @@ pub enum MorphError {
     InvalidPack { lang: String, reason: String },
     #[error("Incompatible schema version: expected {expected}, found {found}")]
     SchemaMismatch { expected: String, found: String },
+    #[error("Unsupported or invalid dictionary ({file}): {reason}")]
+    DictionaryFormat { file: String, reason: String },
+    #[error("Dictionary operation cancelled")]
+    Cancelled,
     #[error("Internal engine error: {message}")]
     Internal { message: String },
 }

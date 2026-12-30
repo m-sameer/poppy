@@ -2,6 +2,7 @@
 //!
 //! Contains zero morphological logic: only type conversions and delegation to `morph_core::Engine`.
 
+use std::path::Path;
 use std::sync::Arc;
 
 uniffi::setup_scaffolding!();
@@ -9,20 +10,16 @@ uniffi::setup_scaffolding!();
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Language {
     De,
-    En,
     Ar,
     Fa,
-    Ur,
 }
 
 impl From<Language> for morph_core::schema::Language {
     fn from(value: Language) -> Self {
         match value {
             Language::De => Self::De,
-            Language::En => Self::En,
             Language::Ar => Self::Ar,
             Language::Fa => Self::Fa,
-            Language::Ur => Self::Ur,
         }
     }
 }
@@ -31,10 +28,8 @@ impl From<morph_core::schema::Language> for Language {
     fn from(value: morph_core::schema::Language) -> Self {
         match value {
             morph_core::schema::Language::De => Self::De,
-            morph_core::schema::Language::En => Self::En,
             morph_core::schema::Language::Ar => Self::Ar,
             morph_core::schema::Language::Fa => Self::Fa,
-            morph_core::schema::Language::Ur => Self::Ur,
         }
     }
 }
@@ -509,6 +504,145 @@ impl From<morph_core::schema::Phrase> for Phrase {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DpAmbiguityType {
+    ConstructState,
+    CoordinatedDp,
+    VpNpAttachment,
+}
+
+impl From<morph_core::schema::DpAmbiguityType> for DpAmbiguityType {
+    fn from(value: morph_core::schema::DpAmbiguityType) -> Self {
+        match value {
+            morph_core::schema::DpAmbiguityType::ConstructState => Self::ConstructState,
+            morph_core::schema::DpAmbiguityType::CoordinatedDp => Self::CoordinatedDp,
+            morph_core::schema::DpAmbiguityType::VpNpAttachment => Self::VpNpAttachment,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct DpAmbiguityCandidate {
+    pub modifier_token_index: u32,
+    pub modifier_end_index: u32,
+    pub head_n1_index: u32,
+    pub complement_n2_index: u32,
+    pub ambiguity_type: DpAmbiguityType,
+    pub head_n1_surface: String,
+    pub complement_n2_surface: String,
+    pub modifier_surface: String,
+    pub n1_interpretation: String,
+    pub n2_interpretation: String,
+    pub agreement_features: String,
+    pub arabert_prompt: String,
+    pub symbolic_n1_prior: f32,
+}
+
+impl From<morph_core::schema::DpAmbiguityCandidate> for DpAmbiguityCandidate {
+    fn from(value: morph_core::schema::DpAmbiguityCandidate) -> Self {
+        Self {
+            modifier_token_index: value.modifier_token_index,
+            modifier_end_index: value.modifier_end_index,
+            head_n1_index: value.head_n1_index,
+            complement_n2_index: value.complement_n2_index,
+            ambiguity_type: value.ambiguity_type.into(),
+            head_n1_surface: value.head_n1_surface,
+            complement_n2_surface: value.complement_n2_surface,
+            modifier_surface: value.modifier_surface,
+            n1_interpretation: value.n1_interpretation,
+            n2_interpretation: value.n2_interpretation,
+            agreement_features: value.agreement_features,
+            arabert_prompt: value.arabert_prompt,
+            symbolic_n1_prior: value.symbolic_n1_prior,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArabertEncoding {
+    pub input_ids: Vec<i64>,
+    pub attention_mask: Vec<i64>,
+    pub token_type_ids: Vec<i64>,
+    pub formatted_prompt: String,
+}
+
+impl From<morph_core::schema::ArabertEncoding> for ArabertEncoding {
+    fn from(value: morph_core::schema::ArabertEncoding) -> Self {
+        Self {
+            input_ids: value.input_ids,
+            attention_mask: value.attention_mask,
+            token_type_ids: value.token_type_ids,
+            formatted_prompt: value.formatted_prompt,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CattEdChunk {
+    pub token_ids: Vec<i64>,
+    pub char_positions: Vec<i32>,
+}
+
+impl From<morph_core::bayan::CattEdChunk> for CattEdChunk {
+    fn from(value: morph_core::bayan::CattEdChunk) -> Self {
+        Self {
+            token_ids: value.token_ids,
+            char_positions: value.char_positions,
+        }
+    }
+}
+
+impl From<CattEdChunk> for morph_core::bayan::CattEdChunk {
+    fn from(value: CattEdChunk) -> Self {
+        Self {
+            token_ids: value.token_ids,
+            char_positions: value.char_positions,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct RawiPrompt {
+    pub input_ids: Vec<i64>,
+    pub char_offsets: Vec<u32>,
+}
+
+impl From<morph_core::bayan::RawiPrompt> for RawiPrompt {
+    fn from(value: morph_core::bayan::RawiPrompt) -> Self {
+        Self {
+            input_ids: value.input_ids,
+            char_offsets: value.char_offsets,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BayanSynthPacket {
+    pub vowelled_text: String,
+    pub tokens_with_cues: Vec<i64>,
+    pub stress_with_cues: Vec<i64>,
+    pub added_cue_indices: Vec<u32>,
+    pub tokens_no_cues: Vec<i64>,
+    pub stress_no_cues: Vec<i64>,
+    pub speaker_id: i64,
+    pub speed: f32,
+}
+
+impl From<morph_core::bayan::BayanSynthPacket> for BayanSynthPacket {
+    fn from(value: morph_core::bayan::BayanSynthPacket) -> Self {
+        Self {
+            vowelled_text: value.vowelled_text,
+            tokens_with_cues: value.tokens_with_cues,
+            stress_with_cues: value.stress_with_cues,
+            added_cue_indices: value.added_cue_indices,
+            tokens_no_cues: value.tokens_no_cues,
+            stress_no_cues: value.stress_no_cues,
+            speaker_id: value.speaker_id,
+            speed: value.speed,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct SentenceAnalysisResponse {
     pub text: String,
@@ -520,6 +654,8 @@ pub struct SentenceAnalysisResponse {
     pub elapsed_us: u64,
     #[uniffi(default = [])]
     pub phrases: Vec<Phrase>,
+    #[uniffi(default = [])]
+    pub ambiguity_candidates: Vec<DpAmbiguityCandidate>,
 }
 
 impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResponse {
@@ -537,6 +673,11 @@ impl From<morph_core::schema::SentenceAnalysisResponse> for SentenceAnalysisResp
             tokens: value.tokens.into_iter().map(Into::into).collect(),
             elapsed_us: value.elapsed_us,
             phrases: value.phrases.into_iter().map(Into::into).collect(),
+            ambiguity_candidates: value
+                .ambiguity_candidates
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         }
     }
 }
@@ -685,6 +826,10 @@ pub enum MorphError {
     InvalidPack { lang: String, reason: String },
     #[error("Incompatible schema version: expected {expected}, found {found}")]
     SchemaMismatch { expected: String, found: String },
+    #[error("Unsupported or invalid dictionary ({file}): {reason}")]
+    DictionaryFormat { file: String, reason: String },
+    #[error("Dictionary operation cancelled")]
+    Cancelled,
     #[error("Internal engine error: {detail}")]
     Internal { detail: String },
 }
@@ -699,6 +844,10 @@ impl From<morph_core::schema::MorphError> for MorphError {
             morph_core::schema::MorphError::SchemaMismatch { expected, found } => {
                 Self::SchemaMismatch { expected, found }
             }
+            morph_core::schema::MorphError::DictionaryFormat { file, reason } => {
+                Self::DictionaryFormat { file, reason }
+            }
+            morph_core::schema::MorphError::Cancelled => Self::Cancelled,
             morph_core::schema::MorphError::Internal { message } => {
                 Self::Internal { detail: message }
             }
@@ -728,6 +877,115 @@ pub fn part_label(gloss: String) -> String {
 #[uniffi::export]
 pub fn relation_label(relation: String) -> String {
     morph_core::labels::relation_label(&relation)
+}
+
+/// Encode `(sentence, head_n1, complement_n2)` into AraBERTv02 WordPiece tensors (`arXiv:2610.02529`).
+#[uniffi::export]
+pub fn encode_arabert_dp(
+    vocab_txt: String,
+    sentence: String,
+    head_n1: String,
+    complement_n2: String,
+    max_len: u32,
+) -> ArabertEncoding {
+    morph_core::syntax::arabic_dp::encode_arabert_dp(
+        &vocab_txt,
+        &sentence,
+        &head_n1,
+        &complement_n2,
+        max_len as usize,
+    )
+    .into()
+}
+
+/// Expand Western/Arabic-Indic numbers into MSA words prior to Bayan TTS diacritization.
+#[uniffi::export]
+pub fn bayan_expand_numbers(text: String) -> String {
+    morph_core::bayan::expand_arabic_numbers(&text)
+}
+
+/// Encode plain Arabic line for `catt_eo.onnx`.
+#[uniffi::export]
+pub fn bayan_catt_eo_encode(text: String) -> Vec<i64> {
+    morph_core::bayan::catt_eo_encode(&text)
+}
+
+/// Decode `catt_eo.onnx` tag predictions onto `text`.
+#[uniffi::export]
+pub fn bayan_catt_eo_decode(text: String, tag_ids: Vec<i64>) -> String {
+    morph_core::bayan::catt_eo_decode(&text, &tag_ids)
+}
+
+/// Chunk plain Arabic line for `catt_ed_encoder.onnx` + `catt_ed_decoder.onnx`.
+#[uniffi::export]
+pub fn bayan_catt_ed_chunks(text: String) -> Vec<CattEdChunk> {
+    morph_core::bayan::catt_ed_chunks(&text)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
+
+/// Apply `catt_ed` greedy decoder tag predictions onto `text`.
+#[uniffi::export]
+pub fn bayan_catt_ed_decode(
+    text: String,
+    chunks: Vec<CattEdChunk>,
+    chunk_tags: Vec<Vec<i64>>,
+) -> String {
+    let core_chunks: Vec<morph_core::bayan::CattEdChunk> =
+        chunks.into_iter().map(Into::into).collect();
+    morph_core::bayan::catt_ed_decode(&text, &core_chunks, &chunk_tags)
+}
+
+/// Encode Arabic line for `rawi_ensemble.onnx` in NFD space.
+#[uniffi::export]
+pub fn bayan_rawi_encode(text: String, vocab_json: String) -> Result<RawiPrompt, MorphError> {
+    Ok(morph_core::bayan::rawi_encode(&text, &vocab_json)?.into())
+}
+
+/// Decode `rawi_ensemble.onnx` `gated_cls` predictions onto `text`.
+#[uniffi::export]
+pub fn bayan_rawi_decode(
+    text: String,
+    vocab_json: String,
+    char_offsets: Vec<u32>,
+    gated_cls: Vec<i64>,
+) -> Result<String, MorphError> {
+    Ok(morph_core::bayan::rawi_decode(
+        &text,
+        &vocab_json,
+        &char_offsets,
+        &gated_cls,
+    )?)
+}
+
+/// Fuse specialist readings (`CATT-EO`, `CATT-ED`, `Rawi`, windowed variants) + optional Poppy vocalization.
+#[uniffi::export]
+pub fn bayan_fuse_readings(
+    original_line: String,
+    specialist_candidates: Vec<String>,
+    poppy_vocalized: Option<String>,
+) -> String {
+    morph_core::bayan::bayans_fuse_readings(
+        &original_line,
+        &specialist_candidates,
+        poppy_vocalized.as_deref(),
+    )
+}
+
+/// Phonemize a vowelled Arabic sentence into `tiny-voca.onnx` tensors (`"pm2"` or `"sm3"`).
+#[uniffi::export]
+pub fn bayan_phonemize_phrase(
+    vowelled_sentence: String,
+    voice: String,
+) -> Result<BayanSynthPacket, MorphError> {
+    Ok(morph_core::bayan::bayan_phonemize_phrase(&vowelled_sentence, &voice)?.into())
+}
+
+/// Render 24 kHz 16-bit mono RIFF WAV bytes from `tiny-voca.onnx` float32 waveform outputs.
+#[uniffi::export]
+pub fn bayan_render_wav(phrase_waveforms: Vec<Vec<f32>>) -> Result<Vec<u8>, MorphError> {
+    Ok(morph_core::bayan::bayan_render_wav(&phrase_waveforms)?)
 }
 
 #[derive(uniffi::Object)]
@@ -802,14 +1060,19 @@ impl MorphEngine {
         Ok(articles.into_iter().map(Into::into).collect())
     }
 
-    /// Traditional morphology of an Arabic reading; `None` when the pack has nothing to say.
+    /// Traditional morphology of an Arabic reading (Ṣarf) or German inflection paradigm;
+    /// `None` when the pack has nothing to say.
     pub fn sarf(&self, parse: CandidateParse) -> Result<Option<Sarf>, MorphError> {
-        let (Language::Ar, Some(id)) = (parse.language, parse.entry_id) else {
+        let Some(id) = parse.entry_id else {
             return Ok(None);
         };
-        let sarf = self
-            .inner
-            .sarf(id, &parse.unimorph_tags, parse.pattern.as_deref())?;
+        let sarf = match parse.language {
+            Language::Ar => self
+                .inner
+                .sarf(id, &parse.unimorph_tags, parse.pattern.as_deref())?,
+            Language::De => self.inner.german_paradigm(id, parse.pos.into())?,
+            _ => None,
+        };
         Ok(sarf.map(Into::into))
     }
 
@@ -822,6 +1085,381 @@ impl MorphEngine {
             .into_iter()
             .map(Into::into)
             .collect()
+    }
+}
+
+// =========================================================================
+// External Dictionary Library (UniFFI Surface)
+// =========================================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DictRunStyle {
+    Plain,
+    Italic,
+    Bold,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictRun {
+    pub text: String,
+    pub style: DictRunStyle,
+    pub studied: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DictBlockKind {
+    Sense,
+    Example,
+    Note,
+    Text,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictBlock {
+    pub kind: DictBlockKind,
+    pub number: Option<String>,
+    pub runs: Vec<DictRun>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DictFormat {
+    Yomitan,
+    StarDict,
+    Tei,
+    WordNet,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictPreview {
+    pub format: DictFormat,
+    pub title: String,
+    pub language: Option<Language>,
+    pub license: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictionaryMeta {
+    pub title: String,
+    pub language: Language,
+    pub edition: Option<String>,
+    pub author: Option<String>,
+    pub license: Option<String>,
+    pub url: Option<String>,
+    pub format: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictionaryInfo {
+    pub id: String,
+    pub meta: DictionaryMeta,
+    pub entry_count: u64,
+    pub size_bytes: u64,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictionaryEntry {
+    pub headword: String,
+    pub word_class: Option<String>,
+    pub source_id: Option<String>,
+    pub blocks: Vec<DictBlock>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DictionaryResult {
+    pub dictionary: DictionaryInfo,
+    pub preview: String,
+    pub entries: Vec<DictionaryEntry>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CatalogueFile {
+    pub url: String,
+    pub sha512: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CatalogueItem {
+    pub id: String,
+    pub meta: DictionaryMeta,
+    pub summary: String,
+    pub files: Vec<CatalogueFile>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DamagedDictionary {
+    pub file: String,
+    pub reason: String,
+}
+
+impl From<morph_core::dictionaries::RunStyle> for DictRunStyle {
+    fn from(v: morph_core::dictionaries::RunStyle) -> Self {
+        match v {
+            morph_core::dictionaries::RunStyle::Plain => Self::Plain,
+            morph_core::dictionaries::RunStyle::Italic => Self::Italic,
+            morph_core::dictionaries::RunStyle::Bold => Self::Bold,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::Run> for DictRun {
+    fn from(v: morph_core::dictionaries::Run) -> Self {
+        Self {
+            text: v.text,
+            style: v.style.into(),
+            studied: v.studied,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::BlockKind> for DictBlockKind {
+    fn from(v: morph_core::dictionaries::BlockKind) -> Self {
+        match v {
+            morph_core::dictionaries::BlockKind::Sense => Self::Sense,
+            morph_core::dictionaries::BlockKind::Example => Self::Example,
+            morph_core::dictionaries::BlockKind::Note => Self::Note,
+            morph_core::dictionaries::BlockKind::Text => Self::Text,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::Block> for DictBlock {
+    fn from(v: morph_core::dictionaries::Block) -> Self {
+        Self {
+            kind: v.kind.into(),
+            number: v.number,
+            runs: v.runs.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::Format> for DictFormat {
+    fn from(v: morph_core::dictionaries::Format) -> Self {
+        match v {
+            morph_core::dictionaries::Format::Yomitan => Self::Yomitan,
+            morph_core::dictionaries::Format::StarDict => Self::StarDict,
+            morph_core::dictionaries::Format::Tei => Self::Tei,
+            morph_core::dictionaries::Format::WordNet => Self::WordNet,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::Preview> for DictPreview {
+    fn from(v: morph_core::dictionaries::Preview) -> Self {
+        Self {
+            format: v.format.into(),
+            title: v.title,
+            language: v.language.map(Into::into),
+            license: v.license,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::DictionaryMeta> for DictionaryMeta {
+    fn from(v: morph_core::dictionaries::DictionaryMeta) -> Self {
+        Self {
+            title: v.title,
+            language: v.language.into(),
+            edition: v.edition,
+            author: v.author,
+            license: v.license,
+            url: v.url,
+            format: v.format,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::DictionaryInfo> for DictionaryInfo {
+    fn from(v: morph_core::dictionaries::DictionaryInfo) -> Self {
+        Self {
+            id: v.id,
+            meta: v.meta.into(),
+            entry_count: v.entry_count,
+            size_bytes: v.size_bytes,
+            enabled: v.enabled,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::DictionaryEntry> for DictionaryEntry {
+    fn from(v: morph_core::dictionaries::DictionaryEntry) -> Self {
+        Self {
+            headword: v.headword,
+            word_class: v.word_class,
+            source_id: v.source_id,
+            blocks: v.blocks.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::DictionaryResult> for DictionaryResult {
+    fn from(v: morph_core::dictionaries::DictionaryResult) -> Self {
+        Self {
+            dictionary: v.dictionary.into(),
+            preview: v.preview,
+            entries: v.entries.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::CatalogueFile> for CatalogueFile {
+    fn from(v: morph_core::dictionaries::CatalogueFile) -> Self {
+        Self {
+            url: v.url,
+            sha512: v.sha512,
+            size_bytes: v.size_bytes,
+        }
+    }
+}
+
+impl From<morph_core::dictionaries::CatalogueItem> for CatalogueItem {
+    fn from(v: morph_core::dictionaries::CatalogueItem) -> Self {
+        Self {
+            id: v.id,
+            meta: v.meta.into(),
+            summary: v.summary,
+            files: v.files.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[uniffi::export(callback_interface)]
+pub trait ImportProgress: Send + Sync {
+    fn update(&self, entries_done: u64) -> bool;
+}
+
+struct ProgressAdapter(Box<dyn ImportProgress>);
+impl morph_core::dictionaries::Progress for ProgressAdapter {
+    fn update(&self, entries_done: u64) -> bool {
+        self.0.update(entries_done)
+    }
+}
+
+#[uniffi::export]
+pub fn dictionary_catalogue() -> Result<Vec<CatalogueItem>, MorphError> {
+    Ok(morph_core::dictionaries::catalogue()?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+}
+
+#[uniffi::export]
+pub fn dictionary_citation(
+    info: DictionaryInfo,
+    entry: DictionaryEntry,
+    accessed: String,
+) -> String {
+    let core_info = morph_core::dictionaries::DictionaryInfo {
+        id: info.id,
+        meta: morph_core::dictionaries::DictionaryMeta {
+            title: info.meta.title,
+            language: info.meta.language.into(),
+            edition: info.meta.edition,
+            author: info.meta.author,
+            license: info.meta.license,
+            url: info.meta.url,
+            format: info.meta.format,
+        },
+        entry_count: info.entry_count,
+        size_bytes: info.size_bytes,
+        enabled: info.enabled,
+    };
+    let core_entry = morph_core::dictionaries::DictionaryEntry {
+        headword: entry.headword,
+        word_class: entry.word_class,
+        source_id: entry.source_id,
+        blocks: Vec::new(),
+    };
+    morph_core::dictionaries::citation(&core_info, &core_entry, &accessed)
+}
+
+#[derive(uniffi::Object)]
+pub struct DictionaryLibrary {
+    inner: morph_core::dictionaries::Library,
+}
+
+#[uniffi::export]
+impl DictionaryLibrary {
+    #[uniffi::constructor]
+    pub fn open(dir: String) -> Result<Arc<Self>, MorphError> {
+        let lib = morph_core::dictionaries::Library::open(Path::new(&dir))?;
+        Ok(Arc::new(Self { inner: lib }))
+    }
+
+    pub fn damaged(&self) -> Vec<DamagedDictionary> {
+        self.inner
+            .damaged()
+            .into_iter()
+            .map(|(file, reason)| DamagedDictionary { file, reason })
+            .collect()
+    }
+
+    pub fn list(&self) -> Vec<DictionaryInfo> {
+        self.inner.list().into_iter().map(Into::into).collect()
+    }
+
+    pub fn set_enabled(&self, id: String, on: bool) -> Result<(), MorphError> {
+        Ok(self.inner.set_enabled(&id, on)?)
+    }
+
+    pub fn set_order(&self, ids: Vec<String>) -> Result<(), MorphError> {
+        Ok(self.inner.set_order(&ids)?)
+    }
+
+    pub fn remove(&self, id: String) -> Result<(), MorphError> {
+        Ok(self.inner.remove(&id)?)
+    }
+
+    pub fn inspect(&self, path: String) -> Result<DictPreview, MorphError> {
+        Ok(self.inner.inspect(Path::new(&path))?.into())
+    }
+
+    pub fn import_file(
+        &self,
+        path: String,
+        language: Option<Language>,
+        progress: Box<dyn ImportProgress>,
+    ) -> Result<DictionaryInfo, MorphError> {
+        let adapter = ProgressAdapter(progress);
+        Ok(self
+            .inner
+            .import(Path::new(&path), language.map(Into::into), &adapter)?
+            .into())
+    }
+
+    pub fn import_catalogue_item(
+        &self,
+        item_id: String,
+        downloaded_dir: String,
+        progress: Box<dyn ImportProgress>,
+    ) -> Result<DictionaryInfo, MorphError> {
+        let adapter = ProgressAdapter(progress);
+        Ok(self
+            .inner
+            .import_catalogue_item(&item_id, Path::new(&downloaded_dir), &adapter)?
+            .into())
+    }
+
+    /// Looks up a word across enabled dictionaries using the reading's base form and root.
+    pub fn lookup(
+        &self,
+        parse: CandidateParse,
+        surface: String,
+    ) -> Result<Vec<DictionaryResult>, MorphError> {
+        let terms = morph_core::dictionaries::LookupTerms {
+            language: parse.language.into(),
+            lemma: parse.lemma,
+            lemma_unvocalized: parse.lemma_unvocalized,
+            surface,
+            root: parse.root,
+        };
+        Ok(self
+            .inner
+            .lookup(&terms)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 }
 
@@ -882,5 +1520,54 @@ mod tests {
             .morphemes
             .iter()
             .any(|m| m.morpheme_type == MorphemeType::Root && m.is_non_concatenative));
+    }
+
+    #[test]
+    fn lookup_uses_the_reading_not_the_written_word() {
+        let dir = packs_dir();
+        if !dir.join("ar.pack").is_dir() {
+            return;
+        }
+        let engine = MorphEngine::open(dir.to_string_lossy().into_owned()).expect("open packs");
+        let ar = engine
+            .analyze("وبكتابهم".to_string(), Some(Language::Ar), 5)
+            .expect("analyze ar");
+        let top = ar.parses.first().expect("expected parse").clone();
+
+        let tmp = std::env::temp_dir().join(format!("poppy-uniffi-dict-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let core_lib = morph_core::dictionaries::Library::open(&tmp).unwrap();
+        let meta = morph_core::dictionaries::DictionaryMeta {
+            title: "BridgeTest".into(),
+            language: morph_core::schema::Language::Ar,
+            edition: None,
+            author: None,
+            license: Some("CC0".into()),
+            url: None,
+            format: "test".into(),
+        };
+        let entry = morph_core::dictionaries::NewEntry {
+            headword: "كتاب".into(),
+            variants: vec![],
+            root: Some("كتب".into()),
+            word_class: Some("n".into()),
+            source_id: None,
+            score: 0,
+            blocks: vec![morph_core::dictionaries::Block {
+                kind: morph_core::dictionaries::BlockKind::Sense,
+                number: None,
+                runs: vec![morph_core::dictionaries::Run::plain("book")],
+            }],
+        };
+        core_lib
+            .add(meta, &mut vec![Ok(entry)].into_iter())
+            .unwrap();
+        drop(core_lib);
+
+        let bridge_lib = DictionaryLibrary::open(tmp.to_string_lossy().into_owned()).unwrap();
+        let results = bridge_lib.lookup(top, "وبكتابهم".to_string()).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].entries[0].headword, "كتاب");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

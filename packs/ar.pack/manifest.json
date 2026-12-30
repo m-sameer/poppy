@@ -2,8 +2,8 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-25T16:43:52Z",
-  "total_bytes": 40308167,
+  "built_at": "2026-12-29T22:34:53Z",
+  "total_bytes": 37653951,
   "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
@@ -93,8 +93,8 @@
       "sha256": "031729a73df9a1017b4ffdc4d9e703ecc5feb25e0b0d294d8ca080732850efb0"
     },
     "lexicon.db": {
-      "size_bytes": 32190464,
-      "sha256": "67d6b59de58554041fef1fc7837da3e76cc0c6f9b02ef8d6d5f73b08fbf1781d"
+      "size_bytes": 29601792,
+      "sha256": "1b0849f181f3b45cb4ee96840d7e3081b2add716cec7ae25aad1ccaefd00a016"
     },
     "stems.fst": {
       "size_bytes": 285020,
@@ -105,8 +105,8 @@
       "sha256": "f38ead26c4cd2ce0afcbd222e6b8689d87ccf30ed3d23caee8f48847d41a03b1"
     },
     "syntax.bin": {
-      "size_bytes": 961274,
-      "sha256": "eb712667ded38d9986b9be77592ef64c6decdff3062dbe5748b08a12d7ece7bb"
+      "size_bytes": 895730,
+      "sha256": "c585c436d6f06de861990500f77a11f828fa1d221f264f42b17c1df954e9da78"
     },
     "vocalize.bin": {
       "size_bytes": 6800970,
@@ -115,8 +115,8 @@
   },
   "counts": {
     "lemmas": 36753,
-    "morph_forms": 25000,
-    "etymologies": 9268,
-    "literary_examples": 5593
+    "morph_forms": 132200,
+    "etymologies": 0,
+    "literary_examples": 0
   }
 }
