@@ -146,7 +146,7 @@ jobs:
         run: ./scripts/check-latency.sh
 
       - name: Upload compiled packs for native shell jobs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compiled-packs
           path: packs/*.pack/
