@@ -95,12 +95,17 @@ AR_DATASETS = [
         id="classical-arabic",
         name="Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
         lang="ar",
-        url="https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+        # wizsk/arabic_lexicons was taken offline (December 2026); these forks hold the same commit.
+        url="https://raw.githubusercontent.com/hezqiel/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
         filename="arabic_lexicons_db.sqlite.zip",
         license="GPL-3.0",
         attribution="Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
         pinned_ref="c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
         sha256="cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
+        mirrors=(
+            "https://raw.githubusercontent.com/true-bilal/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+            "https://raw.githubusercontent.com/gaoypChina/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+        ),
     ),
     # Trained the committed vowelling model (data_pipeline/vocalize/); recorded for its licence.
     VOWELLED_TEXTS["train"],

@@ -2,8 +2,8 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2026-12-29T22:34:53Z",
-  "total_bytes": 37653951,
+  "built_at": "2027-01-01T21:03:00Z",
+  "total_bytes": 40218049,
   "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
@@ -49,7 +49,7 @@
     {
       "id": "classical-arabic",
       "name": "Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
-      "url": "https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+      "url": "https://raw.githubusercontent.com/hezqiel/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
       "pinned_ref": "c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
       "license": "GPL-3.0",
       "attribution": "Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
@@ -89,12 +89,12 @@
   ],
   "files": {
     "LICENSE-ar.txt": {
-      "size_bytes": 3893,
-      "sha256": "031729a73df9a1017b4ffdc4d9e703ecc5feb25e0b0d294d8ca080732850efb0"
+      "size_bytes": 3895,
+      "sha256": "d0a5af6d02d50c8c78b30a48de17b3a6b4ed81298cc4f21750f9a3f3c7d182c5"
     },
     "lexicon.db": {
-      "size_bytes": 29601792,
-      "sha256": "1b0849f181f3b45cb4ee96840d7e3081b2add716cec7ae25aad1ccaefd00a016"
+      "size_bytes": 32165888,
+      "sha256": "a1b182f59504bf1a2bb0df06a036c3a5e5a0dfef9ce437dfd4e73187e53e8710"
     },
     "stems.fst": {
       "size_bytes": 285020,
@@ -115,8 +115,8 @@
   },
   "counts": {
     "lemmas": 36753,
-    "morph_forms": 132200,
-    "etymologies": 0,
-    "literary_examples": 0
+    "morph_forms": 25000,
+    "etymologies": 9268,
+    "literary_examples": 5593
   }
 }

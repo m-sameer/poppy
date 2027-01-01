@@ -117,11 +117,11 @@ print(build_performance_table())
 | Language Pack | Size on Disk | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
 | **German** (`de.pack`) | **45.06 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
-| **Arabic** (`ar.pack`) | **35.91 MB** | 36,753 | 132,200 | 28.1 – 76.9 µs |
+| **Arabic** (`ar.pack`) | **38.35 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **10.05 MB** | 30,106 | 40,467 | 20.7 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: Or3UReQ+rj)-->
+<!--[[[end]]] (sum: TZmIZjvfPI)-->
 
 <details>
 <summary>Pack schema & enrichment statistics</summary>
@@ -134,11 +134,11 @@ print(build_pack_stats_table())
 | Language Pack | Schema | Size on Disk | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
 | **German** (`de.pack`) | `1.2.0` | **45.06 MB** | 80,356 | 66,750 | 16,928 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **35.91 MB** | 36,753 | 0 | 0 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **38.35 MB** | 36,753 | 9,268 | 5,593 |
 | **Persian** (`fa.pack`) | `1.2.0` | **10.05 MB** | 30,106 | 12,475 | 4,227 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**3 languages**, **31 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: v/sZ943wGu)-->
+<!--[[[end]]] (sum: 59Jy4pfjSf)-->
 
 </details>
 

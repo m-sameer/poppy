@@ -36,6 +36,12 @@ class DatasetSpec:
     attribution: str
     pinned_ref: str
     sha256: str | None = None
+    # Other places serving the identical file, tried in order when `url` fails.
+    mirrors: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.mirrors and self.sha256 is None:
+            raise ValueError(f"{self.id}: mirrors need a pinned sha256")
 
 
 @dataclass(frozen=True)
@@ -62,7 +68,7 @@ class DownloadedDataset:
 
 def assert_allowed_dataset(spec: DatasetSpec) -> None:
     """Reject any dataset matching the prohibited licensing blocklist."""
-    haystack = f"{spec.id} {spec.name} {spec.url} {spec.license}".lower()
+    haystack = " ".join((spec.id, spec.name, spec.url, *spec.mirrors, spec.license)).lower()
     for pat in PROHIBITED_PATTERNS:
         if pat in haystack:
             raise ValueError(
@@ -80,6 +86,25 @@ def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
                 break
             h.update(chunk)
     return h.hexdigest()
+
+
+def _fetch(url: str, part: Path) -> tuple[str, int]:
+    """Stream `url` into `part`; return its SHA-256 digest and size."""
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Poppy-ETL/0.1.0 (+https://github.com/poppy-dict)"},
+    )
+    h = hashlib.sha256()
+    total = 0
+    with urllib.request.urlopen(req, timeout=120) as resp, part.open("wb") as out:
+        while True:
+            chunk = resp.read(1 << 20)
+            if not chunk:
+                break
+            out.write(chunk)
+            h.update(chunk)
+            total += len(chunk)
+    return h.hexdigest(), total
 
 
 def download_dataset(
@@ -107,23 +132,18 @@ def download_dataset(
         )
 
     part = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(
-        spec.url,
-        headers={"User-Agent": "Poppy-ETL/0.1.0 (+https://github.com/poppy-dict)"},
-    )
-    print(f"[download] Fetching {spec.id} from {spec.url} ...")
-    h = hashlib.sha256()
-    total = 0
-    with urllib.request.urlopen(req, timeout=120) as resp, part.open("wb") as out:
-        while True:
-            chunk = resp.read(1 << 20)
-            if not chunk:
-                break
-            out.write(chunk)
-            h.update(chunk)
-            total += len(chunk)
+    sources = (spec.url, *spec.mirrors)
+    for i, url in enumerate(sources):
+        print(f"[download] Fetching {spec.id} from {url} ...")
+        try:
+            digest, total = _fetch(url, part)
+            break
+        except OSError as err:  # includes urllib's HTTPError and URLError
+            part.unlink(missing_ok=True)
+            if i == len(sources) - 1:
+                raise
+            print(f"[download] {spec.id}: {url} failed ({err}), trying the next mirror")
 
-    digest = h.hexdigest()
     if spec.sha256 is not None and digest != spec.sha256:
         part.unlink(missing_ok=True)
         raise ValueError(
