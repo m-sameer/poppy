@@ -34,20 +34,20 @@ public struct DictionariesView: View {
                         .controlSize(.small)
                 }
                 .padding(12)
-                .background(Color.accentColor.opacity(0.08))
+                .background(ReadingColor.link.opacity(0.08))
                 Divider()
             }
 
             if let err = model.errorMessage {
                 HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(ReadingColor.warning.ink)
                     Text(err).font(.callout).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Dismiss") { model.errorMessage = nil }
                         .controlSize(.small)
                 }
                 .padding(12)
-                .background(Color.orange.opacity(0.12))
+                .background(ReadingColor.warning.tint)
                 Divider()
             }
 
@@ -92,7 +92,7 @@ public struct DictionariesView: View {
                         ForEach(model.damaged, id: \.file) { item in
                             Text("\(item.file): \(item.reason)")
                                 .font(.caption)
-                                .foregroundColor(.orange)
+                                .foregroundColor(ReadingColor.warning.ink)
                         }
                     }
                 }
@@ -137,6 +137,8 @@ public struct DictionariesView: View {
                 }
             }
 
+            .scrollContentBackground(.hidden)
+
             Divider()
             HStack {
                 Text("Drop a Yomitan, StarDict, TEI, or WordNet file anywhere in this window.")
@@ -151,9 +153,11 @@ public struct DictionariesView: View {
             .padding(12)
         }
         .frame(minWidth: 520, minHeight: 480)
+        .background(ReadingColor.page)
+        .tint(ReadingColor.link)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(isDropTargeted ? Color.accentColor : Color.clear, lineWidth: 3)
+                .stroke(isDropTargeted ? ReadingColor.link : Color.clear, lineWidth: 3)
                 .padding(4)
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in

@@ -292,7 +292,8 @@ public enum ReadingRules {
     /// The word as shown in its sentence: Arabic carries the vowels the engine chose there
     /// (`SPEC.md §4.5`).
     public static func written(_ token: TokenAnalysis) -> String {
-        #if os(macOS)
+        // POPPY_IOS: the iOS package also builds for macOS, to run its tests, and has no font choice.
+        #if os(macOS) && !POPPY_IOS
         if BiDiFormatting.arabicFontChoice == .tashkeelKitab {
             return token.surface
         }

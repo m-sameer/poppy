@@ -509,5 +509,7 @@ public struct SettingsView: View {
             .padding(18)
         }
         .frame(width: 500, height: 600)
+        .background(ReadingColor.page)
+        .tint(ReadingColor.link)
     }
 }

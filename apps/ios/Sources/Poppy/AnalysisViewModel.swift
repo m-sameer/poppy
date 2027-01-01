@@ -100,6 +100,10 @@ public final class AnalysisViewModel: ObservableObject {
                 return "Invalid pack (\(lang)): \(reason)"
             case let .SchemaMismatch(expected, found):
                 return "Incompatible pack schema: expected \(expected), found \(found)"
+            case let .DictionaryFormat(file, reason):
+                return "Can’t read dictionary \(file): \(reason)"
+            case .Cancelled:
+                return "Cancelled"
             case let .Internal(detail):
                 return "Internal engine error: \(detail)"
             }

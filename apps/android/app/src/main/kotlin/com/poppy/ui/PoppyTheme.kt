@@ -61,50 +61,67 @@ enum class TashkeelPalette(val index: Int, val displayName: String) {
     }
 }
 
-// Blue marks what can be tapped and how words are linked; red marks the current word.
+// The palette of shamela.ws: parchment paper with brown and maroon ink (`SPEC.md §8.3`).
+// Brown marks what can be tapped and how words are linked; maroon marks the current word.
 private val PoppyLightColorScheme = lightColorScheme(
-    primary = Color(0xFF1F4E8C),
+    primary = Color(0xFF76542E),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9E5F5),
-    onPrimaryContainer = Color(0xFF163A69),
-    secondary = Color(0xFF1F4E8C),
+    primaryContainer = Color(0xFFF0E0C6),
+    onPrimaryContainer = Color(0xFF5D3F20),
+    inversePrimary = Color(0xFFE0C29C),
+    secondary = Color(0xFF76542E),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD9E5F5),
-    onSecondaryContainer = Color(0xFF163A69),
-    tertiary = Color(0xFFB3261E),
+    secondaryContainer = Color(0xFFF0E0C6),
+    onSecondaryContainer = Color(0xFF5D3F20),
+    tertiary = Color(0xFF800000),
     onTertiary = Color.White,
-    background = Color.White,
-    onBackground = Color(0xFF16181D),
-    surface = Color.White,
-    onSurface = Color(0xFF16181D),
-    surfaceVariant = Color(0xFFF1F3F6),
-    surfaceContainerHighest = Color(0xFFF1F3F6),
-    onSurfaceVariant = Color(0xFF565D69),
-    outline = Color(0xFF8A93A1),
-    outlineVariant = Color(0xFFD5D9E0),
+    background = Color(0xFFFBF8F3),
+    onBackground = Color(0xFF1E1C19),
+    surface = Color(0xFFFBF8F3),
+    onSurface = Color(0xFF1E1C19),
+    surfaceVariant = Color(0xFFF6F2EB),
+    surfaceContainerLowest = Color(0xFFFFFDF8),
+    surfaceContainerLow = Color(0xFFFFFDF8),
+    surfaceContainer = Color(0xFFF6F2EB),
+    surfaceContainerHigh = Color(0xFFF6F2EB),
+    surfaceContainerHighest = Color(0xFFF6F2EB),
+    onSurfaceVariant = Color(0xFF695F52),
+    surfaceTint = Color(0xFF76542E),
+    inverseSurface = Color(0xFF3B352D),
+    inverseOnSurface = Color(0xFFFBF8F3),
+    outline = Color(0xFF8F8371),
+    outlineVariant = Color(0xFFE5DFD5),
     scrim = Color.Black,
 )
 
 private val PoppyDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF9CC2F5),
-    onPrimary = Color(0xFF0B2342),
-    primaryContainer = Color(0xFF24446F),
-    onPrimaryContainer = Color(0xFFD9E5F5),
-    secondary = Color(0xFF9CC2F5),
-    onSecondary = Color(0xFF0B2342),
-    secondaryContainer = Color(0xFF24446F),
-    onSecondaryContainer = Color(0xFFD9E5F5),
-    tertiary = Color(0xFFFF9B90),
-    onTertiary = Color(0xFF3B0906),
-    background = Color(0xFF14161A),
-    onBackground = Color(0xFFF1F3F6),
-    surface = Color(0xFF14161A),
-    onSurface = Color(0xFFF1F3F6),
-    surfaceVariant = Color(0xFF20242B),
-    surfaceContainerHighest = Color(0xFF20242B),
-    onSurfaceVariant = Color(0xFFABB2BE),
-    outline = Color(0xFF7A8392),
-    outlineVariant = Color(0xFF343A44),
+    primary = Color(0xFFC9A77F),
+    onPrimary = Color(0xFF1A140C),
+    primaryContainer = Color(0xFF3D2F1F),
+    onPrimaryContainer = Color(0xFFE0C29C),
+    inversePrimary = Color(0xFF76542E),
+    secondary = Color(0xFFC9A77F),
+    onSecondary = Color(0xFF1A140C),
+    secondaryContainer = Color(0xFF3D2F1F),
+    onSecondaryContainer = Color(0xFFE0C29C),
+    tertiary = Color(0xFFE8938C),
+    onTertiary = Color(0xFF1A140C),
+    background = Color(0xFF141311),
+    onBackground = Color(0xFFE6E1DA),
+    surface = Color(0xFF141311),
+    onSurface = Color(0xFFE6E1DA),
+    surfaceVariant = Color(0xFF211F1C),
+    surfaceContainerLowest = Color(0xFF1C1A17),
+    surfaceContainerLow = Color(0xFF1C1A17),
+    surfaceContainer = Color(0xFF211F1C),
+    surfaceContainerHigh = Color(0xFF292623),
+    surfaceContainerHighest = Color(0xFF211F1C),
+    onSurfaceVariant = Color(0xFFA59C8F),
+    surfaceTint = Color(0xFFC9A77F),
+    inverseSurface = Color(0xFFD2CBC0),
+    inverseOnSurface = Color(0xFF1C1A17),
+    outline = Color(0xFF80776B),
+    outlineVariant = Color(0xFF33302C),
     scrim = Color.Black,
 )
 
@@ -115,9 +132,9 @@ internal data class RoleColors(val ink: Color, val tint: Color)
 @Composable
 internal fun warningColors(): RoleColors =
     if (MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background) {
-        RoleColors(Color(0xFFFFD48A), Color(0xFF3A2C10))
+        RoleColors(Color(0xFFFFD48A), Color(0xFF47340C))
     } else {
-        RoleColors(Color(0xFF7A4B00), Color(0xFFFFF1D6))
+        RoleColors(Color(0xFF7A4B00), Color(0xFFFFE8BD))
     }
 
 @Composable
@@ -130,7 +147,7 @@ internal fun roleColors(role: PhraseRole): RoleColors {
         PhraseRole.PREDICATE -> pick(0xFF7A2E7A, 0xFFF5E6F5, 0xFFE3A2E3, 0xFF3A213A)
         PhraseRole.OBJECT, PhraseRole.RECIPIENT -> pick(0xFF9A4708, 0xFFFBEADD, 0xFFF4AE74, 0xFF402817)
         PhraseRole.DETAIL -> pick(0xFF4C5F1F, 0xFFEBF0DC, 0xFFBCD283, 0xFF2C3419)
-        PhraseRole.CONNECTOR -> pick(0xFF565D69, 0xFFEDEFF2, 0xFFABB2BE, 0xFF2A2F37)
+        PhraseRole.CONNECTOR -> pick(0xFF695F52, 0xFFF1ECE4, 0xFFA59C8F, 0xFF292623)
     }
 }
 

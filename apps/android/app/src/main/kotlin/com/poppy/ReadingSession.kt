@@ -12,7 +12,6 @@ import com.poppy.bridge.generated.MorphException
 import com.poppy.bridge.generated.Sarf
 import com.poppy.capture.CapturedText
 import com.poppy.services.AndroidModelBundle
-import com.poppy.services.ArabertDpResolution
 import com.poppy.services.ByokMeaningResult
 import com.poppy.services.ByokProvider
 import com.poppy.services.OnDeviceMeaningResult
@@ -61,14 +60,6 @@ class ReadingSession(
     /** Title of the classical dictionary that is open; stays open from word to word. */
     var openArticle by mutableStateOf<String?>(null)
     var scroll by mutableIntStateOf(0)
-
-    /** Arabic DP ambiguity resolutions (arXiv:2610.02529). */
-    var dpResolutions by mutableStateOf<List<ArabertDpResolution>>(emptyList())
-        private set
-    var dpAppliedToTreeCount by mutableIntStateOf(0)
-        private set
-    var pipelineStatusBadge by mutableStateOf<String?>(null)
-        private set
 
     /** On-device ML Kit sentence translation state. */
     var translationResult by mutableStateOf<SentenceTranslationResult?>(null)
@@ -152,16 +143,6 @@ class ReadingSession(
                 }
                 modelDownloadStatus = modelDownloadStatus - bundle
                 modelInstallRevision += 1
-                // Re-score DP ambiguities if AraBERT just finished downloading.
-                if (bundle == AndroidModelBundle.ARABERT_DP) {
-                    val loaded = state as? ReadingState.Loaded
-                    val sent = loaded?.sentence
-                    if (sent != null && sent.ambiguityCandidates.isNotEmpty()) {
-                        dpResolutions = withContext(Dispatchers.Default) {
-                            app.arabertDp.resolve(sent.text, sent.ambiguityCandidates)
-                        }
-                    }
-                }
             } catch (e: Exception) {
                 modelDownloadStatus = modelDownloadStatus - bundle
                 modelDownloadErrors = modelDownloadErrors + (bundle to (e.message ?: e.toString()))
@@ -187,9 +168,6 @@ class ReadingSession(
         showSources = false
         openArticle = null
         scroll = 0
-        dpResolutions = emptyList()
-        dpAppliedToTreeCount = 0
-        pipelineStatusBadge = null
         translationResult = null
         translationError = null
         isTranslating = false
@@ -246,9 +224,6 @@ class ReadingSession(
                     }
                     if ((state as? ReadingState.Loaded)?.sentence?.text == sent.text) {
                         val cur = state as ReadingState.Loaded
-                        dpResolutions = output.dpResolutions
-                        dpAppliedToTreeCount = output.dpAppliedCount
-                        pipelineStatusBadge = output.statusBadge
                         val updated = cur.copy(sentence = output.sentence, arcs = output.arcs)
                         state = if (cur.selectedParseIndex == 0) {
                             updated.selectToken(cur.selectedTokenIndex)
@@ -257,30 +232,6 @@ class ReadingSession(
                         }
                     }
                 }
-            }
-        }
-    }
-
-    fun overrideDpAttachment(index: Int, preferN1: Boolean) {
-        if (index !in dpResolutions.indices) return
-        val cur = dpResolutions[index]
-        val next = dpResolutions.toMutableList()
-        next[index] = cur.copy(
-            probN1 = if (preferN1) maxOf(cur.probN1, 0.99f) else minOf(cur.probN1, 0.01f),
-            probN2 = if (preferN1) minOf(cur.probN2, 0.01f) else maxOf(cur.probN2, 0.99f),
-        )
-        dpResolutions = next
-        val loaded = state as? ReadingState.Loaded ?: return
-        val sent = loaded.sentence ?: return
-        scope.launch {
-            val output = withContext(Dispatchers.Default) {
-                app.arabicPipeline.run(sent, loaded.arcs, overrideResolutions = next)
-            }
-            if ((state as? ReadingState.Loaded)?.sentence?.text == sent.text) {
-                val now = state as ReadingState.Loaded
-                dpAppliedToTreeCount = output.dpAppliedCount
-                pipelineStatusBadge = output.statusBadge
-                state = now.copy(sentence = output.sentence, arcs = output.arcs)
             }
         }
     }

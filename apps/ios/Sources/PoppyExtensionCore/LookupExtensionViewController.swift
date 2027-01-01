@@ -26,7 +26,7 @@ public final class LookupExtensionViewController: UIViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = UIColor(ReadingColor.page)
         preferredContentSize = CGSize(width: 340, height: 440)
 
         let hosting = UIHostingController(
@@ -175,6 +175,10 @@ final class ExtensionLookupViewModel: ObservableObject {
                 return "Invalid pack (\(lang)): \(reason)"
             case let .SchemaMismatch(expected, found):
                 return "Incompatible pack schema: expected \(expected), found \(found)"
+            case let .DictionaryFormat(file, reason):
+                return "Can’t read dictionary \(file): \(reason)"
+            case .Cancelled:
+                return "Cancelled"
             case let .Internal(detail):
                 return "Internal engine error: \(detail)"
             }

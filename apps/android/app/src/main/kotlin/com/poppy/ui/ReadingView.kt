@@ -72,7 +72,6 @@ import com.poppy.ReadingSession
 import com.poppy.ReadingTab
 import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
-import com.poppy.bridge.generated.DpAmbiguityType
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Sarf
@@ -494,102 +493,6 @@ private fun AuxiliaryToolsSection(session: ReadingSession, language: Language) {
                 } else {
                     OutlinedButton(onClick = { session.page = AppPage.SETTINGS }) {
                         Text("Open Settings")
-                    }
-                }
-            }
-        }
-
-        // Arabic DP Ambiguity (arXiv:2610.02529)
-        if (session.dpResolutions.isNotEmpty()) {
-            val modelBacked = session.dpResolutions.firstOrNull()?.modelBacked == true
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        "Arabic DP Ambiguity (arXiv:2610.02529)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        session.pipelineStatusBadge ?: ((if (modelBacked) "AraBERTv02 int8" else "Symbolic prior") +
-                            if (session.dpAppliedToTreeCount > 0) " · Tree updated" else ""),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (modelBacked) colors.primary else colors.onSurfaceVariant,
-                    )
-                }
-
-                session.dpResolutions.forEachIndexed { idx, res ->
-                    val c = res.candidate
-                    val n1Pct = (res.probN1 * 100f).roundToInt()
-                    val n2Pct = 100 - n1Pct
-                    val label = when (c.ambiguityType) {
-                        DpAmbiguityType.CONSTRUCT_STATE -> "Construct State (iḍāfa)"
-                        DpAmbiguityType.COORDINATED_DP -> "Coordinated DP"
-                        DpAmbiguityType.VP_NP_ATTACHMENT -> "VP / NP Attachment"
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.primary,
-                            )
-                            ScriptText(c.modifierSurface, Language.AR, 16f)
-                        }
-                        Text(
-                            "• High ($n1Pct%): ${c.n1Interpretation}",
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                            color = if (res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { session.overrideDpAttachment(idx, preferN1 = true) }
-                                .padding(vertical = 2.dp),
-                        )
-                        Text(
-                            "• Low ($n2Pct%): ${c.n2Interpretation}",
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                            color = if (!res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { session.overrideDpAttachment(idx, preferN1 = false) }
-                                .padding(vertical = 2.dp),
-                        )
-                        if (c.agreementFeatures.isNotBlank()) {
-                            Text(
-                                "Agree: ${c.agreementFeatures}",
-                                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { res.probN1.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                        )
-                    }
-                }
-
-                if (!modelBacked) {
-                    val status = session.modelDownloadStatus[AndroidModelBundle.ARABERT_DP]
-                    if (status != null) {
-                        Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
-                    } else {
-                        OutlinedButton(onClick = { session.downloadModel(AndroidModelBundle.ARABERT_DP) }) {
-                            Text("Download AraBERTv02 int8 (~130 MB)")
-                        }
                     }
                 }
             }

@@ -61,7 +61,7 @@ struct PacksManagerView: View {
             }
             .padding(16)
         }
-        .background(Color.primary.opacity(0.05))
+        .background(ReadingColor.page)
         .navigationTitle("Languages")
         #if !os(iOS)
         .fileImporter(
@@ -97,7 +97,7 @@ struct PacksManagerView: View {
         } else {
             Label("Engine not available", systemImage: "xmark.seal.fill")
                 .font(.subheadline)
-                .foregroundColor(.orange)
+                .foregroundColor(ReadingColor.warning.ink)
             if let error = coordinator.engineError {
                 Text(BiDiFormatting.isolate(error))
                     .font(.caption)
@@ -127,8 +127,8 @@ struct PacksManagerView: View {
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                            .foregroundColor(.accentColor)
+                            .background(Capsule().fill(ReadingColor.link.opacity(0.18)))
+                            .foregroundColor(ReadingColor.link)
                     }
                     .padding(.vertical, 3)
                     Divider()
@@ -173,6 +173,6 @@ struct PacksManagerView: View {
         .foregroundColor(.secondary)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .background(ReadingColor.panel, in: RoundedRectangle(cornerRadius: 10))
     }
 }

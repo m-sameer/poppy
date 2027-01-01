@@ -1,18 +1,19 @@
 import PoppyBridge
 import SwiftUI
 
-/// Colours of the reading view, the same values as Android's `PoppyTheme.kt`.
-/// Blue marks what can be tapped and what is linked; red marks the current word.
+/// Colours of the reading view, the same values as Android's `PoppyTheme.kt`: the palette of
+/// shamela.ws, parchment paper with brown and maroon ink (`SPEC.md §8.3`).
+/// Brown marks what can be tapped and what is linked; maroon marks the current word.
 public enum ReadingColor {
-    public static let link = dynamic(0x1F4E8C, 0x9CC2F5)
-    public static let current = dynamic(0xB3261E, 0xFF9B90)
-    public static let onCurrent = dynamic(0xFFFFFF, 0x3B0906)
-    public static let text = dynamic(0x16181D, 0xF1F3F6)
-    public static let quiet = dynamic(0x565D69, 0xABB2BE)
-    public static let page = dynamic(0xFFFFFF, 0x14161A)
-    public static let panel = dynamic(0xF1F3F6, 0x20242B)
-    public static let outline = dynamic(0x8A93A1, 0x7A8392)
-    public static let rule = dynamic(0xD5D9E0, 0x343A44)
+    public static let link = dynamic(0x76542E, 0xC9A77F)
+    public static let current = dynamic(0x800000, 0xE8938C)
+    public static let onCurrent = dynamic(0xFFFFFF, 0x1A140C)
+    public static let text = dynamic(0x1E1C19, 0xE6E1DA)
+    public static let quiet = dynamic(0x695F52, 0xA59C8F)
+    public static let page = dynamic(0xFBF8F3, 0x141311)
+    public static let panel = dynamic(0xF6F2EB, 0x211F1C)
+    public static let outline = dynamic(0x8F8371, 0x80776B)
+    public static let rule = dynamic(0xE5DFD5, 0x33302C)
 
     /// A phrase's role in its clause: its name and line, and the tint behind its words.
     static func role(_ role: PhraseRole) -> (ink: Color, tint: Color) {
@@ -21,11 +22,11 @@ public enum ReadingColor {
         case .predicate: return (dynamic(0x7A2E7A, 0xE3A2E3), dynamic(0xF5E6F5, 0x3A213A))
         case .object, .recipient: return (dynamic(0x9A4708, 0xF4AE74), dynamic(0xFBEADD, 0x402817))
         case .detail: return (dynamic(0x4C5F1F, 0xBCD283), dynamic(0xEBF0DC, 0x2C3419))
-        case .connector: return (quiet, dynamic(0xEDEFF2, 0x2A2F37))
+        case .connector: return (quiet, dynamic(0xF1ECE4, 0x292623))
         }
     }
 
-    static let warning = (ink: dynamic(0x7A4B00, 0xFFD48A), tint: dynamic(0xFFF1D6, 0x3A2C10))
+    public static let warning = (ink: dynamic(0x7A4B00, 0xFFD48A), tint: dynamic(0xFFE8BD, 0x47340C))
 
     #if os(macOS)
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {

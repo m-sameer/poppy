@@ -26,12 +26,12 @@ public enum MorphSegmentRole: String, Equatable, Sendable {
 
     public var surfaceTint: Color {
         switch self {
-        case .root: return Color.accentColor.opacity(0.11)
-        case .stem: return Color.primary.opacity(0.06)
-        case .derivational: return Color.purple.opacity(0.10)
-        case .inflectional: return Color.blue.opacity(0.09)
-        case .clitic: return Color.orange.opacity(0.11)
-        case .link: return Color.secondary.opacity(0.08)
+        case .root: return ReadingColor.link.opacity(0.11)
+        case .stem: return ReadingColor.text.opacity(0.06)
+        case .derivational: return ReadingColor.current.opacity(0.11)
+        case .inflectional: return ReadingColor.link.opacity(0.12)
+        case .clitic: return ReadingColor.warning.tint.opacity(0.75)
+        case .link: return ReadingColor.panel.opacity(0.75)
         }
     }
 
@@ -123,13 +123,8 @@ public struct AmbiguityBadge: View {
         }
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-
     private var chip: some View {
-        let warnInk = colorScheme == .dark
-            ? Color(red: 0.99, green: 0.73, blue: 0.45) // #FDBA74 (>= 4.5:1 on dark)
-            : Color(red: 0.60, green: 0.30, blue: 0.0)  // #994C00 (>= 4.5:1 on light)
-        let warnTint = Color.orange.opacity(colorScheme == .dark ? 0.20 : 0.14)
+        let (warnInk, warnTint) = ReadingColor.warning
         return HStack(spacing: 4) {
             Text(isWarning ? "!" : "±")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))

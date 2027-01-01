@@ -51,7 +51,8 @@ let package = Package(
         .target(
             name: "PoppyCore",
             dependencies: ["PoppyBridge"],
-            path: "Sources/PoppyCore"
+            path: "Sources/PoppyCore",
+            swiftSettings: [.define("POPPY_IOS")]
         ),
 
         // --- The iOS/iPadOS app (SwiftUI). It links the `ios-arm64-simulator` xcframework
