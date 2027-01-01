@@ -117,11 +117,11 @@ print(build_performance_table())
 | Language Pack | Size on Disk | Lemmas | Compiled Forms / Stems | Criterion Latency |
 | :--- | :---: | ---: | ---: | :---: |
 | **German** (`de.pack`) | **45.06 MB** | 80,356 | 274,881 | 29.8 – 74.2 µs |
-| **Arabic** (`ar.pack`) | **38.35 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
+| **Arabic** (`ar.pack`) | **37.30 MB** | 36,753 | 25,000 | 28.1 – 76.9 µs |
 | **Persian** (`fa.pack`) | **10.05 MB** | 30,106 | 40,467 | 20.7 µs |
 | **Ambiguous Perso-Arabic** | *(no language hint)* | — | Multi-language fallback (`کتاب`) | **43.7 µs** |
 
-<!--[[[end]]] (sum: TZmIZjvfPI)-->
+<!--[[[end]]] (sum: gqCrSVQS2/)-->
 
 <details>
 <summary>Pack schema & enrichment statistics</summary>
@@ -134,11 +134,11 @@ print(build_pack_stats_table())
 | Language Pack | Schema | Size on Disk | Lemmas | Etymologies | Literary Examples |
 | :--- | :---: | :---: | ---: | ---: | ---: |
 | **German** (`de.pack`) | `1.2.0` | **45.06 MB** | 80,356 | 66,750 | 16,928 |
-| **Arabic** (`ar.pack`) | `1.2.0` | **38.35 MB** | 36,753 | 9,268 | 5,593 |
+| **Arabic** (`ar.pack`) | `1.2.0` | **37.30 MB** | 36,753 | 9,268 | 5,593 |
 | **Persian** (`fa.pack`) | `1.2.0` | **10.05 MB** | 30,106 | 12,475 | 4,227 |
 
 > Automatically generated from `packs/*/manifest.json` and `tests/golden_tests.json` (**3 languages**, **31 golden test cases**) via `cogapp`.
-<!--[[[end]]] (sum: 59Jy4pfjSf)-->
+<!--[[[end]]] (sum: kG3A4AWQka)-->
 
 </details>
 
@@ -189,9 +189,9 @@ print(build_licenses_table())
 | Language | Datasets Used | Licenses |
 | :--- | :--- | :--- |
 | **German (`de`)** | Kaikki.org German Wiktionary (wiktextract), UniMorph German (deu), DEMorphy / german-morph-dictionaries, CharSplit German Compound Splitter Model, Universal Dependencies v2.14 German-GSD (train), Universal Dependencies v2.14 German-GSD (dev), Universal Dependencies v2.14 German-GSD (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; MIT |
-| **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract), Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān, Tashkeela diacritization benchmark (train), Extended Quranic Treebank, Kaikki.org English Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus) |
+| **Arabic (`ar`)** | CAMeL Morph MSA v1.0 (LREC-COLING 2024 open MSA DB), Apertium Arabic Morphological Dictionary (apertium-ara), UniMorph Arabic (ara), Kaikki.org Arabic Wiktionary (wiktextract), Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān, Ichkil v0.3.0 (Arabic vowelling model), Extended Quranic Treebank, Kaikki.org English Wiktionary (wiktextract) | CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT; MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus) |
 | **Persian (`fa`)** | Kaikki.org Persian Wiktionary (wiktextract), Hazm Persian Verb Stems (verbs.dat), Hazm Persian Word Frequency Lexicon (words.dat), UniMorph Persian (fas), Apertium Persian Monodix (apertium-pes), Universal Dependencies Persian-PerDT (UD v2.14) (train), Universal Dependencies Persian-PerDT (UD v2.14) (dev), Universal Dependencies Persian-PerDT (UD v2.14) (test) | CC BY-SA 3.0; CC BY-SA 4.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT |
-<!--[[[end]]] (sum: xmpP/9DWpT)-->
+<!--[[[end]]] (sum: ehNYVMWS9l)-->
 
 </details>
 

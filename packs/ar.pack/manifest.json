@@ -2,9 +2,9 @@
   "lang": "ar",
   "pack_version": "0.1.0",
   "schema_version": "1.2.0",
-  "built_at": "2027-01-01T21:03:00Z",
-  "total_bytes": 40218049,
-  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT (benchmark); GPL-2.0 (Tashkeela corpus); MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
+  "built_at": "2027-01-01T22:26:48Z",
+  "total_bytes": 39108491,
+  "licenses_summary": "CC BY 4.0; CC BY-SA 3.0; CC BY-SA 4.0 / GFDL; GPL-3.0; MIT; MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)",
   "datasets": [
     {
       "id": "camel-morph-msa-v1.0",
@@ -57,14 +57,14 @@
       "size_bytes": 47673651
     },
     {
-      "id": "tashkeela-fadel-train",
-      "name": "Tashkeela diacritization benchmark (train)",
-      "url": "https://raw.githubusercontent.com/AliOsm/arabic-text-diacritization/e083579c03e489936200b69d792fd426bb576743/dataset/train.txt",
-      "pinned_ref": "e083579c03e489936200b69d792fd426bb576743",
-      "license": "MIT (benchmark); GPL-2.0 (Tashkeela corpus)",
-      "attribution": "Fadel et al. 2019, from the Tashkeela corpus (Zerrouki and Balla 2017)",
-      "sha256": "f8ce279b6788f6a4fd756075a087616c36d7803de46e48938e81c7d79cfcfcb5",
-      "size_bytes": 34263924
+      "id": "ichkil",
+      "name": "Ichkil v0.3.0 (Arabic vowelling model)",
+      "url": "https://huggingface.co/ichkil/ichkil/resolve/ff8783fff6f6986929d8986983279d2f307d7bed/model.onnx",
+      "pinned_ref": "ff8783fff6f6986929d8986983279d2f307d7bed",
+      "license": "MIT",
+      "attribution": "Maaouia BenHamed, ichkil/ichkil",
+      "sha256": "9779e1aca89cebc77a9b92037b7d700c422cdf6c3774d4883f4652f641f3f705",
+      "size_bytes": 22284311
     },
     {
       "id": "quranic-treebank",
@@ -89,12 +89,12 @@
   ],
   "files": {
     "LICENSE-ar.txt": {
-      "size_bytes": 3895,
-      "sha256": "d0a5af6d02d50c8c78b30a48de17b3a6b4ed81298cc4f21750f9a3f3c7d182c5"
+      "size_bytes": 3767,
+      "sha256": "f07eed05987a9c2a0c69233b8119dcbe5adb1283fe086a332d45cc53abbf292d"
     },
     "lexicon.db": {
       "size_bytes": 32165888,
-      "sha256": "a1b182f59504bf1a2bb0df06a036c3a5e5a0dfef9ce437dfd4e73187e53e8710"
+      "sha256": "8c24ee6ed94288db3df9561fe1f739a6e6769345a00cef9695102cda41088c45"
     },
     "stems.fst": {
       "size_bytes": 285020,
@@ -109,8 +109,8 @@
       "sha256": "c585c436d6f06de861990500f77a11f828fa1d221f264f42b17c1df954e9da78"
     },
     "vocalize.bin": {
-      "size_bytes": 6800970,
-      "sha256": "f07b1ceff69e908192fa879cce1a3bd2cc9e7d4e68b042bd6f477efb75347e70"
+      "size_bytes": 5691540,
+      "sha256": "6cb09303048abcdf0788032be955526642b06315295c7950a201843d59687ef1"
     }
   },
   "counts": {

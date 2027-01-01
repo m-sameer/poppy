@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use crate::analyzers::arabic;
-use crate::normalize::{clean_query_token, is_arabic_diacritic, to_nfc};
+use crate::normalize::{is_arabic_diacritic, to_nfc};
 use crate::pack::LoadedPack;
 use crate::schema::{CandidateParse, Language, MorphError, Morpheme, MorphemeType, TextSpan};
 use crate::vowels;
@@ -22,11 +22,11 @@ const DAGGER_ALIF: char = '\u{0670}';
 
 /// One letter with its marks.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Marked {
-    letter: char,
-    shadda: bool,
-    vowel: Option<char>,
-    dagger: bool,
+pub(super) struct Marked {
+    pub letter: char,
+    pub shadda: bool,
+    pub vowel: Option<char>,
+    pub dagger: bool,
 }
 
 /// One analysis of a word, with the word written out in full.
@@ -37,7 +37,7 @@ pub struct Candidate {
     pub parse: CandidateParse,
 }
 
-fn split_marks(text: &str) -> Vec<Marked> {
+pub(super) fn split_marks(text: &str) -> Vec<Marked> {
     let mut out: Vec<Marked> = Vec::new();
     for ch in to_nfc(text).chars() {
         let last = out.last_mut();
@@ -60,7 +60,7 @@ fn split_marks(text: &str) -> Vec<Marked> {
 }
 
 /// Marks go out in Unicode's canonical order, so the result is NFC without a second pass.
-fn join_marks(letters: &[Marked]) -> String {
+pub(super) fn join_marks(letters: &[Marked]) -> String {
     let mut out = String::with_capacity(letters.len() * 5);
     for l in letters {
         out.push(l.letter);
@@ -91,7 +91,7 @@ fn fold(letter: char) -> char {
 }
 
 /// Bring dictionary marks to the usual conventions of printed vowelled text.
-fn regularize(letters: &mut [Marked]) {
+pub(super) fn regularize(letters: &mut [Marked]) {
     let n = letters.len();
     if n == 0 {
         return;
@@ -119,7 +119,10 @@ fn regularize(letters: &mut [Marked]) {
     for i in 0..n.saturating_sub(1) {
         let bare = letters[i].letter == 'ل' && letters[i].vowel.is_none() && !letters[i].shadda;
         if bare && !letters[i + 1].shadda {
-            letters[i].vowel = Some(SUKUN);
+            let before_wasla = i > 0
+                && matches!(letters[i - 1].letter, 'ا' | 'ٱ')
+                && matches!(letters[i + 1].letter, 'ا' | 'ٱ');
+            letters[i].vowel = Some(if before_wasla { KASRA } else { SUKUN });
         }
     }
 }
@@ -143,13 +146,6 @@ fn place_on(typed: &[Marked], vocalized: &str) -> Option<String> {
         m.letter = t.letter;
     }
     Some(join_marks(&marked))
-}
-
-/// `marked` in the conventions `place_marks` uses. For forms taken from vowelled texts.
-pub fn regular_form(marked: &str) -> String {
-    let mut letters = split_marks(marked);
-    regularize(&mut letters);
-    join_marks(&letters)
 }
 
 /// The vowel that joins a word ending in sukun to a following hamzat al-wasl:
@@ -177,12 +173,6 @@ pub fn join_to_wasla(word: &str, next: &str) -> String {
         KASRA
     });
     join_marks(&letters)
-}
-
-/// All analyses of `surface` whose spelling matches it, best context-free score first.
-pub fn candidates(pack: &LoadedPack, surface: &str) -> Result<Vec<Candidate>, MorphError> {
-    let (parses, forms) = readings(pack, &clean_query_token(surface))?;
-    Ok(with_parses(forms, parses))
 }
 
 /// The word in today's spelling when it uses the Quran's: `ٱلْكِتَٰبُ` -> `ٱلْكِتَابُ`,
@@ -383,17 +373,6 @@ fn marked_forms(cleaned: &str, parses: &[CandidateParse]) -> Vec<Form> {
 
 const MAX_CANDIDATES: usize = 160;
 
-/// Attached words before the stem, e.g. `و+ال`.
-pub fn proclitics(parse: &CandidateParse) -> String {
-    parse
-        .morphemes
-        .iter()
-        .filter(|m| m.morpheme_type == MorphemeType::Proclitic)
-        .map(|m| m.citation.as_deref().unwrap_or(&m.surface))
-        .collect::<Vec<_>>()
-        .join("+")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,6 +396,11 @@ mod tests {
         assert_eq!(place_marks("الى", "إِلَى").as_deref(), Some("اِلَى"));
         assert_eq!(place_marks("كتابا", "كِتَاباً").as_deref(), Some("كِتَابًا"));
         assert_eq!(place_marks("كتب", "كِتَاب"), None);
+        // The article's lam takes a kasra before a silent alif.
+        assert_eq!(
+            place_marks("الاحتفال", "ٱلٱِحْتِفَالُ").as_deref(),
+            Some(nfc("الِاحْتِفَالُ").as_str())
+        );
     }
 
     #[test]

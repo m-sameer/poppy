@@ -1,11 +1,12 @@
 """Score the vowels Poppy shows, through the same call the apps make.
 
     cargo build --release -p morph-cli
-    data_pipeline/.venv/bin/python -m data_pipeline.vocalize.score test [--record]
+    data_pipeline/.venv/bin/python -m data_pipeline.vocalize.score test|wikinews [--record]
 
 Counts words whose vowels differ from the edited text, case ending included. Spelling choices
 that do not change the pronunciation are ignored (`corpus.heard`). Words Poppy leaves
-unvowelled count as wrong. `--record` writes the result into `vocalize_meta.json`.
+unvowelled count as wrong. `--record` writes the result into `vocalize_meta.json`. The `test`
+texts are classical, `wikinews` is modern news.
 """
 
 from __future__ import annotations
@@ -14,12 +15,14 @@ import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from data_pipeline.vocalize.corpus import MARKS, SUKUN, Token, bare, heard, read
 from data_pipeline.vocalize.datasets import text as split_text
-from data_pipeline.vocalize.engine import CLI, REPO
 from data_pipeline.vocalize.export import MODEL_DIR, UNCERTAIN_BELOW
 
+REPO = Path(__file__).resolve().parents[2]
+CLI = REPO / "target" / "release" / "morph-cli"
 ENDING = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651"
 MAX_WORDS = 96
 
@@ -72,7 +75,7 @@ def score(split: str, limit: int | None = None) -> dict[str, float]:
                 wrong_stem += got.rstrip(ENDING) != gold.rstrip(ENDING)
                 flagged += answer["uncertain"]
                 flagged_wrong += answer["uncertain"] and not ok
-    for limit_at in (0.6, 0.7, 0.8, 0.85, 0.9, 0.95):
+    for limit_at in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
         low = [ok for c, ok in confidences if c < limit_at]
         bad = low.count(False)
         print(f"below {limit_at}: {len(low) / words:.1%} of words, {bad / max(1, len(low)):.0%} wrong, {bad / wrong:.0%} of errors")

@@ -40,12 +40,12 @@ open-source linguistic resources:
   SHA-256:     cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d
   Attribution: Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons
 
-- Tashkeela diacritization benchmark (train) (tashkeela-fadel-train)
-  License:     MIT (benchmark); GPL-2.0 (Tashkeela corpus)
-  Source:      https://raw.githubusercontent.com/AliOsm/arabic-text-diacritization/e083579c03e489936200b69d792fd426bb576743/dataset/train.txt
-  Pinned Ref:  e083579c03e489936200b69d792fd426bb576743
-  SHA-256:     f8ce279b6788f6a4fd756075a087616c36d7803de46e48938e81c7d79cfcfcb5
-  Attribution: Fadel et al. 2019, from the Tashkeela corpus (Zerrouki and Balla 2017)
+- Ichkil v0.3.0 (Arabic vowelling model) (ichkil)
+  License:     MIT
+  Source:      https://huggingface.co/ichkil/ichkil/resolve/ff8783fff6f6986929d8986983279d2f307d7bed/model.onnx
+  Pinned Ref:  ff8783fff6f6986929d8986983279d2f307d7bed
+  SHA-256:     9779e1aca89cebc77a9b92037b7d700c422cdf6c3774d4883f4652f641f3f705
+  Attribution: Maaouia BenHamed, ichkil/ichkil
 
 - Extended Quranic Treebank (quranic-treebank)
   License:     MIT / CC BY 4.0 (treebank); GPL (Quranic Arabic Corpus)

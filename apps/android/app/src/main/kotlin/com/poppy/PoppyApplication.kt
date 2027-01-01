@@ -85,7 +85,7 @@ class PoppyApplication : Application() {
         nativeTts = NativeTtsService(this)
         arabertDp = ArabertDpService(modelManager)
         camelBertSyntax = CamelBertSyntaxService(modelManager)
-        arabicPipeline = ArabicNeuroSymbolicPipeline(camelBertSyntax, arabertDp, bayanTts)
+        arabicPipeline = ArabicNeuroSymbolicPipeline(camelBertSyntax, arabertDp)
         byokKeyStore = ByokKeyStore(this)
         byokMeaning = ByokMeaningService()
         onDeviceMeaning = OnDeviceMeaningService(modelManager)

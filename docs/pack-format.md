@@ -18,16 +18,21 @@ Each Poppy language pack is a self-contained directory named `<lang>.pack/` (dis
 
 `f32` smallest share of known word pairs, `u32` size, then that many bytes: a Bloom filter of neighbouring word pairs from the texts the parser is fit for. Sentences below the share get no links ([SPEC.md §10.8](../SPEC.md#108-arabic-ar)).
 
-## `vocalize.bin` v1 — Arabic vowelling model
+## `vocalize.bin` v2 — Arabic vowelling model
 
-Little-endian. Written by `data_pipeline/vocalize/export.py`, read by `crates/morph-core/src/vocalize/model.rs`.
+Ichkil v0.3.0. Little-endian. Written by `data_pipeline/vocalize/export.py`, read by `crates/morph-core/src/vocalize/network.rs`.
 
-1. Magic `POPVOC1\0`; `u32` dim, hidden, word buckets, form buckets; `f32` prior weight, uncertainty limit, prior rise, start of the rise.
-2. Tensors, each `u32` count, `f32` scale, int8 values: word embeddings; forward then backward LSTM (`w_ih`, `b_ih`, `w_hh`, `b_hh`); query matrix and bias; form embeddings; form biases.
-3. `u32` length and UTF-8 lines `word<TAB>form…`: forms from vowelled texts that the dictionary lacks.
-4. 131,072 bytes: Bloom filter of the words in the training texts.
+1. Magic `POPVOC2\0`; `u32` GRU layers, attention blocks, experts, attention heads; `f32` uncertainty limit, dictionary margin.
+2. `u32` length and UTF-8 text: the characters the model knows. The first has id 2; 0 is padding, 1 unknown.
+3. Weights, in the order the network uses them. A matrix is `u32` rows, `u32` columns, one `f32` scale per row, int8 values. Biases, norms and scales are `u32` count and `f32` values.
+   - Embedding
+   - Per GRU layer, forward then backward: input matrix, recurrent matrix, biases (gates in ONNX order: update, reset, candidate)
+   - Norm after the GRU (weight, bias)
+   - Per attention block: norm; query-key-value matrix, bias; output matrix, bias; scale; norm; two inner matrices with biases; scale
+   - Per expert: gate; two matrices with biases
+   - Final norm; classifier matrix, bias
 
-`verify_pack` requires the file in `ar.pack` and a recorded test error rate of at most 8.5 %.
+`verify_pack` requires the file in `ar.pack` and recorded error rates of at most 5.5 % (classical) and 12 % (news).
 
 ## `syntax.bin` v1 — optional syntax component
 

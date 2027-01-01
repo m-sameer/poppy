@@ -466,15 +466,12 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(pipelineOut.arcs.count, sentence.tokens.count)
         if FileManager.default.fileExists(atPath: modelsRoot.appendingPathComponent("camelbert-syntax/camelbert_syntax_int8.onnx").path) {
             XCTAssertTrue(pipelineOut.usedCamelBert, "Expected live CAMeLBERT-Mix Biaffine int8 ONNX inference")
-            XCTAssertTrue(pipelineOut.usedNeuralIrab, "Expected live multi-task CAMeLBERT-Mix iʿrāb head output")
-            // Verify tree-guided i'rab + tanwin legality: كتاب (mudaf after على), الطالب (definite poss), الكبير (definite adj)
-            for idx in [2, 3, 4] where idx < pipelineOut.tokens.count {
-                let voc = try XCTUnwrap(pipelineOut.tokens[idx].vocalization?.text)
-                XCTAssertFalse(
-                    voc.contains("\u{064B}") || voc.contains("\u{064C}") || voc.contains("\u{064D}"),
-                    "Definite or construct-state noun \(voc) must not take tanwīn"
-                )
-            }
+        }
+        // The engine's vowels are final: only links may change.
+        XCTAssertEqual(pipelineOut.tokens.map(\.vocalization), sentence.tokens.map(\.vocalization))
+        // كتاب (after على, with an owner), الطالب and الكبير are all genitive and take no tanwin.
+        for (idx, text) in [(2, "كِتَابِ"), (3, "الطَّالِبِ"), (4, "الْكَبِيرِ")] {
+            XCTAssertEqual(pipelineOut.tokens[idx].vocalization?.text, text.precomposedStringWithCanonicalMapping)
         }
 
         // Verify semantic homograph feedback promotes matching parse & preserves final case ending

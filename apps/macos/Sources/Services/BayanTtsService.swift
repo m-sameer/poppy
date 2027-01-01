@@ -34,26 +34,6 @@ public final class BayanTtsService: NSObject, @unchecked Sendable {
         p?.stop()
     }
 
-    /// Fast neural Arabic diacritization (~25–35 ms) using Bayan's `catt_eo.onnx` alone,
-    /// without loading or running the acoustic vocoder. Returns `nil` if `catt_eo.onnx` is not installed.
-    public func diacritizeFast(text: String, modelsRoot: URL) -> String? {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let eo = loadCattEoIfPresent(modelsRoot: modelsRoot)
-        else { return nil }
-        return try? runCattEo(eo, text: text)
-    }
-
-    private func loadCattEoIfPresent(modelsRoot: URL) -> OnnxSession? {
-        lock.lock()
-        defer { lock.unlock() }
-        if let eo = cattEo { return eo }
-        let path = modelsRoot.appendingPathComponent("bayan/catt_eo.onnx").path
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
-        guard let eo = try? OnnxSession(modelPath: path, intraOpThreads: 3) else { return nil }
-        self.cattEo = eo
-        return eo
-    }
-
     /// Synthesize and play an Arabic sentence/word using the full 4-ONNX Bayan pipeline.
     /// Returns the fused diacritized Arabic reading that was spoken.
     public func speak(

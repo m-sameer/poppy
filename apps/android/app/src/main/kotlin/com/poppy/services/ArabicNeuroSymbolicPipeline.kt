@@ -22,25 +22,7 @@ data class ArabicPipelineOutput(
     val dpResolutions: List<ArabertDpResolution>,
     val usedCamelBert: Boolean,
     val dpAppliedCount: Int,
-    val reconciledParseCount: Int,
-    val usedBayanCatt: Boolean = false,
-    val usedNeuralIrab: Boolean = false,
-) {
-    val statusBadge: String
-        get() {
-            val parts = mutableListOf<String>()
-            if (usedCamelBert) parts.add("CAMeLBERT-Mix MST")
-            dpResolutions.firstOrNull()?.let {
-                parts.add(if (it.modelBacked) "AraBERTv02 DP" else "Symbolic DP")
-            }
-            if (usedBayanCatt || usedNeuralIrab) {
-                parts.add(if (usedBayanCatt) "CATT + Iʿrāb vocalizer" else "Iʿrāb vocalizer")
-            } else if (reconciledParseCount > 0) {
-                parts.add("Readings reconciled")
-            }
-            return if (parts.isEmpty()) "Baseline syntax" else parts.joinToString(" + ")
-        }
-}
+)
 
 /**
  * Unified Arabic neuro-symbolic pipeline integrating:
@@ -48,12 +30,12 @@ data class ArabicPipelineOutput(
  * 2. `CAMeLBERT-Mix` Biaffine raw arc/relation logits
  * 3. `AraBERTv02` DP disambiguator log-odds (`arXiv:2610.02529`)
  * 4. Exact Chu–Liu/Edmonds Maximum Spanning Tree (MST) decoding
- * 5. Tree-guided morphological parse & case reconciliation.
+ *
+ * Vowels and readings come from `morph-core` and are left alone.
  */
 class ArabicNeuroSymbolicPipeline(
     private val camelBert: CamelBertSyntaxService,
     private val arabertDp: ArabertDpService,
-    private val bayanTts: BayanTtsService? = null,
 ) {
     fun run(
         sentence: SentenceAnalysisResponse,
@@ -61,7 +43,7 @@ class ArabicNeuroSymbolicPipeline(
         overrideResolutions: List<ArabertDpResolution>? = null,
     ): ArabicPipelineOutput {
         if (sentence.tokens.isEmpty()) {
-            return ArabicPipelineOutput(sentence, baseArcs, emptyList(), false, 0, 0)
+            return ArabicPipelineOutput(sentence, baseArcs, emptyList(), false, 0)
         }
 
         val dpResolutions = overrideResolutions ?: if (sentence.ambiguityCandidates.isEmpty()) {
@@ -75,7 +57,6 @@ class ArabicNeuroSymbolicPipeline(
         val updatedTokens = sentence.tokens.toMutableList()
         var usedCamelBert = false
         var dpAppliedCount = 0
-        val neuralIrabByToken = HashMap<Int, Pair<String, Float>>()
 
         for (sent in sentence.sentences) {
             val sStart = sent.span.utf16Start.toInt()
@@ -204,26 +185,6 @@ class ArabicNeuroSymbolicPipeline(
                         source = srcStr,
                     ),
                 )
-
-                val irabLogits = raw.irabLogits
-                if (irabLogits != null && raw.numIrabClasses >= 14) {
-                    val iBase = depL * raw.numIrabClasses
-                    if (iBase + 14 <= irabLogits.size) {
-                        var bestC = 0
-                        var bestV = Float.NEGATIVE_INFINITY
-                        for (c in 0 until 14) {
-                            val v = irabLogits[iBase + c]
-                            if (v > bestV) {
-                                bestV = v
-                                bestC = c
-                            }
-                        }
-                        var sExp = 0f
-                        for (c in 0 until 14) sExp += exp((irabLogits[iBase + c] - bestV).toDouble()).toFloat()
-                        val iConf = 1f / max(sExp, 1e-9f)
-                        neuralIrabByToken[ti] = IRAB_CLASSES[bestC] to iConf
-                    }
-                }
             }
         }
 
@@ -241,163 +202,13 @@ class ArabicNeuroSymbolicPipeline(
             dpAppliedCount = count
         }
 
-        // Stage 4 & 5: Neuro-Symbolic Vocalization & Parse Reconciliation
-        val cattSentence = bayanTts?.diacritizeFast(sentence.text)
-        val cattAligned = if (cattSentence != null) {
-            alignDiacritizedWords(cattSentence, finalSent.tokens)
-        } else {
-            emptyMap()
-        }
-        val mutTokens = finalSent.tokens.toMutableList()
-        val reconciled = reconcileVocalizationAndParses(
-            tokens = mutTokens,
-            arcs = finalArcs,
-            profiles = profiles,
-            cattWords = cattAligned,
-            neuralIrab = neuralIrabByToken,
-        )
-        finalSent = finalSent.copy(tokens = mutTokens)
-
         return ArabicPipelineOutput(
             sentence = finalSent,
             arcs = finalArcs,
             dpResolutions = dpResolutions,
             usedCamelBert = usedCamelBert,
             dpAppliedCount = dpAppliedCount,
-            reconciledParseCount = reconciled,
-            usedBayanCatt = cattAligned.isNotEmpty(),
-            usedNeuralIrab = neuralIrabByToken.isNotEmpty(),
         )
-    }
-
-    private fun reconcileVocalizationAndParses(
-        tokens: MutableList<TokenAnalysis>,
-        arcs: List<DependencyArc>,
-        profiles: List<SymbolicProfile>,
-        cattWords: Map<Int, String>,
-        neuralIrab: Map<Int, Pair<String, Float>>,
-    ): Int {
-        val arcByDep = arcs.associateBy { it.dependentIndex }
-        val mudafHeads = arcs.filter { it.label == "irab:poss" }.map { it.headIndex }.toHashSet()
-
-        fun expectedCase(idx: Int, depth: Int = 0): String? {
-            if (depth >= 4) return null
-            val arc = arcByDep[idx] ?: return null
-            return when (arc.label) {
-                "irab:subj", "irab:pass", "irab:pred", "irab:ipred" -> "NOM"
-                "irab:obj", "irab:circ", "irab:cog", "irab:spec", "irab:isubj" -> "ACC"
-                "irab:poss", "irab:gen" -> "GEN"
-                "irab:adj", "irab:conj", "irab:app" ->
-                    if (arc.isRoot) null else expectedCase(arc.headIndex, depth + 1)
-                else -> null
-            }
-        }
-
-        var changed = 0
-        for (idx in tokens.indices) {
-            val userAlreadyVowelled = countArabicMarks(tokens[idx].surface) >= 2
-            val arc = arcByDep[idx]
-            val wantCase = expectedCase(idx)
-            val wantPos = when (arc?.label) {
-                "irab:adj" -> PartOfSpeech.ADJ
-                "irab:prp" -> PartOfSpeech.ADP
-                "irab:subj", "irab:pass", "irab:obj", "irab:poss", "irab:gen" -> PartOfSpeech.NOUN
-                else -> null
-            }
-            val prof = profiles.getOrElse(idx) { SymbolicProfile(tokens[idx]) }
-            val isMudaf = idx in mudafHeads
-            val isNominal = prof.canBeNoun || prof.isLikelyAdj
-            val forbidTanwin = !isNominal || prof.isDefinite || isMudaf || prof.hasPronominalSuffix
-            val cattWord = cattWords[idx]
-            val nIrab = neuralIrab[idx]
-
-            if (tokens[idx].parses.size > 1) {
-                val origTop = "${tokens[idx].parses[0].lemma}|${tokens[idx].parses[0].vocalized.orEmpty()}"
-                val reranked = tokens[idx].parses.withIndex().sortedWith { a, b ->
-                    val sa = scoreParse(a.value, wantCase, wantPos, cattWord, nIrab, forbidTanwin) + a.value.score
-                    val sb = scoreParse(b.value, wantCase, wantPos, cattWord, nIrab, forbidTanwin) + b.value.score
-                    if (abs(sa - sb) > 1e-5f) sb.compareTo(sa) else a.index.compareTo(b.index)
-                }.map { it.value }
-
-                val newTop = "${reranked[0].lemma}|${reranked[0].vocalized.orEmpty()}"
-                if (newTop != origTop) {
-                    tokens[idx] = tokens[idx].copy(parses = reranked)
-                    changed += 1
-                }
-            }
-
-            if (userAlreadyVowelled || !containsArabicLetter(tokens[idx].surface)) continue
-
-            val topParseVoc = tokens[idx].parses.firstOrNull()?.vocalized
-            var conf = tokens[idx].vocalization?.confidence ?: 0.65f
-            val baseVoc = when {
-                cattWord != null -> {
-                    if (topParseVoc != null &&
-                        stripArabicMarks(topParseVoc) == stripArabicMarks(cattWord) &&
-                        internalVowelAgreement(topParseVoc, cattWord) >= 0.72f
-                    ) {
-                        conf = max(conf, 0.90f)
-                        topParseVoc
-                    } else {
-                        conf = max(conf, 0.84f)
-                        cattWord
-                    }
-                }
-                topParseVoc != null && stripArabicMarks(topParseVoc) == stripArabicMarks(tokens[idx].surface) -> {
-                    conf = max(conf, 0.78f)
-                    topParseVoc
-                }
-                !tokens[idx].vocalization?.text.isNullOrEmpty() -> tokens[idx].vocalization!!.text
-                else -> continue
-            }
-
-            var finalVoc = baseVoc
-            if (wantCase != null && isNominal && isInflectableEnding(finalVoc)) {
-                val targetMark = caseMark(wantCase, allowTanwin = !forbidTanwin, word = finalVoc)
-                if (targetMark.isNotEmpty()) {
-                    finalVoc = setFinalDiacritic(finalVoc, targetMark)
-                    conf = max(conf, 0.88f)
-                }
-            } else if (nIrab != null && nIrab.second >= 0.68f && nIrab.first.isNotEmpty()) {
-                val isTanwinMark = nIrab.first.any { it == '\u064B' || it == '\u064C' || it == '\u064D' }
-                if (!(forbidTanwin && isTanwinMark)) {
-                    finalVoc = setFinalDiacritic(finalVoc, nIrab.first)
-                    conf = max(conf, min(0.92f, nIrab.second))
-                }
-            } else if (forbidTanwin && hasFinalTanwin(finalVoc)) {
-                finalVoc = stripTanwinToShortVowel(finalVoc)
-            }
-
-            if (finalVoc != tokens[idx].vocalization?.text) {
-                tokens[idx] = tokens[idx].copy(
-                    vocalization = Vocalization(text = finalVoc, confidence = conf, uncertain = conf < 0.72f),
-                )
-                changed += 1
-            }
-        }
-        return changed
-    }
-
-    private fun scoreParse(
-        parse: CandidateParse,
-        wantCase: String?,
-        wantPos: PartOfSpeech?,
-        cattWord: String?,
-        neuralIrab: Pair<String, Float>?,
-        forbidTanwin: Boolean,
-    ): Float {
-        var b = 0f
-        if (wantCase != null && parse.unimorphTags.contains(wantCase)) b += 0.35f
-        if (wantPos != null && parse.pos == wantPos) b += 0.20f
-        val pv = parse.vocalized
-        if (!pv.isNullOrEmpty()) {
-            if (cattWord != null) b += 0.55f * internalVowelAgreement(pv, cattWord)
-            if (neuralIrab != null && neuralIrab.second >= 0.55f && neuralIrab.first.isNotEmpty()) {
-                if (finalDiacritic(pv) == neuralIrab.first) b += 0.30f * neuralIrab.second
-            }
-            if (forbidTanwin && hasFinalTanwin(pv)) b -= 0.60f
-        }
-        return b
     }
 
     fun decodeChuLiuEdmonds(scores: FloatArray, n: Int): IntArray {
@@ -507,23 +318,6 @@ class ArabicNeuroSymbolicPipeline(
     }
 
     companion object {
-        val IRAB_CLASSES = listOf(
-            "",
-            "\u064E",
-            "\u064F",
-            "\u0650",
-            "\u0652",
-            "\u064B",
-            "\u064C",
-            "\u064D",
-            "\u0651\u064E",
-            "\u0651\u064F",
-            "\u0651\u0650",
-            "\u0651\u064B",
-            "\u0651\u064C",
-            "\u0651\u064D",
-        )
-
         fun syntacticContextHint(
             tokenIndex: Int,
             tokens: List<TokenAnalysis>,
@@ -664,27 +458,6 @@ class ArabicNeuroSymbolicPipeline(
             return updated to (if (bestScore >= 50) bestIdx else null)
         }
 
-        fun alignDiacritizedWords(cattText: String, tokens: List<TokenAnalysis>): Map<Int, String> {
-            val cattWords = cattText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (cattWords.isEmpty()) return emptyMap()
-            val aligned = HashMap<Int, String>()
-            var cursor = 0
-            for (idx in tokens.indices) {
-                val target = stripArabicMarks(tokens[idx].surface)
-                if (target.isEmpty()) continue
-                val searchEnd = min(cattWords.size, cursor + 4)
-                for (j in cursor until searchEnd) {
-                    val cand = cattWords[j].trim { ch -> ch in ".,،؛:!؟?()[]\"'«»" }
-                    if (stripArabicMarks(cand) == target) {
-                        aligned[idx] = cand
-                        cursor = j + 1
-                        break
-                    }
-                }
-            }
-            return aligned
-        }
-
         private fun isArabicMark(ch: Char): Boolean {
             val v = ch.code
             return (v in 0x0610..0x061A) || (v in 0x064B..0x065F) || v == 0x0670 || v == 0x0640
@@ -717,51 +490,12 @@ class ArabicNeuroSymbolicPipeline(
             return res
         }
 
-        fun internalVowelAgreement(a: String, b: String): Float {
-            val la = splitLetters(a)
-            val lb = splitLetters(b)
-            if (la.size != lb.size || la.size < 2) return 0f
-            var total = 0
-            var matched = 0
-            for (i in 0 until la.size - 1) {
-                if (la[i].first != lb[i].first) return 0f
-                val ma = la[i].second.toString().replace("\u0652", "")
-                val mb = lb[i].second.toString().replace("\u0652", "")
-                if (ma.isEmpty() && mb.isEmpty()) continue
-                total += 1
-                if (ma == mb) matched += 1
-            }
-            return if (total == 0) 1f else matched.toFloat() / total.toFloat()
-        }
-
         fun finalDiacritic(word: String): String {
             val last = splitLetters(word).lastOrNull() ?: return ""
             val marks = last.second.toString()
             val hasShadda = '\u0651' in marks
             val vowel = marks.lastOrNull { it in "\u064B\u064C\u064D\u064E\u064F\u0650\u0652" }?.toString() ?: ""
             return if (hasShadda && vowel.isNotEmpty() && vowel != "\u0652") "\u0651$vowel" else vowel
-        }
-
-        fun hasFinalTanwin(word: String): Boolean {
-            val f = finalDiacritic(word)
-            return f.any { it == '\u064B' || it == '\u064C' || it == '\u064D' }
-        }
-
-        fun isInflectableEnding(word: String): Boolean {
-            val last = splitLetters(word).lastOrNull()?.first ?: return false
-            return last != '\u0627' && last != '\u0649' && last != '\u064A' && last != '\u0648'
-        }
-
-        fun caseMark(caseTag: String, allowTanwin: Boolean, word: String): String = when (caseTag) {
-            "NOM" -> if (allowTanwin) "\u064C" else "\u064F"
-            "GEN" -> if (allowTanwin) "\u064D" else "\u0650"
-            "ACC" -> if (allowTanwin) {
-                val last = splitLetters(word).lastOrNull()?.first
-                if (last == '\u0629' || last == '\u0621') "\u064B" else "\u064E"
-            } else {
-                "\u064E"
-            }
-            else -> ""
         }
 
         fun setFinalDiacritic(word: String, mark: String): String {
@@ -781,15 +515,6 @@ class ArabicNeuroSymbolicPipeline(
             return sb.toString()
         }
 
-        fun stripTanwinToShortVowel(word: String): String {
-            val f = finalDiacritic(word)
-            return when {
-                '\u064B' in f -> setFinalDiacritic(word, "\u064E")
-                '\u064C' in f -> setFinalDiacritic(word, "\u064F")
-                '\u064D' in f -> setFinalDiacritic(word, "\u0650")
-                else -> word
-            }
-        }
     }
 }
 

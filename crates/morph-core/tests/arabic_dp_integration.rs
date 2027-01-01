@@ -17,7 +17,7 @@ fn detects_construct_state_ambiguity_with_fsm_definiteness() {
 
     // arXiv:2610.02529 Example (5): اعتمدت على [كتاب الطالب الكبير]
     let res = engine
-        .analyze_sentence("اعتمدت على كتاب الطالب الكبير", Some(Language::Ar), 5)
+        .analyze_sentence_with_vowels("اعتمدت على كتاب الطالب الكبير", Some(Language::Ar), 5)
         .expect("analyze sentence");
     let cs = res
         .ambiguity_candidates
@@ -34,7 +34,7 @@ fn detects_construct_state_ambiguity_with_fsm_definiteness() {
 
     // arXiv:2610.02529 Example (6): بيت أخي الكبير (FSM propagates [+DEF] from possessive -ي)
     let res_poss = engine
-        .analyze_sentence("بيت أخي الكبير", Some(Language::Ar), 5)
+        .analyze_sentence_with_vowels("بيت أخي الكبير", Some(Language::Ar), 5)
         .expect("analyze poss construct");
     let cs_poss = res_poss
         .ambiguity_candidates
@@ -52,7 +52,7 @@ fn detects_coordinated_dp_and_vp_np_attachment_ambiguities() {
 
     // arXiv:2610.02529 Example (3c): الكتب والدفاتر الكبيرة (deflected FEM.SG agreement!)
     let coord = engine
-        .analyze_sentence("الكتب والدفاتر الكبيرة", Some(Language::Ar), 5)
+        .analyze_sentence_with_vowels("الكتب والدفاتر الكبيرة", Some(Language::Ar), 5)
         .expect("analyze coord");
     let coord_cand = coord
         .ambiguity_candidates
@@ -65,7 +65,7 @@ fn detects_coordinated_dp_and_vp_np_attachment_ambiguities() {
 
     // VP vs NP PP-attachment: شاهد الوزير الرجل بالمنظار
     let vp_np = engine
-        .analyze_sentence("شاهد الوزير الرجل في الحديقة", Some(Language::Ar), 5)
+        .analyze_sentence_with_vowels("شاهد الوزير الرجل في الحديقة", Some(Language::Ar), 5)
         .expect("analyze vp_np");
     assert!(
         vp_np

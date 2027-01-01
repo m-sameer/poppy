@@ -50,30 +50,6 @@ class BayanTtsService(
     }
 
     /**
-     * Fast neural Arabic diacritization (~30 ms) using Bayan's `catt_eo.onnx` alone,
-     * without loading the acoustic vocoder. Returns `null` if `catt_eo.onnx` is not installed.
-     */
-    fun diacritizeFast(text: String): String? {
-        if (text.isBlank()) return null
-        val pair = loadCattEoIfPresent() ?: return null
-        return runCatching { runCattEo(pair.first, pair.second, text) }.getOrNull()
-    }
-
-    private fun loadCattEoIfPresent(): Pair<OrtEnvironment, OrtSession>? = synchronized(lock) {
-        val e = env ?: OrtEnvironment.getEnvironment().also { env = it }
-        cattEo?.let { return e to it }
-        val f = models.resolveFile("bayan/catt_eo.onnx")
-        if (!f.exists()) return null
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(3)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
-        }
-        val eo = runCatching { e.createSession(f.absolutePath, opts) }.getOrNull() ?: return null
-        cattEo = eo
-        e to eo
-    }
-
-    /**
      * Synthesizes and plays Arabic text with the full 4-ONNX Bayan ensemble.
      * Returns the fused diacritized reading that was spoken.
      */

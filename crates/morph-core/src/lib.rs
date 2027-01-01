@@ -543,11 +543,34 @@ impl Engine {
 
     /// Analyze a full sentence (or multi-sentence passage) into selectable word tokens
     /// with context-aware morphological parses, etymologies, and literary examples.
+    /// Leaves out the vowels of Arabic, which take longer than a lookup may.
     pub fn analyze_sentence(
         &self,
         text: &str,
         language_hint: Option<Language>,
         max_parses_per_token: u8,
+    ) -> Result<SentenceAnalysisResponse, MorphError> {
+        self.read_sentence(text, language_hint, max_parses_per_token, false)
+    }
+
+    /// `analyze_sentence`, with Arabic vowelled and its readings and links chosen to match.
+    /// Takes about 15 ms for a usual Arabic sentence and up to 100 ms for 128 words, so the
+    /// apps call it in the background (`SPEC.md §4.5`).
+    pub fn analyze_sentence_with_vowels(
+        &self,
+        text: &str,
+        language_hint: Option<Language>,
+        max_parses_per_token: u8,
+    ) -> Result<SentenceAnalysisResponse, MorphError> {
+        self.read_sentence(text, language_hint, max_parses_per_token, true)
+    }
+
+    fn read_sentence(
+        &self,
+        text: &str,
+        language_hint: Option<Language>,
+        max_parses_per_token: u8,
+        vowels: bool,
     ) -> Result<SentenceAnalysisResponse, MorphError> {
         let start = Instant::now();
         let detected_script = detect_script(text);
@@ -612,7 +635,8 @@ impl Engine {
 
         let lexical: Vec<LexicalFeatures> = word_of.iter().map(|at| words[*at].lexical).collect();
         let forms: Vec<&[Candidate]> = word_of.iter().map(|at| &words[*at].forms[..]).collect();
-        let inputs = self.syntax_inputs(text, &mut tokens, &lexical, &forms, dominant_language);
+        let options = vowels.then_some(&forms[..]);
+        let inputs = self.syntax_inputs(text, &mut tokens, &lexical, options, dominant_language);
         let ambiguity_candidates = if dominant_language == Some(Language::Ar) {
             syntax::arabic_dp::extract_candidates(text, &tokens, &forms, &sentences)
         } else {
@@ -694,7 +718,7 @@ impl Engine {
         })
     }
 
-    /// Parser inputs for an already tokenized sentence, exactly as `analyze_sentence`
+    /// Parser inputs for an already tokenized sentence, exactly as `analyze_sentence_with_vowels`
     /// computes them. Used to build training data.
     pub fn syntax_features(
         &self,
@@ -727,16 +751,17 @@ impl Engine {
             .collect();
         let lexical: Vec<LexicalFeatures> = analyzed.iter().map(|w| w.lexical).collect();
         let forms: Vec<&[Candidate]> = analyzed.iter().map(|w| &w.forms[..]).collect();
-        Ok(self.syntax_inputs(&text, &mut tokens, &lexical, &forms, Some(language)))
+        Ok(self.syntax_inputs(&text, &mut tokens, &lexical, Some(&forms), Some(language)))
     }
 
-    /// Vowel the words if the text is Arabic, and return what the parser sees of each word.
+    /// Vowel the words if the text is Arabic and `forms` are given, and return what the parser
+    /// sees of each word.
     fn syntax_inputs(
         &self,
         text: &str,
         tokens: &mut [TokenAnalysis],
         lexical: &[LexicalFeatures],
-        forms: &[&[Candidate]],
+        forms: Option<&[&[Candidate]]>,
         language: Option<Language>,
     ) -> Vec<SyntaxInput> {
         if language != Some(Language::Ar) {
@@ -760,31 +785,17 @@ impl Engine {
             .collect()
     }
 
-    /// Every marked form the Arabic pack allows for one word. Used to build training data.
-    pub fn vocalization_candidates(
-        &self,
-        surface: &str,
-    ) -> Result<Vec<vocalize::candidates::Candidate>, MorphError> {
-        match self.packs.get(&Language::Ar) {
-            Some(pack) => vocalize::candidates::candidates(pack, surface),
-            None => Ok(Vec::new()),
-        }
-    }
-
     /// Write out the vowels of every Arabic word, and put the reading they stand for first.
     /// Returns each word without vowels, in today's spelling.
     fn attach_vocalization(
         &self,
         text: &str,
         tokens: &mut [TokenAnalysis],
-        options: &[&[Candidate]],
+        options: Option<&[&[Candidate]]>,
     ) -> Vec<String> {
         let plain = |text: &str| strip_arabic_diacritics(text).replace('ٱ', "ا");
-        let Some(model) = self
-            .packs
-            .get(&Language::Ar)
-            .and_then(|p| p.vocalizer.as_ref())
-        else {
+        let model = self.packs.get(&Language::Ar).map(|p| p.vocalizer.as_ref());
+        let (Some(model), Some(options)) = (model.flatten(), options) else {
             return tokens.iter().map(|t| plain(&t.surface)).collect();
         };
         let mut end = 0usize;
@@ -801,7 +812,8 @@ impl Engine {
                 }
             })
             .collect();
-        let choices = model.choose(&words);
+        let tail = text.get(end..).unwrap_or("");
+        let choices = model.choose(&words, tail);
         let spellings = tokens
             .iter()
             .zip(&choices)
@@ -828,7 +840,13 @@ impl Engine {
                 None => choice.marked.clone(),
             };
             if let Some(candidate) = choice.candidate.map(|c| &options[i][c]) {
-                prefer_vocalized(&mut tokens[i].parses, &candidate.parse, &text);
+                // Where the dictionary has no such form, the reading keeps its own vowels.
+                let reading = if choice.marked == candidate.marked {
+                    &text
+                } else {
+                    &candidate.marked
+                };
+                prefer_vocalized(&mut tokens[i].parses, &candidate.parse, reading);
             }
             tokens[i].vocalization = Some(Vocalization {
                 text,

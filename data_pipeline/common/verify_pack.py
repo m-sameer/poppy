@@ -112,22 +112,24 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
 
 
 # Most words of the test texts that may be vowelled wrongly, case endings included, measured
-# through the engine (data_pipeline/vocalize/score.py). 7.74 % when the model was added.
-MAX_VOWEL_ERRORS = 8.5
+# through the engine (data_pipeline/vocalize/score.py): classical texts, then modern news.
+MAX_VOWEL_ERRORS = {"test_engine": 5.5, "wikinews_engine": 12.0}
 
 
 def verify_vocalize_component(pack_dir: Path, meta: dict[str, str]) -> dict[str, object]:
     """Check the Arabic vowelling model's identity and recorded accuracy (SPEC.md §4.5)."""
-    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC1\0"):
+    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC2\0"):
         raise ValueError("vocalize.bin has the wrong magic or version")
     if "vocalize" not in meta:
         raise ValueError("pack_meta missing 'vocalize' key for a pack with vocalize.bin")
-    result = json.loads(meta["vocalize"]).get("test_engine")
-    if not result:
-        raise ValueError("pack_meta.vocalize has no engine test score: run data_pipeline.vocalize.score test --record")
-    if result["wer"] > MAX_VOWEL_ERRORS:
-        raise ValueError(f"vowelling error rate {result['wer']} % exceeds {MAX_VOWEL_ERRORS} %")
-    return {"vowel_errors": result["wer"]}
+    recorded = json.loads(meta["vocalize"])
+    for name, most in MAX_VOWEL_ERRORS.items():
+        result = recorded.get(name)
+        if not result:
+            raise ValueError(f"pack_meta.vocalize has no {name} score: run data_pipeline.vocalize.score --record")
+        if result["wer"] > most:
+            raise ValueError(f"vowelling error rate {result['wer']} % in {name} exceeds {most} %")
+    return {"vowel_errors": recorded["test_engine"]["wer"]}
 
 
 def verify_pack(pack_dir: Path) -> dict[str, object]:

@@ -64,7 +64,8 @@ poppy/
 │   ├── morph-core/                  # Pure-Rust morphological engine (zero OS/UI deps)
 │   │   ├── Cargo.toml
 │   │   ├── benches/
-│   │   │   └── latency_bench.rs     # Criterion benchmarks (< 20 ms p99 gate)
+│   │   │   ├── latency_bench.rs     # Criterion benchmarks (< 20 ms p99 gate)
+│   │   │   └── vowels_bench.rs      # Arabic vowels, measured without a gate (§4.5)
 │   │   └── src/
 │   │       ├── lib.rs               # Public Rust API
 │   │       ├── schema.rs            # OntoLex-Morph–inspired AST & UniMorph types
@@ -374,16 +375,23 @@ Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same can
 With no marks typed, scores are unchanged.
 
 ### 4.5 Vowels for Whole Sentences (`vocalize/`, `ar`)
-`analyze_sentence` writes out every vowel of an Arabic sentence, case and mood endings (iʿrāb) included, as `TokenAnalysis.vocalization`. The letters stay as typed.
-- **Candidates:** the dictionary lists every marked form a word can have (§4.2). For the 0.5 % of words it lacks, mostly names, `vocalize.bin` holds forms seen at least three times in the training texts. The model only chooses among these; it never makes up a form. A word with neither stays unvowelled (`None`).
-- **Model:** a one-layer BiLSTM (96 per direction) reads the unvowelled sentence and scores each candidate from its features plus its dictionary score. Probabilities of analyses that share a form are added. Marks the reader typed are kept.
-- **Unfamiliar text:** the training texts are classical. When more than 10 % of a sentence's words never occur in them, the dictionary's word frequencies gain weight. Without this, the first reading on modern text fell from 79.3 % to 76.3 % right (tuning half of PUD).
+`analyze_sentence_with_vowels` writes out every vowel of an Arabic sentence, case and mood endings (iʿrāb) included, as `TokenAnalysis.vocalization`. The letters stay as typed.
+- **Model:** Ichkil v0.3.0 (maintainer choice, 2027-01-01; it replaced a BiLSTM trained by this project). It reads the sentence letter by letter, punctuation included, and gives each letter a probability for each of 16 marks. `vocalize/network.rs` runs it in plain Rust; `vocalize.bin` holds its weights as int8, which costs no accuracy. Tests compare the output with ONNX Runtime's.
+- **Shown form:** the model's own choice, in the spelling conventions of printed vowelled text. A dictionary form (§4.2) within 1 nat of it is shown instead. Allowing only dictionary forms was worse: 12.3 % of words wrong on news instead of 10.9 %. Names and other words the dictionary lacks are vowelled too. Marks the reader typed are kept.
+- **Readings:** the dictionary form that fits the model's probabilities best moves its reading to the front. Spellings of one sound count as equal (`فِي` and `في`, `كتابًا` and `كتاباً`). Among words written alike with the same vowels (`طَالِب` "student", "requesting") the commoner one wins. When the shown form is not in the dictionary, the reading keeps its own vowels.
 - **Joining:** before a word starting with hamzat al-wasl the helping vowel is written (`قَالَتِ الْمَرْأَةُ`).
-- **Readings:** the reading behind the chosen form moves to the front and shows the case it has here. Among words written alike with the same vowels (`طَالِب` "student", "requesting") the commoner one wins.
 - **Quranic spelling:** `ٱلْكِتَٰبُ`, `ٱلصَّلَوٰةَ` and `ءَامَنَ` are looked up in today's spelling (`الْكِتَاب`), and a vocative `يَٰ` is taken off the word it is written onto. A word the writer vowelled is shown exactly as typed; when most of a sentence is vowelled, so is every word that carries any mark.
-- **Doubt:** `uncertain` is set when the form's probability is under 0.85.
-- **Measured** (share of words with any wrong vowel; `data_pipeline/vocalize/score.py`, through the engine): Tashkeela benchmark test split **7.7 %**, 4.7 % ignoring the ending. 7.9 % of words are flagged as uncertain and 45 % of those are wrong; the flag catches 46 % of all errors. Systems published with the benchmark, scored the same way: Shakkala 10.9 %, Farasa 33.4 %, Mishkal 35.9 %. Poppy was trained on the same kind of text as this test, which favours it.
-- **Modern text** is weaker: on UD Arabic-PUD the case of nouns and adjectives is right 81 % of the time. No fully vowelled modern text with a usable licence was found to train on or to measure whole words.
+- **Doubt:** `uncertain` is set when the word's least certain letter has a probability under 0.7.
+- **The apps never change these vowels.** They used to correct them from the sentence tree and CATT; measured on news after this change, that raised the share of wrong words from 9.2 % to over 20 %.
+- **Measured** (share of words with any wrong vowel; `data_pipeline/vocalize/score.py`, through the engine):
+
+  | Texts | Ichkil | Previous model |
+  | :--- | ---: | ---: |
+  | Classical (Tashkeela benchmark test split) | **4.6 %** (2.5 % ignoring the ending) | 7.8 % |
+  | Modern news (WikiNews) | **10.6 %** (5.7 %) | 26.9 % |
+
+  Ichkil's authors report that both tests were removed from its training texts; this was not checked. 6.6 % of classical and 12.2 % of news words are flagged as uncertain, which catches 58 % of all errors. On the held-out half of PUD the first reading is right for 81.0 % of words (80.1 % before). Links on PUD went from 77.5 % to 77.1 % right, because the parser was trained with the previous model's choices.
+- **Time:** about 14 ms for 24 words and 68 ms for 128 on an M1 Pro, lookup included (`benches/vowels_bench.rs`). That is over the limit for lookups (§1), so vowels are a call of their own: `analyze_sentence` leaves them out and stays within the limit. The UniFFI `analyze_sentence` includes them; the apps call it in the background, after the word itself is shown.
 - **Failure:** a pack without `vocalize.bin` gives `None`; a damaged file fails the pack load.
 
 ---
@@ -403,7 +411,7 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 | `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
 | `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
 | `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
-| `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v1 (`POPVOC1\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~7 MB` | Read once on pack open |
+| `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v2 (`POPVOC2\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~6 MB` | Read once on pack open |
 | **Total** | | **`10 – 61 MB`** | No hard limit; reported by `verify_pack.py` |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
@@ -816,7 +824,8 @@ The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed 
 | **English (`en`)** | **Universal Dependencies `English-EWT` r2.14** (`UniversalDependencies/UD_English-EWT`) | Trains and tests `syntax.bin`; its training words are never cut from the lexicon | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `en.pack`. **Other English treebanks (GUM, LinES, ParTUT) are non-commercial and must never be ingested** |
 | **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
 | **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
-| **Arabic (`ar`)** | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019) | Vowelled classical texts that train and test `vocalize.bin` | Benchmark: **MIT**; Tashkeela corpus: **GPL-2.0** | Added 2026-12-25, Approved by the maintainer 2026-12-25. Only model weights and 5,744 word forms are distributed; split SHA-256s pinned in `pack_meta.vocalize` |
+| **Arabic (`ar`)** | **Ichkil v0.3.0** (`ichkil/ichkil` on Hugging Face, Maaouia BenHamed) | The weights in `vocalize.bin` | **MIT** | Approved by the maintainer 2027-01-01. Trained by its author on Tashkeela, Shamela, Hadith, Wikipedia and other vowelled texts, some made by machine; Poppy distributes only the weights |
+| **Arabic (`ar`)** | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019); **WikiNews** (Darwish et al. 2017, copy in `abjadai/catt`) | **Measurement only** (`vocalize/score.py`); never compiled into a pack | Benchmark: **MIT**, Tashkeela corpus: **GPL-2.0**; `abjadai/catt`: **Apache-2.0** | Not distributed |
 | **Arabic (`ar`)** | **Extended Quranic Treebank** (pinned commit `e791af7`) | Trains and tests the Arabic `syntax.bin` | Repository: **MIT**, data **CC BY 4.0**; built on the **Quranic Arabic Corpus** (Kais Dukes): **GNU GPL** | Approved by the maintainer 2026-12-25. **Open question:** the corpus file says it may not be changed, so it is unclear whether the treebank's authors could relicense it. Only model weights and a filter of hashed word pairs are distributed |
 | **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
 | **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
@@ -911,7 +920,7 @@ Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating
 | **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
 | **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
 | **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with vowels and links, takes about 8.6 ms on an M1 Pro) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with links, without the vowels of §4.5) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
 

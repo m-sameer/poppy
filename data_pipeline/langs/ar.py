@@ -44,7 +44,7 @@ from data_pipeline.common.unimorph_map import (
 )
 from data_pipeline.syntax.quranic import SPEC as QURANIC_TREEBANK
 from data_pipeline.syntax.stage import stage_syntax
-from data_pipeline.vocalize.datasets import SPLITS as VOWELLED_TEXTS
+from data_pipeline.vocalize.datasets import ICHKIL
 
 PACK_VERSION = "0.1.0"
 VOCALIZE_DIR = Path(__file__).resolve().parents[1] / "vocalize" / "models" / "ar"
@@ -107,8 +107,8 @@ AR_DATASETS = [
             "https://raw.githubusercontent.com/gaoypChina/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
         ),
     ),
-    # Trained the committed vowelling model (data_pipeline/vocalize/); recorded for its licence.
-    VOWELLED_TEXTS["train"],
+    # The committed vowelling model (data_pipeline/vocalize/) is made from it.
+    ICHKIL,
     # Trained the committed sentence-link parser (data_pipeline/syntax/); recorded likewise.
     QURANIC_TREEBANK,
     # Its Arabic translations decide which meaning comes first (common/gloss_order.py).

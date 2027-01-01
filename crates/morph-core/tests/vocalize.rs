@@ -10,7 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 fn analyze(text: &str) -> SentenceAnalysisResponse {
     let packs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs");
     let engine = Engine::open(&packs).expect("packs must be built");
-    engine.analyze_sentence(text, None, 3).unwrap()
+    engine.analyze_sentence_with_vowels(text, None, 3).unwrap()
 }
 
 fn vowelled(text: &str) -> String {

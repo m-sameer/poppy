@@ -1,4 +1,4 @@
-"""Vowelled texts behind `vocalize.bin`: the Tashkeela benchmark of Fadel et al. (2019)."""
+"""The model behind `vocalize.bin`, and the vowelled texts that measure it."""
 
 from __future__ import annotations
 
@@ -27,6 +27,44 @@ SPLITS = {
     )
     for split, sha256 in _SHA256.items()
 }
+
+_CATT = "fa4ecd09be963a8b9620d5d41c219146cd8f7b52"
+# Modern news; the other splits are classical. Never compiled into a pack.
+SPLITS["wikinews"] = DatasetSpec(
+    id="wikinews-vowelled",
+    name="WikiNews diacritization test set",
+    lang="ar",
+    url=f"https://raw.githubusercontent.com/abjadai/catt/{_CATT}/benchmarking/all_models_WikiNews_data/WikiNews_data_gt.txt",
+    filename="wikinews/gt.txt",
+    license="Apache-2.0",
+    attribution="Darwish et al. 2017 (QCRI); copy from abjadai/catt",
+    pinned_ref=_CATT,
+    sha256="7639173c6e92365e9b0f623e813ecd793ca0dfc9c59c8480e64b0dcff6797711",
+)
+
+_ICHKIL = "ff8783fff6f6986929d8986983279d2f307d7bed"
+ICHKIL = DatasetSpec(
+    id="ichkil",
+    name="Ichkil v0.3.0 (Arabic vowelling model)",
+    lang="ar",
+    url=f"https://huggingface.co/ichkil/ichkil/resolve/{_ICHKIL}/model.onnx",
+    filename="ichkil/model.onnx",
+    license="MIT",
+    attribution="Maaouia BenHamed, ichkil/ichkil",
+    pinned_ref=_ICHKIL,
+    sha256="9779e1aca89cebc77a9b92037b7d700c422cdf6c3774d4883f4652f641f3f705",
+)
+ICHKIL_CONFIG = DatasetSpec(
+    id="ichkil-config",
+    name="Ichkil v0.3.0 vocabulary",
+    lang="ar",
+    url=f"https://huggingface.co/ichkil/ichkil/resolve/{_ICHKIL}/config.json",
+    filename="ichkil/config.json",
+    license="MIT",
+    attribution="Maaouia BenHamed, ichkil/ichkil",
+    pinned_ref=_ICHKIL,
+    sha256="3d2621240e612d86cc483edeb84340f681b626b52eb992435e61b43e2b26731d",
+)
 
 
 def text(split: str) -> Path:

@@ -8,7 +8,6 @@ use std::process::ExitCode;
 use morph_core::normalize::normalize_arabic;
 use morph_core::schema::{CandidateParse, Language, MorphemeType};
 use morph_core::tokenize::tokenize_sentence;
-use morph_core::vocalize::{candidates::regular_form, features};
 use morph_core::Engine;
 use serde::Deserialize;
 
@@ -67,7 +66,6 @@ fn main() -> ExitCode {
         "sarf" => cmd_sarf(&args[1..]),
         "dict" => cmd_dict(&args[1..]),
         "tokenize" => cmd_tokenize(&args[1..]),
-        "vowel-candidates" => cmd_vowel_candidates(&args[1..]),
         "golden" => cmd_golden(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
@@ -92,8 +90,7 @@ fn print_usage() {
          morph-cli sarf --packs <DIR> [--max <K>] <ARABIC WORD>\n  \
          morph-cli dict <list|inspect|import|lookup> [--library <DIR>] [--packs <DIR>] [--lang <CODE>] [ARG]\n  \
          morph-cli tokenize < <ONE SENTENCE PER LINE>\n  \
-         morph-cli vowel-candidates --packs <DIR> < <WORD [TAB KNOWN FORM]...>
-  morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
+         morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
 }
 
@@ -415,52 +412,6 @@ fn cmd_tokenize(args: &[String]) -> ExitCode {
     }
 }
 
-/// Read Arabic words from stdin and print, per word, the model inputs and every marked form
-/// the pack allows. A second tab-separated column lists forms seen in vowelled texts. Feeds
-/// `data_pipeline/vocalize/`.
-fn cmd_vowel_candidates(args: &[String]) -> ExitCode {
-    let packs_dir = match args {
-        [] => PathBuf::from("packs"),
-        [flag, value] if flag == "--packs" => PathBuf::from(value),
-        _ => {
-            print_usage();
-            return ExitCode::from(2);
-        }
-    };
-    let run = || -> Result<(), Box<dyn std::error::Error>> {
-        let engine = Engine::open(&packs_dir)?;
-        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
-        for line in std::io::stdin().lines() {
-            let line = line?;
-            let mut cells = line.split('\t');
-            let word = cells.next().unwrap_or_default();
-            let found = engine.vocalization_candidates(word)?;
-            let mut forms: Vec<_> = found
-                .iter()
-                .map(|c| serde_json::json!([c.marked, features::form_features(c), c.parse.score]))
-                .collect();
-            for attested in cells.map(regular_form) {
-                let row = features::attested_features(&attested);
-                forms.push(serde_json::json!([attested, row, 0.0]));
-            }
-            let row = serde_json::json!({
-                "word": features::word_features(word),
-                "classes": features::class_features(&found),
-                "forms": forms,
-            });
-            writeln!(out, "{row}")?;
-        }
-        Ok(out.flush()?)
-    };
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            eprintln!("vowel-candidates failed: {err}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
 fn cmd_sentence(args: &[String]) -> ExitCode {
     let mut packs_dir = PathBuf::from("packs");
     let mut lang_hint: Option<Language> = None;
@@ -509,7 +460,7 @@ fn cmd_sentence(args: &[String]) -> ExitCode {
         }
     };
 
-    let resp = match engine.analyze_sentence(&sentence, lang_hint, max_parses) {
+    let resp = match engine.analyze_sentence_with_vowels(&sentence, lang_hint, max_parses) {
         Ok(r) => r,
         Err(err) => {
             eprintln!("Sentence analysis error: {err}");
@@ -782,7 +733,8 @@ fn cmd_golden(args: &[String]) -> ExitCode {
         total += 1;
         let lang = Language::parse_code(&case.language);
         if case.query_type.as_deref() == Some("sentence") {
-            let tokens = match engine.analyze_sentence(&case.surface, lang, max_parses) {
+            let tokens = match engine.analyze_sentence_with_vowels(&case.surface, lang, max_parses)
+            {
                 Ok(r) => r.tokens,
                 Err(err) => {
                     eprintln!("[FAIL] {} ({}): engine error: {err}", case.id, case.surface);
