@@ -73,6 +73,17 @@ android {
     }
 }
 
+// The app carries the packs it was built with. Copied on every build: the engine refuses packs
+// of another version, and a copy left from an earlier build would be unpacked over a newer one.
+val bundlePacks by tasks.registering(Sync::class) {
+    from(rootProject.projectDir.parentFile.parentFile.resolve("packs")) {
+        include("*.pack/**")
+    }
+    into(layout.projectDirectory.dir("src/main/assets/packs"))
+    includeEmptyDirs = false
+}
+tasks.named("preBuild") { dependsOn(bundlePacks) }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
