@@ -32,6 +32,9 @@ public final class DictionariesModel: ObservableObject {
     @Published public var errorMessage: String?
     @Published public var pendingLanguagePrompt: (url: URL, preview: DictPreview)?
 
+    /// Called when other dictionaries are to be shown than before.
+    public var onSelectionChange: (() -> Void)?
+
     private let store: any DictionaryLibraryStore
     private let downloader: any DictionaryDownloading
     private var currentTask: Task<Void, Never>?
@@ -66,10 +69,25 @@ public final class DictionariesModel: ObservableObject {
     public func toggleEnabled(_ dict: DictionaryInfo, on: Bool) {
         do {
             try store.setEnabled(id: dict.id, on: on)
-            refresh()
         } catch {
             errorMessage = "\(dict.meta.title): \(error.localizedDescription)"
         }
+        refresh()
+        onSelectionChange?()
+    }
+
+    /// Shows or hides every installed dictionary of one language.
+    public func setAll(_ language: Language, on: Bool) {
+        for dict in installed where dict.meta.language == language && dict.enabled != on {
+            do {
+                try store.setEnabled(id: dict.id, on: on)
+            } catch {
+                errorMessage = "\(dict.meta.title): \(error.localizedDescription)"
+                break
+            }
+        }
+        refresh()
+        onSelectionChange?()
     }
 
     public func move(from source: IndexSet, to destination: Int) {

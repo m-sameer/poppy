@@ -70,7 +70,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             self?.openQuickGuide()
         }
         popupViewModel.onOpenSettings = { [weak self] in
-            self?.openSettingsWindow()
+            Task { @MainActor in self?.openSettingsWindow() }
         }
 
         let hosting = NSHostingView(rootView: PopupContentView(viewModel: popupViewModel, settings: settings))
@@ -440,6 +440,21 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         }
     }
 
+    /// One model for Settings and the Dictionaries window, so they always agree.
+    @MainActor
+    private func sharedDictionariesModel() -> DictionariesModel? {
+        if let dictionariesModel {
+            dictionariesModel.refresh()
+            return dictionariesModel
+        }
+        guard let lib = dictionaryLibrary ?? (try? DictionaryLibraryBridge()) else { return nil }
+        dictionaryLibrary = lib
+        let model = DictionariesModel(store: lib)
+        model.onSelectionChange = { [weak self] in self?.popupViewModel.refreshDictionaries() }
+        dictionariesModel = model
+        return model
+    }
+
     @MainActor
     @objc private func openDictionariesWindow() {
         if let existing = dictionariesWindow {
@@ -448,10 +463,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             NSApp.activate(ignoringOtherApps: true)
             return
         }
-        guard let lib = dictionaryLibrary ?? (try? DictionaryLibraryBridge()) else { return }
-        self.dictionaryLibrary = lib
-        let model = dictionariesModel ?? DictionariesModel(store: lib)
-        self.dictionariesModel = model
+        guard let model = sharedDictionariesModel() else { return }
         let hosting = NSHostingView(rootView: DictionariesView(model: model))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
@@ -468,8 +480,15 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         dictionariesWindow = window
     }
 
+    @MainActor
     @objc private func openSettingsWindow() {
-        let view = SettingsView(settings: settings)
+        let view = SettingsView(
+            settings: settings,
+            dictionaries: sharedDictionariesModel(),
+            openDictionaries: { [weak self] in
+                Task { @MainActor in self?.openDictionariesWindow() }
+            }
+        )
         let hosting = NSHostingView(rootView: view)
         if let existing = settingsWindow {
             existing.contentView = hosting

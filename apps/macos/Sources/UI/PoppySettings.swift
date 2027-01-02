@@ -214,9 +214,17 @@ public final class PoppySettings: ObservableObject {
 public struct SettingsView: View {
     @ObservedObject public var settings: PoppySettings
     @ObservedObject private var modelManager = ModelDownloadManager.shared
+    private let dictionaries: DictionariesModel?
+    private let openDictionaries: () -> Void
 
-    public init(settings: PoppySettings) {
+    public init(
+        settings: PoppySettings,
+        dictionaries: DictionariesModel? = nil,
+        openDictionaries: @escaping () -> Void = {}
+    ) {
         self.settings = settings
+        self.dictionaries = dictionaries
+        self.openDictionaries = openDictionaries
     }
 
     public var body: some View {
@@ -256,6 +264,10 @@ public struct SettingsView: View {
                         }
                     }
                     .padding(6)
+                }
+
+                if let dictionaries {
+                    DictionaryChoice(model: dictionaries, openDictionaries: openDictionaries)
                 }
 
                 GroupBox("Display & Arabic Typography") {
@@ -511,5 +523,88 @@ public struct SettingsView: View {
         .frame(width: 500, height: 600)
         .background(ReadingColor.page)
         .tint(ReadingColor.link)
+    }
+}
+
+/// Which installed dictionaries appear under a word.
+struct DictionaryChoice: View {
+    @ObservedObject var model: DictionariesModel
+    let openDictionaries: () -> Void
+
+    var body: some View {
+        GroupBox("Dictionaries") {
+            VStack(alignment: .leading, spacing: 10) {
+                if model.installed.isEmpty {
+                    Text("None installed yet.")
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Only the ones you tick appear under a word. The others stay installed.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach([Language.ar, .de, .fa], id: \.self) { language in
+                                let listed = model.installed.filter { $0.meta.language == language }
+                                if !listed.isEmpty {
+                                    header(language, listed)
+                                    ForEach(listed, id: \.id) { dictionary in
+                                        row(dictionary)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 260)
+                    .background(ReadingColor.page)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ReadingColor.rule))
+                }
+                if let error = model.errorMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(ReadingColor.warning.ink)
+                }
+                Button("Add, order or remove…", action: openDictionaries)
+                    .controlSize(.small)
+            }
+            .padding(6)
+        }
+    }
+
+    private func header(_ language: Language, _ listed: [DictionaryInfo]) -> some View {
+        let name = BiDiFormatting.languageDisplayName(language)
+        let shown = listed.filter(\.enabled).count
+        return HStack {
+            Text("\(name): \(shown) of \(listed.count) shown")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            Button("All") { model.setAll(language, on: true) }
+                .disabled(shown == listed.count)
+                .accessibilityLabel("Show all \(name) dictionaries")
+            Button("None") { model.setAll(language, on: false) }
+                .disabled(shown == 0)
+                .accessibilityLabel("Hide all \(name) dictionaries")
+        }
+        .controlSize(.small)
+        .padding(.top, 2)
+    }
+
+    private func row(_ dictionary: DictionaryInfo) -> some View {
+        Toggle(isOn: Binding(
+            get: { dictionary.enabled },
+            set: { model.toggleEnabled(dictionary, on: $0) }
+        )) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(dictionary.meta.title)
+                if let author = dictionary.meta.author, !author.isEmpty {
+                    Text(author)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .toggleStyle(.checkbox)
     }
 }

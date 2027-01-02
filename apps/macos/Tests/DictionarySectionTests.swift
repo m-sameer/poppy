@@ -67,6 +67,51 @@ final class DictionarySectionTests: XCTestCase {
         XCTAssertEqual(DictionarySection.isolatedRunText(plain), "book")
     }
 
+    private func run(_ text: String, studied: Bool = false) -> DictRun {
+        DictRun(text: text, style: .plain, studied: studied)
+    }
+
+    func testArabicInsideEnglishIsCutOutAndIsolated() {
+        let found = DictionaryText.pieces([run("the word كِتَابٌ كَبِيرٌ, a book")])
+        XCTAssertEqual(found.map(\.text), ["the word ", "\u{2068}كِتَابٌ كَبِيرٌ\u{2069}", ", a book"])
+        XCTAssertEqual(found.map(\.arabic), [false, true, false])
+    }
+
+    func testArabicParagraphIsOneRightToLeftUnit() {
+        let text = "الحقّة: [في الانكليزية] camel وهي الناقة (١)."
+        XCTAssertTrue(DictionaryText.isArabic([run(text)]))
+        XCTAssertFalse(DictionaryText.isArabic([run("Asked pardon, غَفَرَ")]))
+        let joined = DictionaryText.pieces([run(text)]).map(\.text).joined()
+        XCTAssertEqual(joined, "\u{2068}\u{200F}\(text)\u{2069}")
+    }
+
+    func testLongArticlesOpenWithTheirBeginning() {
+        func blocks(_ count: Int) -> [DictBlock] {
+            (0..<count).map { _ in DictBlock(kind: .sense, number: nil, runs: [run(String(repeating: "ك", count: 500))]) }
+        }
+        XCTAssertEqual(DictionarySection.openingBlocks(blocks(40)), 6)
+        XCTAssertEqual(DictionarySection.openingBlocks(blocks(8)), 8)
+        XCTAssertEqual(DictionarySection.openingBlocks([]), 0)
+    }
+
+    @MainActor
+    func testHidingAllOfOneLanguageLeavesTheOthers() {
+        let store = SelectionStore(items: [info("lisan", .ar), info("taj", .ar), info("freedict", .de)])
+        let model = DictionariesModel(store: store, catalogue: [])
+        var changes = 0
+        model.onSelectionChange = { changes += 1 }
+        model.setAll(.ar, on: false)
+        XCTAssertEqual(model.installed.filter(\.enabled).map(\.id), ["freedict"])
+        model.toggleEnabled(model.installed[1], on: true)
+        XCTAssertEqual(model.installed.filter(\.enabled).map(\.id), ["taj", "freedict"])
+        XCTAssertEqual(changes, 2)
+    }
+
+    private func info(_ id: String, _ language: Language) -> DictionaryInfo {
+        let meta = DictionaryMeta(title: id, language: language, edition: nil, author: nil, license: nil, url: nil, format: "test")
+        return DictionaryInfo(id: id, meta: meta, entryCount: 1, sizeBytes: 1, enabled: true)
+    }
+
     @MainActor
     func testLateAnswerForAnEarlierWordIsDroppedAndChangingReadingLooksUpAgain() async throws {
         let vm = PopupViewModel()
@@ -99,5 +144,28 @@ final class DictionarySectionTests: XCTestCase {
         XCTAssertEqual(lookupCount, 2)
         XCTAssertEqual(vm.dictionaryResults.count, 1)
         XCTAssertEqual(vm.dictionaryResults[0].dictionary.meta.title, "FastNew")
+    }
+}
+
+private final class SelectionStore: DictionaryLibraryStore, @unchecked Sendable {
+    private var items: [DictionaryInfo]
+    init(items: [DictionaryInfo]) { self.items = items }
+    func list() -> [DictionaryInfo] { items }
+    func damaged() -> [DamagedDictionary] { [] }
+    func setEnabled(id: String, on: Bool) throws {
+        items = items.map { item in
+            var item = item
+            if item.id == id { item.enabled = on }
+            return item
+        }
+    }
+    func setOrder(ids: [String]) throws {}
+    func remove(id: String) throws {}
+    func inspect(path: URL) throws -> DictPreview { throw CancellationError() }
+    func importFile(path: URL, language: Language?, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
+        throw CancellationError()
+    }
+    func importCatalogueItem(itemId: String, downloadedDir: URL, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
+        throw CancellationError()
     }
 }
