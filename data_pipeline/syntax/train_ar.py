@@ -161,9 +161,10 @@ def main() -> int:
     for epoch in range(1, EPOCHS + 1):
         off, rel = run_epoch(model, train_split, batches(train_split.pad_len), arch, BATCH, opt)
         schedule.step()
-        note = (
-            "dev UAS %.2f LAS %.2f" % evaluate(model, dev_splits[0], arch, 64)[:2] if tune else ""
-        )
+        note = ""
+        if tune:
+            uas, las, _ = evaluate(model, dev_splits[0], arch, 64)
+            note = f"dev UAS {uas:.2f} LAS {las:.2f}"
         print(f"[train] epoch {epoch:2d}: off={off:.4f} rel={rel:.4f} {note}", flush=True)
     scores = [evaluate(model, split, arch, 64) for split in dev_splits]
     for name, (uas, las, _) in zip(("all", "vowelled", "plain"), scores):

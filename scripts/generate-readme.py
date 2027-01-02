@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from readme_gen import check_readme_sync, generate_full_readme
+from readme_gen import check_readme_sync, generate_full_readme  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:

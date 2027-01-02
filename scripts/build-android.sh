@@ -68,7 +68,7 @@ fi
 
 echo "==> Checking Rust Android targets"
 for target in "${ANDROID_TARGETS[@]}"; do
-  if ! rustup target list --installed | grep -qx "$target"; then
+  if ! grep -qx "$target" <<<"$(rustup target list --installed)"; then
     echo "Installing missing rustup target: $target"
     rustup target add "$target"
   fi

@@ -246,7 +246,6 @@ def build_features(s: ConlluSentence, arch: dict[str, int], char_w: np.ndarray) 
 
 def _flat_state_dict(model, arch: dict[str, float]) -> dict[str, list[float]]:
     """Canonical per-tensor flattening of a FastParser (train.py) state dict."""
-    h = int(arch["hidden"])
     sd = model.state_dict()
     # torch 2.x stores the two LSTM directions as separate parameters
     # (weight_*_l0 / weight_*_l0_reverse), one (4h, .) block each.
@@ -433,7 +432,7 @@ def main() -> int:
 
         gsd = read_conllu(str(cache / "de_gsd-ud-dev.conllu"))
         ws_dev = with_engine_features([word_only(s) for s in gsd], "de")
-    label_idx = {l: i for i, l in enumerate(label_table)}
+    label_idx = {label: i for i, label in enumerate(label_table)}
     dev = T.precompute_split(ws_dev, label_idx, arch)
     model = T.FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float()
     model.load_state_dict(ckpt["state_dict"])

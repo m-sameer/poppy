@@ -484,8 +484,8 @@ def main() -> int:
     ws_dev = with_engine_features(ws_dev, "de")
     labels = {t.dep for s in ws_train for t in s.tokens}
     labels.add("root")
-    label_table = ["root"] + sorted(l for l in labels if l != "root")
-    label_idx = {l: i for i, l in enumerate(label_table)}
+    label_table = ["root"] + sorted(label for label in labels if label != "root")
+    label_idx = {label: i for i, label in enumerate(label_table)}
     print(
         f"[train] de: {len(ws_train)} train (GSD+HDT) / {len(ws_dev)} dev (GSD) sentences, "
         f"{len(label_table)} labels, arch={arch}"

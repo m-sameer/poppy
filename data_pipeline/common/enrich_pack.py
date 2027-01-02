@@ -177,7 +177,6 @@ def enrich_pack(
     counts = {
         table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables
     }
-    meta = dict(conn.execute("SELECT key, value FROM pack_meta").fetchall())
     conn.close()
 
     # Refresh manifest.json SHA-256 checksums, size bytes, and schema_version.

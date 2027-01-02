@@ -383,7 +383,7 @@ def main() -> int:
     )
     if "irab:other" not in labels:
         labels.append("irab:other")
-    label_to_id = {l: i for i, l in enumerate(labels)}
+    label_to_id = {label: i for i, label in enumerate(labels)}
 
     train_items: list[dict] = []
     for s in q_train_v:

@@ -162,9 +162,6 @@ def main(out_dir: Path) -> int:
         parses_out.append([{"head": int(h), "relation": r} for h, r in parse])
         H = pars.encode(X)
         tn = X.shape[0]
-        A = H @ pars.head_W
-        P = H @ pars.head_u
-        Q = H @ pars.head_v
         debug_out.append(
             {
                 "H": H.tolist(),

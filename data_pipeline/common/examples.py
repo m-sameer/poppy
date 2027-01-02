@@ -147,7 +147,7 @@ def extract_examples_for_entry(
     candidates.sort(key=lambda item: item[0])
     seen_texts: set[str] = set()
     results: list[tuple[int, str, bytes, bytes | None, str | None]] = []
-    for priority, kind, text, translation, attribution in candidates:
+    for _priority, kind, text, translation, attribution in candidates:
         if text in seen_texts:
             continue
         seen_texts.add(text)

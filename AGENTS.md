@@ -51,6 +51,7 @@ All coding agents (and human contributors) working in the **Poppy** repository M
 
 Before declaring any task or roadmap phase complete, you MUST run and report the exact output of all applicable checks:
 
+- **Every change:** `pre-commit run --all-files` (formatters and linters). Commit messages follow Conventional Commits (`CONTRIBUTING.md`).
 - **Python ETL changes:**
   - `python -m data_pipeline.build_pack --lang <lang>`
   - `python -m data_pipeline.common.verify_pack packs/<lang>.pack`

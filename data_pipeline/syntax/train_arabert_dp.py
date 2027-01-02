@@ -149,7 +149,7 @@ def load_shormani_gold() -> tuple[list[DpInstance], list[DpInstance], list[DpIns
 
     rng = random.Random(SEED)
     train, val, test = [], [], []
-    for lbl, items in by_class.items():
+    for items in by_class.values():
         items = list(items)
         rng.shuffle(items)
         n = len(items)
@@ -273,7 +273,7 @@ def extract_pud_dp_instances() -> tuple[list[DpInstance], list[DpInstance]]:
     MOD_RELS = {"amod", "nmod", "acl", "appos", "obl", "advcl", "ccomp", "xcomp"}
 
     instances: list[DpInstance] = []
-    for sent_idx, (text, words) in enumerate(parsed):
+    for text, words in parsed:
         n = len(words)
         seen_pairs: set[tuple[int, int]] = set()
         for i in range(n):

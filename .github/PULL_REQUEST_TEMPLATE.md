@@ -4,6 +4,7 @@
 
 ## Checklist
 
+- [ ] **Style**: `pre-commit run --all-files` passes, and the title follows [Conventional Commits](../CONTRIBUTING.md#commit-messages--pull-requests).
 - [ ] **Linguistic Integrity**: No hardcoded word-to-parse lookup tables or regex hacks; all parses derive from compiled pack data.
 - [ ] **Immutable Oracle**: `tests/golden_tests.json` was not weakened or edited without explicit justification.
 - [ ] **Pack Size & Licensing** _(if ETL changed)_: Every affected pack passes `python3 -m data_pipeline.common.verify_pack`, and uses only open-source datasets.

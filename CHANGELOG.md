@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **New logo**: a poppy whose lower petals are an open book.
 - Arabic in dictionary entries is set in Amiri and reads from the right. Long articles open with their beginning.
 - **Arabic vowels come from Ichkil**, a model by Maaouia BenHamed. On classical texts 4.6% of words have a wrong vowel (was 7.8%), on modern news 10.6% (was 26.9%). Names and other words missing from the dictionary are vowelled too. It works offline, on every platform, and the Arabic pack is 1 MB smaller.
 - The apps no longer alter the vowels the engine chose, which had been making them worse.

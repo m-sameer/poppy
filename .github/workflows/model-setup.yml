@@ -38,7 +38,9 @@ jobs:
         id: model
         run: |
           eval "$(python3 scripts/model-router.py --task ${{ inputs.task_type }} --output env)"
-          echo "model_id=$MODEL_ID" >> $GITHUB_OUTPUT
-          echo "model_variant=$MODEL_VARIANT" >> $GITHUB_OUTPUT
-          echo "model_tier=$MODEL_TIER" >> $GITHUB_OUTPUT
+          {
+            echo "model_id=$MODEL_ID"
+            echo "model_variant=$MODEL_VARIANT"
+            echo "model_tier=$MODEL_TIER"
+          } >> "$GITHUB_OUTPUT"
           echo "Selected model: $MODEL_ID (variant: $MODEL_VARIANT, tier: $MODEL_TIER)"

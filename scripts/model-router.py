@@ -83,7 +83,6 @@ def list_tasks(config: dict) -> list:
 def list_models(config: dict) -> list:
     """List all configured models."""
     models = config.get("models", {})
-    provider = config.get("provider", {}).get("default", "academiccloud")
 
     result = []
     for tier, model_config in models.items():

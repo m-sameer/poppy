@@ -26,7 +26,7 @@ STAGE_DIR="$REPO_ROOT/target/macos-xcframework-stage"
 
 echo "==> Checking Rust macOS targets"
 for target in "${TARGETS[@]}"; do
-  if ! rustup target list --installed | grep -qx "$target"; then
+  if ! grep -qx "$target" <<<"$(rustup target list --installed)"; then
     echo "Installing missing rustup target: $target"
     rustup target add "$target"
   fi
