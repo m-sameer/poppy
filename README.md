@@ -45,7 +45,7 @@ Supports **Arabic** (`ar`), **German** (`de`), and **Persian** (`fa`).
 - **Linguistic Analysis** — German recursive compounds (*Fugenlaute*) and separable verbs; Arabic non-concatenative roots/patterns, *Ṣarf* & classical dictionaries, and DP ambiguity resolution ([arXiv:2610.02529](https://arxiv.org/abs/2610.02529)); Persian `ZWNJ` restoration, clitics, *ezafe*, and light verbs.
 - **Progressive Morphosyntactic UI** — Three-tier disclosure (overview → interactive morpheme inspector → paradigms & details), Leipzig/UD or plain-language labels, and strict Unicode BiDi isolation (`U+2068`/`U+2069`).
 - **Arabic Typography & Audio** — Bundled [Tashkeel Kitab](https://github.com/ieasybooks/tashkeel-kitab) (`ccmp`/`ss01`/`ss02` + `COLR`/`CPAL` palettes) alongside Amiri, on-demand [Bayan Arabic TTS](https://github.com/Amawawdeh/bayan-arabic-tts), and offline system TTS for German and Persian.
-- **External Dictionaries** — Import Yomitan v3, StarDict, TEI, or WordNet files—or download SHA-512-verified open dictionaries (Lane, FreeDict)—queried automatically via Poppy's base form and Arabic root.
+- **External Dictionaries** — Import Yomitan v3, StarDict, TEI, or WordNet files—or download SHA-512-verified open dictionaries (Lane, Salmoné, Lisān al-ʿArab, Tāj al-ʿArūs and 42 more classical works, FreeDict)—queried automatically via Poppy's base form and Arabic root.
 - **On-Device Translation & Context AI** — Offline sentence translation (Apple Translation / Opus-MT / ML Kit), fast `E5-Small` sense ranking, grounded local SLM, and optional BYOK LLM explanations (Keychain / Keystore).
 
 ## Examples

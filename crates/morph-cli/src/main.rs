@@ -88,7 +88,7 @@ fn print_usage() {
          morph-cli root --packs <DIR> <ARABIC ROOT, e.g. ك-ت-ب>\n  \
          morph-cli syntax-features --packs <DIR> --lang <CODE> < <TAB-SEPARATED SENTENCES>\n  \
          morph-cli sarf --packs <DIR> [--max <K>] <ARABIC WORD>\n  \
-         morph-cli dict <list|inspect|import|lookup> [--library <DIR>] [--packs <DIR>] [--lang <CODE>] [ARG]\n  \
+         morph-cli dict <list|inspect|import|install|lookup> [--library <DIR>] [--packs <DIR>] [--lang <CODE>] [ARG]\n  \
          morph-cli tokenize < <ONE SENTENCE PER LINE>\n  \
          morph-cli golden --packs <DIR> --oracle <GOLDEN_JSON> --langs <de,ar,...> [--max <K>]"
     );
@@ -189,6 +189,27 @@ fn cmd_dict(args: &[String]) -> ExitCode {
                 }
                 Err(e) => {
                     eprintln!("dict import failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "install" => {
+            let [id, folder] = positional.as_slice() else {
+                eprintln!(
+                    "dict install requires <CATALOGUE ID> <FOLDER WITH THE DOWNLOADED FILES>"
+                );
+                return ExitCode::from(2);
+            };
+            match lib.import_catalogue_item(id, &PathBuf::from(folder), &NoopProgress) {
+                Ok(info) => {
+                    println!(
+                        "Installed {}: {} entries",
+                        info.meta.title, info.entry_count
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("dict install failed: {e}");
                     ExitCode::FAILURE
                 }
             }

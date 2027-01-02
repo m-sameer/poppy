@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **45 more Arabic dictionaries to download on the Mac**: Lisān al-ʿArab, Tāj al-ʿArūs, al-Qāmūs al-Muḥīṭ, Kitāb al-ʿAyn, Tahdhīb al-Lugha, al-Muḥkam, Shams al-ʿUlūm, dictionaries of Hadith, law, technical terms and places, and Salmoné's Arabic-English dictionary. Each opens at the word or its root.
+
 ### Changed
 - **Arabic vowels come from Ichkil**, a model by Maaouia BenHamed. On classical texts 4.6% of words have a wrong vowel (was 7.8%), on modern news 10.6% (was 26.9%). Names and other words missing from the dictionary are vowelled too. It works offline, on every platform, and the Arabic pack is 1 MB smaller.
 - The apps no longer alter the vowels the engine chose, which had been making them worse.

@@ -22,6 +22,8 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 | Arabic (`ar`) | Ichkil v0.3.0 (vowelling model, weights converted to int8) | MIT | Maaouia BenHamed (`ichkil/ichkil`) |
 | Arabic (`ar`) | Extended Quranic Treebank (trains the sentence links) | MIT / CC BY 4.0 as published; derived from the Quranic Arabic Corpus, GNU GPL | Treebank authors; Quranic Arabic Corpus by Kais Dukes (`corpus.quran.com`) |
 | Arabic (`ar`) | Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān | Public domain texts; digital copy GPL-3.0 | Ibn Fāris, al-Jawharī, al-Rāghib al-Iṣfahānī; copy from `wizsk/arabic_lexicons` |
+| Arabic (`ar`), optional downloads | 44 classical dictionaries from the Shamela library | Public domain texts; dataset MIT | Authors listed in `data_pipeline/lexica/books.py`; `AuthenticIlm/Shamela4_Full_DB`, `shamela.ws` |
+| Arabic (`ar`), optional download | Salmoné, *An Advanced Learner's Arabic-English Dictionary* | CC BY-SA 3.0 US | Perseus Digital Library, Tufts University; `alpheios-project/sal` |
 | Persian (`fa`) | Hazm (`verbs.dat`, `words.dat`) | MIT | Roshan Research / Sobhe (`roshan-research/hazm`) |
 | Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |
 | Persian (`fa`) | UniMorph `fas` | CC BY-SA 3.0 | UniMorph Project (`unimorph/fas`) |
