@@ -102,6 +102,7 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 | `chore`, `revert`   | upkeep such as releases; undoing a commit    |
 
 - The scope is optional: a language (`ar`, `de`, `fa`), a part (`core`, `etl`, `cli`, `uniffi`, `macos`, `ios`, `android`, `ui`) or `deps`.
+- The types decide the next version number; see [`SPEC.md §13`](SPEC.md#13-versions--releases).
 - Mark a breaking change with `!` and explain it in the text: `feat(ar)!: vowel Arabic with Ichkil`.
 - Keep a pull request to one feature, bug fix or language improvement.
 - All contributions are licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, see `LICENSE`).

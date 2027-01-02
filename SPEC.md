@@ -1122,3 +1122,54 @@ The notice "more than half of the links marked like this were wrong" depends on 
    - **Choosing** (maintainer request, 2027-01-02): Settings lists the installed dictionaries by language with a tick for each, and All and None. Unticked ones stay installed but are not searched.
    - **Typography** (maintainer choice, 2027-01-02): Arabic in entries is always set in Amiri, also when sentences use Tashkeel Kitab, because these texts bring their own vowels. Arabic paragraphs run from the right and carry no numbers of ours. Long articles open with their first 2,500 letters and "Show the rest".
    - Not offered: Steingass and Platts (Chicago's texts are CC BY-NC-ND; the Alpheios copy of Steingass states no licence), Hans Wehr (in copyright), and Freytag, Kazimirski, Hava, Wahrmund and the French Dozy (no clean digital text found).
+
+## 13. Versions & Releases
+
+Written down on maintainer request, 2027-01-02. It records the practice since 0.1.0 and settles what was open.
+
+### 13.1 What Has a Version
+
+| What                                                | Pattern              | Example          | Changes when                                                                          |
+| :-------------------------------------------------- | :------------------- | :--------------- | :------------------------------------------------------------------------------------ |
+| Poppy (core, CLI, apps and language packs together) | `MAJOR.MINOR.PATCH`  | `0.5.0`          | each release, by §13.2                                                                |
+| Git tag and GitHub release of Poppy                 | `vMAJOR.MINOR.PATCH` | `v0.5.0`         | each release; an annotated tag on `main`                                              |
+| Build number (`versionCode`, `CFBundleVersion`)     | whole number         | `7`              | each release, by one; the same on all platforms; never reused                         |
+| Pack format (`schema_version`, `pack.rs`)           | `MAJOR.MINOR.PATCH`  | `1.2.0`          | the tables or files of a pack change; `LEGACY_SCHEMA_VERSIONS` lists what still opens |
+| Dictionary files                                    | `dictionaries-N`     | `dictionaries-1` | any file changes or is added, by §13.4                                                |
+
+`pack_version` in a pack is not compared by any program. Packs carry the version of the release they come with.
+
+### 13.2 Which Number Goes Up
+
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html), read from the commits since the last tag (`CONTRIBUTING.md`, Conventional Commits). The highest match decides:
+
+| Commits since the last tag                                       | While `0.x`     | From `1.0.0`    |
+| :--------------------------------------------------------------- | :-------------- | :-------------- |
+| any with `!` or `BREAKING CHANGE:`                               | `0.4.1 → 0.5.0` | `1.4.1 → 2.0.0` |
+| any `feat`                                                       | `0.4.1 → 0.5.0` | `1.4.1 → 1.5.0` |
+| any `fix` or `perf`                                              | `0.4.1 → 0.4.2` | `1.4.1 → 1.4.2` |
+| only `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` | no release      | no release      |
+
+Breaking means that something which worked stops working: a removed language or feature, a changed UniFFI signature, CLI option or JSON field, or a pack of the last release that no longer opens. `1.0.0` is declared by the maintainer, not reached by counting.
+
+A test version is `vMAJOR.MINOR.PATCH-rc.N`, marked as a pre-release on GitHub.
+
+### 13.3 Releasing Poppy
+
+1. On a branch, set the version and the build number in `Cargo.toml` (and `Cargo.lock`), `CITATION.cff`, `apps/android/app/build.gradle.kts`, `apps/macos/Resources/Info.plist` and the four `Info.plist` files of `apps/ios/Resources/`.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty `[Unreleased]`. Write `apps/android/fastlane/metadata/android/en-US/changelogs/<build number>.txt`.
+3. Run the checks of `AGENTS.md §5`. Commit as `chore: release X.Y.Z` and merge to `main` when CI is green.
+4. Tag that commit and push the tag: `git tag -a vX.Y.Z -m "Poppy X.Y.Z" && git push origin vX.Y.Z`. `release.yml` builds everything and publishes the release.
+5. Title the release `Poppy vX.Y.Z: <what is new, in a few words>` and use the changelog section as its text.
+6. Update the cask and the formula in the Homebrew tap (`m-sameer/homebrew-poppy`) to the new version and checksums.
+
+The release holds `<lang>.poppypack.zip` for every language, `Poppy-macos-universal.zip`, `Poppy-android-debug.apk` and `SHA256SUMS.txt`. These names never change, because the Android app fetches packs from `releases/latest/download/<name>`.
+
+A published version is final: its tag is not moved and its files are not replaced. A mistake is corrected by the next PATCH.
+
+### 13.4 Releasing Dictionary Files
+
+- The files built by `data_pipeline/lexica/` are published as a GitHub release of their own, `dictionaries-N`, because they change rarely and apart from the code. `catalogue.json` names the release and the SHA-512 sum of each file.
+- Publish with `gh release create dictionaries-N --latest=false`. It must never be the latest release, or the Android app finds no packs (§13.3).
+- The files of a published release are never replaced or removed: installed versions of Poppy still check them against their own catalogue. A correction is published as `dictionaries-N+1`, and only the entries that changed point to it.
+- Publish before the pull request that adds the catalogue entries is merged, so that no version offers a file that is missing.
