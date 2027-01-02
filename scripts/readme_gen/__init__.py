@@ -1,20 +1,14 @@
-"""README.md dynamic content generators for Poppy.
+"""Generators of the README.md blocks that cog fills in."""
 
-Import these functions from cog blocks in README.md to keep inline comments minimal.
-"""
-
-from .pack_stats import build_pack_stats_table
-from .licenses import build_licenses_table
-from .badges import build_badges, build_supported_langs
-from .performance import build_performance_table
-from .sync import check_readme_sync, generate_full_readme
+from readme_gen.badges import build_badges
+from readme_gen.sync import check_readme_sync, generate_full_readme
+from readme_gen.tables import build_dictionaries_table, build_licenses_table, build_packs_table
 
 __all__ = [
-    "build_pack_stats_table",
-    "build_licenses_table",
     "build_badges",
-    "build_supported_langs",
-    "build_performance_table",
+    "build_dictionaries_table",
+    "build_licenses_table",
+    "build_packs_table",
     "check_readme_sync",
     "generate_full_readme",
 ]

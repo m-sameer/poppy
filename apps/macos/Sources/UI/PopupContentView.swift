@@ -20,10 +20,6 @@ public final class PopupViewModel: ObservableObject {
     @Published public var sentenceSplits: [SentenceSplit] = []
     @Published public var sentenceArcs: [DependencyArc] = []
     @Published public var sentencePhrases: [Phrase] = []
-    @Published public var sentenceAmbiguities: [DpAmbiguityCandidate] = []
-    @Published public var dpResolutions: [ArabertDpResolution] = []
-    @Published public var dpAppliedToTreeCount: Int = 0
-    @Published public var pipelineStatusBadge: String? = nil
     @Published public var selectedTokenIndex: Int = 0
     @Published public var sentenceText: String = ""
     /// Set when the ribbon was attached for a multi-word selection: the
@@ -87,37 +83,33 @@ public final class PopupViewModel: ObservableObject {
     }
 
     public func present(_ response: AnalysisResponse) {
-        self.selectedParseIndex = 0
-        self.sentenceTokens = []
-        self.sentenceSplits = []
-        self.sentenceArcs = []
-        self.sentencePhrases = []
-        self.sentenceAmbiguities = []
-        self.dpResolutions = []
-        self.dpAppliedToTreeCount = 0
-        self.pipelineStatusBadge = nil
-        self.selectedTokenIndex = 0
-        self.sentenceText = ""
-        self.ribbonForced = false
-        self.sentenceLanguage = nil
-        self.sentenceError = nil
-        self.translationResult = nil
-        self.translationError = nil
-        self.isTranslating = false
-        self.byokResult = nil
-        self.byokError = nil
-        self.isFetchingByok = false
-        self.onDeviceMeaningResult = nil
-        self.onDeviceMeaningError = nil
-        self.isComputingLocalMeaning = false
-        self.bayanError = nil
-        self.bayanLastVowelled = nil
-        self.tab = .word
-        self.showSources = false
-        self.openArticle = nil
-        self.baseLanguageCandidates = response.languageCandidates
-        self.baseElapsedUs = response.elapsedUs
-        self.status = .loaded(response)
+        selectedParseIndex = 0
+        sentenceTokens = []
+        sentenceSplits = []
+        sentenceArcs = []
+        sentencePhrases = []
+        selectedTokenIndex = 0
+        sentenceText = ""
+        ribbonForced = false
+        sentenceLanguage = nil
+        sentenceError = nil
+        translationResult = nil
+        translationError = nil
+        isTranslating = false
+        byokResult = nil
+        byokError = nil
+        isFetchingByok = false
+        onDeviceMeaningResult = nil
+        onDeviceMeaningError = nil
+        isComputingLocalMeaning = false
+        bayanError = nil
+        bayanLastVowelled = nil
+        tab = .word
+        showSources = false
+        openArticle = nil
+        baseLanguageCandidates = response.languageCandidates
+        baseElapsedUs = response.elapsedUs
+        status = .loaded(response)
     }
 
     /// Attaches asynchronously fetched sentence tokens (ribbon) to the
@@ -133,7 +125,6 @@ public final class PopupViewModel: ObservableObject {
         sentenceTokens = sentence.tokens
         sentenceSplits = sentence.sentences
         sentencePhrases = sentence.phrases
-        sentenceAmbiguities = sentence.ambiguityCandidates
         sentenceArcs = DependencyArcs.build(
             tokens: sentence.tokens,
             sentences: sentence.sentences
@@ -181,57 +172,15 @@ public final class PopupViewModel: ObservableObject {
                     )
                 }.value
 
-                guard let self, self.sentenceText == text else { return }
-                self.sentenceTokens = output.tokens
-                self.sentenceArcs = output.arcs
-                self.dpResolutions = output.dpResolutions
-                self.dpAppliedToTreeCount = output.dpAppliedCount
-                self.pipelineStatusBadge = output.statusBadge
-                if self.selectedParseIndex == 0, self.sentenceTokens.indices.contains(self.selectedTokenIndex) {
-                    self.selectToken(at: self.selectedTokenIndex)
+                guard let self, sentenceText == text else { return }
+                sentenceTokens = output.tokens
+                sentenceArcs = output.arcs
+                if selectedParseIndex == 0, sentenceTokens.indices.contains(selectedTokenIndex) {
+                    selectToken(at: selectedTokenIndex)
                 } else {
-                    self.onResize?()
+                    onResize?()
                 }
             }
-        }
-    }
-
-    @MainActor
-    public func overrideDpAttachment(at index: Int, preferN1: Bool) {
-        guard dpResolutions.indices.contains(index) else { return }
-        let cur = dpResolutions[index]
-        let updated = ArabertDpResolution(
-            candidate: cur.candidate,
-            probN1: preferN1 ? max(cur.probN1, 0.99) : min(cur.probN1, 0.01),
-            probN2: preferN1 ? min(cur.probN2, 0.01) : max(cur.probN2, 0.99),
-            modelBacked: cur.modelBacked
-        )
-        dpResolutions[index] = updated
-        let text = sentenceText
-        let curTokens = sentenceTokens
-        let curSplits = sentenceSplits
-        let curArcs = sentenceArcs
-        let curCands = sentenceAmbiguities
-        let overrides = dpResolutions
-        let modelsRoot = ModelDownloadManager.shared.modelsRoot
-        Task { @MainActor [weak self] in
-            let output = await Task.detached(priority: .userInitiated) {
-                ArabicNeuroSymbolicPipeline.shared.run(
-                    sentenceText: text,
-                    tokens: curTokens,
-                    sentences: curSplits,
-                    baseArcs: curArcs,
-                    ambiguityCandidates: curCands,
-                    overrideResolutions: overrides,
-                    modelsRoot: modelsRoot
-                )
-            }.value
-            guard let self, self.sentenceText == text else { return }
-            self.sentenceTokens = output.tokens
-            self.sentenceArcs = output.arcs
-            self.dpAppliedToTreeCount = output.dpAppliedCount
-            self.pipelineStatusBadge = output.statusBadge
-            self.onResize?()
         }
     }
 
@@ -301,13 +250,13 @@ public final class PopupViewModel: ObservableObject {
             guard let self else { return }
             switch result {
             case .success(let vowelled):
-                self.bayanLastVowelled = vowelled
-                self.bayanSpeaking = false
-                self.onResize?()
+                bayanLastVowelled = vowelled
+                bayanSpeaking = false
+                onResize?()
             case .failure(let error):
-                self.bayanError = error.localizedDescription
-                self.bayanSpeaking = false
-                self.onResize?()
+                bayanError = error.localizedDescription
+                bayanSpeaking = false
+                onResize?()
             }
         }
     }
@@ -353,14 +302,14 @@ public final class PopupViewModel: ObservableObject {
                     modelsRoot: modelsRoot
                 )
                 guard let self else { return }
-                self.translationResult = result
-                self.isTranslating = false
-                self.onResize?()
+                translationResult = result
+                isTranslating = false
+                onResize?()
             } catch {
                 guard let self else { return }
-                self.translationError = error.localizedDescription
-                self.isTranslating = false
-                self.onResize?()
+                translationError = error.localizedDescription
+                isTranslating = false
+                onResize?()
             }
         }
     }
@@ -411,17 +360,17 @@ public final class PopupViewModel: ObservableObject {
                     )
                 }
                 guard let self else { return }
-                self.byokResult = result
+                byokResult = result
                 if let rec = result.recommendedReading, !rec.isEmpty {
-                    self.applySemanticReadingFeedback(rec)
+                    applySemanticReadingFeedback(rec)
                 }
-                self.isFetchingByok = false
-                self.onResize?()
+                isFetchingByok = false
+                onResize?()
             } catch {
                 guard let self else { return }
-                self.byokError = error.localizedDescription
-                self.isFetchingByok = false
-                self.onResize?()
+                byokError = error.localizedDescription
+                isFetchingByok = false
+                onResize?()
             }
         }
     }
@@ -456,16 +405,16 @@ public final class PopupViewModel: ObservableObject {
             guard let self else { return }
             switch res {
             case .success(let value):
-                self.onDeviceMeaningResult = value
+                onDeviceMeaningResult = value
                 if !value.recommendedReading.isEmpty {
-                    self.applySemanticReadingFeedback(value.recommendedReading)
+                    applySemanticReadingFeedback(value.recommendedReading)
                 }
-                self.isComputingLocalMeaning = false
-                self.onResize?()
+                isComputingLocalMeaning = false
+                onResize?()
             case .failure(let error):
-                self.onDeviceMeaningError = error.localizedDescription
-                self.isComputingLocalMeaning = false
-                self.onResize?()
+                onDeviceMeaningError = error.localizedDescription
+                isComputingLocalMeaning = false
+                onResize?()
             }
         }
     }
@@ -502,8 +451,6 @@ public final class PopupViewModel: ObservableObject {
         sentenceTokens = []
         sentenceArcs = []
         sentencePhrases = []
-        sentenceAmbiguities = []
-        dpResolutions = []
         selectedTokenIndex = 0
         sentenceText = ""
         ribbonForced = false
@@ -517,7 +464,7 @@ public final class PopupViewModel: ObservableObject {
         onDeviceMeaningError = nil
         bayanError = nil
         bayanLastVowelled = nil
-        self.status = .error(
+        status = .error(
             title: title,
             detail: detail,
             showAccessibilityAction: showAccessibilityAction
@@ -564,15 +511,15 @@ public final class PopupViewModel: ObservableObject {
         Task { @MainActor [weak self] in
             do {
                 let results = try await lookup(parse, surface)
-                guard let self, self.dictionaryLookupSeq == seq else { return }
-                self.dictionaryResults = results
-                self.dictionaryError = nil
-                self.onResize?()
+                guard let self, dictionaryLookupSeq == seq else { return }
+                dictionaryResults = results
+                dictionaryError = nil
+                onResize?()
             } catch {
-                guard let self, self.dictionaryLookupSeq == seq else { return }
-                self.dictionaryResults = []
-                self.dictionaryError = error.localizedDescription
-                self.onResize?()
+                guard let self, dictionaryLookupSeq == seq else { return }
+                dictionaryResults = []
+                dictionaryError = error.localizedDescription
+                onResize?()
             }
         }
     }
@@ -618,6 +565,7 @@ public struct PopupContentView: View {
         }
         .frame(width: 480, alignment: .topLeading)
         .background(ReadingColor.page)
+        .tint(ReadingColor.link)
     }
 
     @ViewBuilder
@@ -691,7 +639,7 @@ public struct PopupContentView: View {
         }
     }
 
-    // MARK: - Auxiliary Tools (Tashkeel Kitab, Bayan TTS, Translation, BYOK, Arabic DP)
+    // MARK: - Auxiliary Tools (Tashkeel Kitab, Bayan TTS, Translation, BYOK)
 
     @ViewBuilder
     private func auxiliaryToolsSection(for response: AnalysisResponse) -> some View {
@@ -995,107 +943,9 @@ public struct PopupContentView: View {
                 .background(ReadingColor.warning.tint)
                 .cornerRadius(6)
             }
-
-            // Arabic DP Syntactic Ambiguity card (arXiv:2610.02529)
-            if !viewModel.dpResolutions.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Arabic DP Ambiguity (arXiv:2610.02529)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(ReadingColor.quiet)
-                        Spacer()
-                        let modelBacked = viewModel.dpResolutions.first?.modelBacked ?? false
-                        Text(viewModel.pipelineStatusBadge ?? ((modelBacked ? "AraBERTv02 int8" : "Symbolic prior") + (viewModel.dpAppliedToTreeCount > 0 ? " · Tree updated" : "")))
-                            .font(.caption2.weight(.medium))
-                            .foregroundColor(modelBacked ? .green : ReadingColor.quiet)
-                    }
-
-                    ForEach(Array(viewModel.dpResolutions.enumerated()), id: \.offset) { idx, res in
-                        let c = res.candidate
-                        let n1Pct = Int((res.probN1 * 100).rounded())
-                        let n2Pct = 100 - n1Pct
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(constructionLabel(c.ambiguityType))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(ReadingColor.link)
-                                Spacer()
-                                Text(BiDiFormatting.isolate(c.modifierSurface))
-                                    .font(BiDiFormatting.surfaceFont(for: .ar, size: 15))
-                            }
-                            Button {
-                                viewModel.overrideDpAttachment(at: idx, preferN1: true)
-                            } label: {
-                                Text("• High (\(n1Pct)%): \(c.n1Interpretation)")
-                                    .font(.caption)
-                                    .foregroundColor(res.prefersN1 ? ReadingColor.text : ReadingColor.quiet)
-                                    .environment(\.layoutDirection, .leftToRight)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                            Button {
-                                viewModel.overrideDpAttachment(at: idx, preferN1: false)
-                            } label: {
-                                Text("• Low (\(n2Pct)%): \(c.n2Interpretation)")
-                                    .font(.caption)
-                                    .foregroundColor(!res.prefersN1 ? ReadingColor.text : ReadingColor.quiet)
-                                    .environment(\.layoutDirection, .leftToRight)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                            if !c.agreementFeatures.isEmpty {
-                                Text("Agree: \(c.agreementFeatures)")
-                                    .font(.caption2)
-                                    .foregroundColor(ReadingColor.quiet)
-                                    .environment(\.layoutDirection, .leftToRight)
-                            }
-                            GeometryReader { geo in
-                                HStack(spacing: 0) {
-                                    Rectangle()
-                                        .fill(ReadingColor.link)
-                                        .frame(width: geo.size.width * CGFloat(res.probN1))
-                                    Rectangle()
-                                        .fill(ReadingColor.outline.opacity(0.4))
-                                }
-                                .frame(height: 5)
-                                .cornerRadius(3)
-                            }
-                            .frame(height: 5)
-                        }
-                        .padding(8)
-                        .background(ReadingColor.panel)
-                        .cornerRadius(6)
-                    }
-
-                    if !(viewModel.dpResolutions.first?.modelBacked ?? false),
-                       modelManager.activeDownloads[.arabertDp] == nil
-                    {
-                        HStack {
-                            Text("Download AraBERTv02 (~130 MB) for neural disambiguation.")
-                                .font(.caption2)
-                                .foregroundColor(ReadingColor.quiet)
-                            Spacer()
-                            Button("Download") {
-                                Task { await modelManager.download(.arabertDp) }
-                            }
-                            .controlSize(.mini)
-                        }
-                    }
-                }
-            }
         }
         .padding(.horizontal, ReadingLayout.margin)
         .padding(.bottom, 12)
-    }
-
-    private func constructionLabel(_ kind: DpAmbiguityType) -> String {
-        switch kind {
-        case .constructState: return "Construct State (iḍāfa)"
-        case .coordinatedDp: return "Coordinated DP"
-        case .vpNpAttachment: return "VP / NP Attachment"
-        }
     }
 
     // MARK: - Header

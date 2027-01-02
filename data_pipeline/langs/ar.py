@@ -19,7 +19,7 @@ import math
 import re
 import shutil
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from data_pipeline.common.classical import add_classical_articles
@@ -31,20 +31,19 @@ from data_pipeline.common.download import (
     summarize_licenses,
 )
 from data_pipeline.common.fst_compile import compile_fst_map
-from data_pipeline.common.pack_io import write_pack_license_and_manifest
 from data_pipeline.common.gloss_order import GlossOrder
+from data_pipeline.common.pack_io import write_pack_license_and_manifest
 from data_pipeline.common.provenance import source_bits
 from data_pipeline.common.sarf import add_sarf
 from data_pipeline.common.schema_sql import finalize_db, init_db, write_pack_meta
 from data_pipeline.common.unimorph_map import (
     format_unimorph_tags,
     map_camel_features,
-    map_wiktionary_pos,
     normalize_unimorph_tags,
 )
 from data_pipeline.syntax.quranic import SPEC as QURANIC_TREEBANK
 from data_pipeline.syntax.stage import stage_syntax
-from data_pipeline.vocalize.datasets import SPLITS as VOWELLED_TEXTS
+from data_pipeline.vocalize.datasets import ICHKIL
 
 PACK_VERSION = "0.1.0"
 VOCALIZE_DIR = Path(__file__).resolve().parents[1] / "vocalize" / "models" / "ar"
@@ -95,15 +94,20 @@ AR_DATASETS = [
         id="classical-arabic",
         name="Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān",
         lang="ar",
-        url="https://raw.githubusercontent.com/wizsk/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+        # wizsk/arabic_lexicons was taken offline (December 2026); these forks hold the same commit.
+        url="https://raw.githubusercontent.com/hezqiel/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
         filename="arabic_lexicons_db.sqlite.zip",
         license="GPL-3.0",
         attribution="Public-domain texts by Ibn Fāris, al-Jawharī and al-Rāghib al-Iṣfahānī; digital copy from wizsk/arabic_lexicons",
         pinned_ref="c716f2230283cd0ce5d8ecd8f0ccee3015c10733",
         sha256="cea0a1f44a58198018dfac7c5e87c5c6f3d23b077d63148f275091a57a2dbd2d",
+        mirrors=(
+            "https://raw.githubusercontent.com/true-bilal/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+            "https://raw.githubusercontent.com/gaoypChina/arabic_lexicons/c716f2230283cd0ce5d8ecd8f0ccee3015c10733/assets/data/db/db.sqlite.zip",
+        ),
     ),
-    # Trained the committed vowelling model (data_pipeline/vocalize/); recorded for its licence.
-    VOWELLED_TEXTS["train"],
+    # The committed vowelling model (data_pipeline/vocalize/) is made from it.
+    ICHKIL,
     # Trained the committed sentence-link parser (data_pipeline/syntax/); recorded likewise.
     QURANIC_TREEBANK,
     # Its Arabic translations decide which meaning comes first (common/gloss_order.py).
@@ -128,7 +132,7 @@ AR_ALIF_MAP = str.maketrans(
         "\u0625": "\u0627",  # إ -> ا
         "\u0622": "\u0627",  # آ -> ا
         "\u0671": "\u0627",  # ٱ -> ا
-        "\u0649": "\u064A",  # ى -> ي
+        "\u0649": "\u064a",  # ى -> ي
     }
 )
 AR_WAZN_MAP = str.maketrans({"1": "ف", "2": "ع", "3": "ل", "4": "ل", "5": "ل", "\u0671": "\u0627"})
@@ -195,7 +199,11 @@ def _parse_affix_morphemes(kind: str, bw: str, gloss_raw: str) -> list[dict[str,
             gloss = tag.lower()
         tag_up = tag.upper()
         if kind == "prefix":
-            mtype = "Prefix" if any(k in tag_up for k in ("IV1", "IV2", "IV3", "IVPREF")) else "Proclitic"
+            mtype = (
+                "Prefix"
+                if any(k in tag_up for k in ("IV1", "IV2", "IV3", "IVPREF"))
+                else "Proclitic"
+            )
         else:
             mtype = (
                 "Enclitic"
@@ -272,7 +280,9 @@ def read_own_glosses(path: Path) -> dict[tuple[str, str], str]:
             feat = _parse_kv_fields(parts[2].split())
             lex = feat.get("lex", "").replace("\u0671", "\u0627")
             gloss = feat.get("gloss", "")
-            if gloss not in ("", "_", "na", "NONE") and normalize_arabic(parts[0]) == normalize_arabic(re.split("[-_]", lex)[0]):
+            if gloss not in ("", "_", "na", "NONE") and normalize_arabic(
+                parts[0]
+            ) == normalize_arabic(re.split("[-_]", lex)[0]):
                 own.setdefault((lex, feat.get("pos", "noun")), gloss)
     return own
 
@@ -281,7 +291,7 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     """Download datasets and compile packs/ar.pack/."""
     pack_dir = packs_root / "ar.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
-    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     downloaded: dict[str, DownloadedDataset] = {}
     for spec in AR_DATASETS:
@@ -461,7 +471,19 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                     if kaikki_hit and not camel_gloss:
                         mask |= bits["kaikki-ar"]
                     lemma_batch.append(
-                        (lid, lex, lex_unvoc, upos, gloss, root, pattern, log_freq, None, None, mask)
+                        (
+                            lid,
+                            lex,
+                            lex_unvoc,
+                            upos,
+                            gloss,
+                            root,
+                            pattern,
+                            log_freq,
+                            None,
+                            None,
+                            mask,
+                        )
                     )
 
                 if pos_raw == "adj_comp":
@@ -483,9 +505,7 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 sk = (surf_norm, lid, cid, tags_str)
                 if sk not in seen_stems:
                     seen_stems.add(sk)
-                    stem_batch.append(
-                        (surf_norm, voc, lid, cid, pattern, tags_str, is_broken, 0.0)
-                    )
+                    stem_batch.append((surf_norm, voc, lid, cid, pattern, tags_str, is_broken, 0.0))
 
             elif section == "###TABLE AB###":
                 parts = line.split()
@@ -569,7 +589,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             if not tags:
                 continue
             seen_um.add((form_norm, lid))
-            um_forms.append((form_norm, lid, format_unimorph_tags(tags), "", 0.1, bits["unimorph-ara"]))
+            um_forms.append(
+                (form_norm, lid, format_unimorph_tags(tags), "", 0.1, bits["unimorph-ara"])
+            )
             if len(um_forms) >= 25_000:
                 break
 
@@ -593,7 +615,9 @@ def build_ar_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     vocalize_bin = VOCALIZE_DIR / "vocalize.bin"
     vocalize_meta = json.loads((VOCALIZE_DIR / "vocalize_meta.json").read_text(encoding="utf-8"))
     if sha256_file(vocalize_bin) != vocalize_meta["sha256"]:
-        raise RuntimeError(f"{vocalize_bin} does not match vocalize_meta.json: rerun data_pipeline.vocalize.export")
+        raise RuntimeError(
+            f"{vocalize_bin} does not match vocalize_meta.json: rerun data_pipeline.vocalize.export"
+        )
     conn.execute(
         "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
         ("vocalize", json.dumps(vocalize_meta["pack_meta"], sort_keys=True)),

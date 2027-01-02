@@ -1,6 +1,6 @@
-import XCTest
 @testable import PoppyBridge
 @testable import PoppyMacOSCore
+import XCTest
 
 /// Unit tests for the pure arc builder (`SPEC.md §8.4`).
 ///
@@ -8,7 +8,6 @@ import XCTest
 /// 1:1; both encode the engine contract from `crates/morph-core`: `head` is a
 /// 0-based index within the token's own sentence, root points at itself.
 final class DependencyArcsTests: XCTestCase {
-
     private func token(index: Int, start: Int, syntax: TokenSyntax? = nil) -> TokenAnalysis {
         TokenAnalysis(
             index: UInt32(index),

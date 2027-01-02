@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Selectable Arabic reading font (`SPEC.md §8.3`).
 public enum ArabicFontChoice: String, CaseIterable, Identifiable, Sendable {
-    case amiri = "amiri"
+    case amiri
     case tashkeelKitab = "tashkeel-kitab"
 
     public var id: String { rawValue }
@@ -20,7 +20,7 @@ public enum ArabicFontChoice: String, CaseIterable, Identifiable, Sendable {
 /// OpenType feature mode for `TashkeelKitab.ttf` (`https://github.com/ieasybooks/tashkeel-kitab`).
 public enum TashkeelMode: String, CaseIterable, Identifiable, Sendable {
     /// Default `ccmp`: full live auto-diacritization (5M MSA + 100% 6,236 Quran ayat).
-    case full = "full"
+    case full
     /// `ss01`: internal vowels only (hides word-final case endings; keeps shadda & dagger alif).
     case internalOnly = "ss01"
     /// `ss02`: hides all harakat including dagger alif (preserves hamzas).

@@ -1,6 +1,6 @@
-import SwiftUI
-import PoppyCore
 import PoppyBridge
+import PoppyCore
+import SwiftUI
 
 /// The entry point for the Poppy iOS / iPadOS app. The coordinator is created once by
 /// `@main` and injected into its pages so the lookup engine and the pack manager share one engine

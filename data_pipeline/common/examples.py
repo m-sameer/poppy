@@ -81,7 +81,15 @@ def extract_examples_for_entry(
                     gloss = _clean_text(glosses[0])
                     break
             if gloss and not _PLACEHOLDER_RE.search(gloss):
-                candidates.append((_KIND_PRIORITY["proverb"], "proverb", word, gloss[:MAX_TRANSLATION_CHARS], None))
+                candidates.append(
+                    (
+                        _KIND_PRIORITY["proverb"],
+                        "proverb",
+                        word,
+                        gloss[:MAX_TRANSLATION_CHARS],
+                        None,
+                    )
+                )
 
     # 2. Sense examples (couplets, literary quotes, usage examples) and idiomatic senses
     for sense in entry.get("senses") or []:
@@ -112,7 +120,9 @@ def extract_examples_for_entry(
             if translation and _PLACEHOLDER_RE.search(translation):
                 translation = ""
             if len(translation) > MAX_TRANSLATION_CHARS:
-                translation = translation[:MAX_TRANSLATION_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+                translation = (
+                    translation[:MAX_TRANSLATION_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+                )
 
             ref = _format_attribution(ex.get("ref"))
             is_quote = bool(ref or ex.get("type") == "quote")
@@ -137,7 +147,7 @@ def extract_examples_for_entry(
     candidates.sort(key=lambda item: item[0])
     seen_texts: set[str] = set()
     results: list[tuple[int, str, bytes, bytes | None, str | None]] = []
-    for priority, kind, text, translation, attribution in candidates:
+    for _priority, kind, text, translation, attribution in candidates:
         if text in seen_texts:
             continue
         seen_texts.add(text)

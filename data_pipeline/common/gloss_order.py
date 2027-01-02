@@ -57,7 +57,10 @@ class GlossOrder:
                     if (item.get("lang_code") or item.get("code")) != "ar" or not item.get("word"):
                         continue
                     # `Egyptian-Arabic` and the like: another variety with its own usage.
-                    if any(t.endswith("-Arabic") and "Standard" not in t for t in item.get("tags") or []):
+                    if any(
+                        t.endswith("-Arabic") and "Standard" not in t
+                        for t in item.get("tags") or []
+                    ):
                         continue
                     key = (vocalized_key(item["word"]), word_class)
                     self.translations[key][english_key(entry["word"])] += 1
@@ -77,7 +80,9 @@ class GlossOrder:
     def arrange(self, lemma: str, upos: str, meanings: list[str]) -> list[str]:
         key = vocalized_key(lemma)
         # Classes that the sources label differently ("before": noun or preposition) share "".
-        translated = self.translations.get((key, upos), Counter()) + self.translations.get((key, ""), Counter())
+        translated = self.translations.get((key, upos), Counter()) + self.translations.get(
+            (key, ""), Counter()
+        )
         senses = {**self.senses.get((key, ""), {}), **self.senses.get((key, upos), {})}
         last = len(senses) * 100 + 1
         return sorted(

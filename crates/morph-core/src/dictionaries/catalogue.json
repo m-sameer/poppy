@@ -205,6 +205,26 @@
     ]
   },
   {
+    "id": "salmone-ar",
+    "meta": {
+      "title": "An Advanced Learner's Arabic-English Dictionary",
+      "language": "ar",
+      "edition": "1889",
+      "author": "H. Anthony Salmoné",
+      "license": "CC BY-SA 3.0 US",
+      "url": "https://github.com/alpheios-project/sal",
+      "format": "tei"
+    },
+    "summary": "Concise Arabic-English dictionary arranged by root (Perseus text).",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/alpheios-project/sal/2d15554f8af64aa4ab139c5a6675cea755299d37/db/lexica/ara/sal/usalmone.xml",
+        "sha512": "c095fdde23d369cdc16809dbe2d131698fc701528755bfefa3ae3f576c450c3eee45b2b1d5fa4877387befa8707fd71dd96374a22c33f0d7b44a4a4febbab2a8",
+        "size_bytes": 26758071
+      }
+    ]
+  },
+  {
     "id": "freedict-arabic-english-ar",
     "meta": {
       "title": "FreeDict Arabic-English",
@@ -241,6 +261,842 @@
         "url": "https://download.freedict.org/dictionaries/deu-eng/1.9-fd1/freedict-deu-eng-1.9-fd1.src.tar.xz",
         "sha512": "31c7143ae53074a5f357b80f4a6ccce8fa26f77a237476edca1353d5783293a0a8aef3a47f087de3e0c38f5aa7064196b7347886e1049116dc2964c6532397bc",
         "size_bytes": 18183480
+      }
+    ]
+  },
+  {
+    "id": "shamela-1459-ar",
+    "meta": {
+      "title": "Kitāb al-ʿAyn",
+      "language": "ar",
+      "author": "al-Khalīl b. Aḥmad, d. 786",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/1459",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (5,698 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-1459-ar.zip",
+        "sha512": "1e7ca1b878f18ca59c40835ccbc7b7fc379295d0af35d193634479a8519fee8252df6020770b3300a0e731b83298b046363cf53893de9942e623c521554c9aea",
+        "size_bytes": 1310189
+      }
+    ]
+  },
+  {
+    "id": "shamela-2504-ar",
+    "meta": {
+      "title": "Jamharat al-Lugha",
+      "language": "ar",
+      "author": "Ibn Durayd, d. 933",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2504",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (4,737 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2504-ar.zip",
+        "sha512": "09bc4410ede509f2e8c0d075266413f843aeed4ce0b2527e404fdd96bb5f804b4d35a634606de7f8d99bd453145547de54f853b20dc5960067f759a388866928",
+        "size_bytes": 1184137
+      }
+    ]
+  },
+  {
+    "id": "shamela-2503-ar",
+    "meta": {
+      "title": "Tahdhīb al-Lugha",
+      "language": "ar",
+      "author": "al-Azharī, d. 980",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2503",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (5,510 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2503-ar.zip",
+        "sha512": "4b312e3f01de91630f7d430acc730753bc5c6b8204a2c47d0776012e635eddc79e24f78ed92a69a3bc432f731980443e55fba4d765edcab84a54b229e7a27d5e",
+        "size_bytes": 4730433
+      }
+    ]
+  },
+  {
+    "id": "shamela-78-ar",
+    "meta": {
+      "title": "al-Muḥīṭ fī l-Lugha",
+      "language": "ar",
+      "author": "al-Ṣāḥib b. ʿAbbād, d. 995",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/78",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (4,724 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-78-ar.zip",
+        "sha512": "adebe4a82f37c071b92f4a084f6dba727ff0bb5cedf5e3b7288aa8f2d164085e66541399fbe072fe71f3990cf1d9e6b09302aa2e3ea3c2dfe434364c8bc58044",
+        "size_bytes": 1427706
+      }
+    ]
+  },
+  {
+    "id": "shamela-3304-ar",
+    "meta": {
+      "title": "Mujmal al-Lugha",
+      "language": "ar",
+      "author": "Ibn Fāris, d. 1004",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/3304",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (5,564 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-3304-ar.zip",
+        "sha512": "89282f384dfe1d8bd66986e44c80f1daa373a43696fd4f9f4532ff4e409d11da0434d5de4a4289e4a79185766eca20c61de7b4774ce61cd37c9c6bca67604485",
+        "size_bytes": 706278
+      }
+    ]
+  },
+  {
+    "id": "shamela-3498-ar",
+    "meta": {
+      "title": "al-Muḥkam wa-l-Muḥīṭ al-Aʿẓam",
+      "language": "ar",
+      "author": "Ibn Sīda, d. 1066",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/3498",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (6,120 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-3498-ar.zip",
+        "sha512": "cef0d270328d319e51fa9cca608f71c5913acbbc3ebbf7d5c91cb750010fced239b873b7147c3703163d94a3c34f4ee91d27aaf43f19f3eeb347f11b75de17c9",
+        "size_bytes": 3659315
+      }
+    ]
+  },
+  {
+    "id": "shamela-5737-ar",
+    "meta": {
+      "title": "Asās al-Balāgha",
+      "language": "ar",
+      "author": "al-Zamakhsharī, d. 1143",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/5737",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (3,702 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-5737-ar.zip",
+        "sha512": "35429a43185701490611ba1a4889b16d1c6267eaab1a36194ca3705246601f2def0c90bdb8a8e4e94bc2d1b4ea9d0ea1c5351a04fd8fddece719964db26d6159",
+        "size_bytes": 976553
+      }
+    ]
+  },
+  {
+    "id": "shamela-6064-ar",
+    "meta": {
+      "title": "Shams al-ʿUlūm",
+      "language": "ar",
+      "author": "Nashwān al-Ḥimyarī, d. 1178",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6064",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (28,653 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6064-ar.zip",
+        "sha512": "168ed0f6e1ab2af139625b4cb6a7759baabdab2adae5a7fdabdb551e9f39d5da1c8180f874a04bf29ded3423105532bfe4043747eff9665d5def89204151300e",
+        "size_bytes": 2231283
+      }
+    ]
+  },
+  {
+    "id": "shamela-732-ar",
+    "meta": {
+      "title": "al-ʿUbāb al-Zākhir",
+      "language": "ar",
+      "author": "al-Ṣaghānī, d. 1252",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/732",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (1,571 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-732-ar.zip",
+        "sha512": "d1f330d6618f1d45b0bbc13703e2e665e477f53a63490bf226515a6d1f0c20094f035d815f1b68ef2a4722af8d2e3e7022692455b03d1b1a313bbcec029374bf",
+        "size_bytes": 971050
+      }
+    ]
+  },
+  {
+    "id": "shamela-5506-ar",
+    "meta": {
+      "title": "al-Takmila wa-l-Dhayl wa-l-Ṣila",
+      "language": "ar",
+      "author": "al-Ṣaghānī, d. 1252",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/5506",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (8,692 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-5506-ar.zip",
+        "sha512": "989ab6a4e672bcced8e9fd1e1867e242c0a01961e28439f1dc4837588a728d56e1bed9ef96f463b15e85f0a9ee748d2208d40de009f2bf7cffc9093db5014d1f",
+        "size_bytes": 2361621
+      }
+    ]
+  },
+  {
+    "id": "shamela-6072-ar",
+    "meta": {
+      "title": "al-Shawārid",
+      "language": "ar",
+      "author": "al-Ṣaghānī, d. 1252",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6072",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (1,191 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6072-ar.zip",
+        "sha512": "e314aa34af91443aee6809d667e754fbcda4cb956fd4abbefd6b20094b99eb75ba51b70976750fac564ab3b784f5e3211a3b6a2559e1cb5780c7de3bc75b34a2",
+        "size_bytes": 64573
+      }
+    ]
+  },
+  {
+    "id": "shamela-6059-ar",
+    "meta": {
+      "title": "Mukhtār al-Ṣiḥāḥ",
+      "language": "ar",
+      "author": "Zayn al-Dīn al-Rāzī, d. 1268",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6059",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (3,459 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6059-ar.zip",
+        "sha512": "ed1d6758f1095f929ba13183d16c37a88a90dcb095ef5564306373a1579fee3909f4800d5834bb91de7011565744812ec9d69f9f5b67fd9da5a6ef3466102820",
+        "size_bytes": 652082
+      }
+    ]
+  },
+  {
+    "id": "shamela-1462-ar",
+    "meta": {
+      "title": "Lisān al-ʿArab",
+      "language": "ar",
+      "author": "Ibn Manẓūr, d. 1311",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/1462",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (9,035 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-1462-ar.zip",
+        "sha512": "2f830f5e482aafed2476d32ee93e6d79d76acef7987722b40ca940d2267233d9b1a8312a2831538d3bdecb182216ba009bef51ced8cd47c66ade022dbd339802",
+        "size_bytes": 11980243
+      }
+    ]
+  },
+  {
+    "id": "shamela-2558-ar",
+    "meta": {
+      "title": "al-Qāmūs al-Muḥīṭ",
+      "language": "ar",
+      "author": "al-Fīrūzābādī, d. 1414",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2558",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (9,331 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2558-ar.zip",
+        "sha512": "4d2df5375b0b41a45ad621c460f488e85361a8328ea541f866778bcaef0ec74f9350397015d6568520d84db8454de063ccc91e820143eee43b207b8c69a6d761",
+        "size_bytes": 2383334
+      }
+    ]
+  },
+  {
+    "id": "shamela-2502-ar",
+    "meta": {
+      "title": "Tāj al-ʿArūs",
+      "language": "ar",
+      "author": "Murtaḍā al-Zabīdī, d. 1790",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2502",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (11,593 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2502-ar.zip",
+        "sha512": "baae27fb5483e612c7b3c2b79505ea3b1212fde073842f9fb921c68b234762cb47d7e1dabaab71f5ec767d51c4b68d1f1a68a968da98ee7ac8de7b6988a6427f",
+        "size_bytes": 15668791
+      }
+    ]
+  },
+  {
+    "id": "shamela-6546-ar",
+    "meta": {
+      "title": "Muʿjam Matn al-Lugha",
+      "language": "ar",
+      "author": "Aḥmad Riḍā, d. 1953",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6546",
+      "format": "stardict"
+    },
+    "summary": "General dictionary, in Arabic (3,085 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6546-ar.zip",
+        "sha512": "44283189dcd6096d2c9da36c00858d59d2e17cc7e9e4fe7d778ef4b64a20f7ed70c57fb5b2a353b78d14cedd4bc12f04bee43b85ba5faf292308a0495066775b",
+        "size_bytes": 2971417
+      }
+    ]
+  },
+  {
+    "id": "shamela-8496-ar",
+    "meta": {
+      "title": "Muʿjam Taymūr al-Kabīr",
+      "language": "ar",
+      "author": "Aḥmad Taymūr, d. 1930",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/8496",
+      "format": "stardict"
+    },
+    "summary": "Colloquial Egyptian, in Arabic (4,039 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-8496-ar.zip",
+        "sha512": "a91d839bcc8846b5c2296159be350b3f7660c01a9fae8fa6dc5d43bba8951b986c9a3723bb73101b994d8bc2f1a44186480322b843e5085ba6f4acc363433483",
+        "size_bytes": 1049700
+      }
+    ]
+  },
+  {
+    "id": "shamela-6106-ar",
+    "meta": {
+      "title": "Masāʾil Nāfiʿ b. al-Azraq",
+      "language": "ar",
+      "author": "ʿAbdullāh b. ʿAbbās, d. 687",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6106",
+      "format": "stardict"
+    },
+    "summary": "Words of the Quran, in Arabic (251 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6106-ar.zip",
+        "sha512": "b1eee41ccdec32c6c089a524ebbf2fa03d1f74f2cbf8b3d899706152cf45e43b7cba4bc4c11e06b7cc380730e1b81c9af38bd028324a53c38987ec6854754898",
+        "size_bytes": 36787
+      }
+    ]
+  },
+  {
+    "id": "shamela-4963-ar",
+    "meta": {
+      "title": "Tuḥfat al-Arīb",
+      "language": "ar",
+      "author": "Abū Ḥayyān al-Gharnāṭī, d. 1344",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4963",
+      "format": "stardict"
+    },
+    "summary": "Words of the Quran, in Arabic (1,106 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4963-ar.zip",
+        "sha512": "658a023cf8143b85e0067d6e1c724309ecc8884c4172a6baa7b8fc291dd91e69ffe9bfe589b4a59571f7863c35832001b05b2313266c5725b768327b4a8b9459",
+        "size_bytes": 43238
+      }
+    ]
+  },
+  {
+    "id": "shamela-6218-ar",
+    "meta": {
+      "title": "al-Muhadhdhab",
+      "language": "ar",
+      "author": "al-Suyūṭī, d. 1505",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6218",
+      "format": "stardict"
+    },
+    "summary": "Words of the Quran, in Arabic (67 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6218-ar.zip",
+        "sha512": "4efb638201b353d093f830456c7d5c70f0c748e6f7efa1ae2b4711c17b5bddb5a7376f95b80864e403c27336d54a295a5d124c86c9bfcf33d2ab91e90ca034ff",
+        "size_bytes": 12243
+      }
+    ]
+  },
+  {
+    "id": "shamela-8044-ar",
+    "meta": {
+      "title": "Mufradāt al-Qurʾān",
+      "language": "ar",
+      "author": "Ḥamīd al-Dīn al-Farāhī, d. 1930",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/8044",
+      "format": "stardict"
+    },
+    "summary": "Words of the Quran, in Arabic (153 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-8044-ar.zip",
+        "sha512": "d643b01b2bdc623effc2b78a6d35e8a446ee887056fdbb1cba9e21d7135074bc81c247ae6c85dbb56a6ea5e7cd73390f28316035db0403a09b9a77b6b804d52d",
+        "size_bytes": 126170
+      }
+    ]
+  },
+  {
+    "id": "shamela-1186-ar",
+    "meta": {
+      "title": "Gharīb al-Ḥadīth",
+      "language": "ar",
+      "author": "Abū ʿUbayd, d. 838",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/1186",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (1,253 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-1186-ar.zip",
+        "sha512": "b96bf123caf306007fefa5b6e454745ffb0ba24fc6a5a5eb70d08182a8526f51dcff11c6a2c966db8608904cff5024189500fe77a09f646d8296b28620da9a47",
+        "size_bytes": 500288
+      }
+    ]
+  },
+  {
+    "id": "shamela-4875-ar",
+    "meta": {
+      "title": "Gharīb al-Ḥadīth (al-Ḥarbī)",
+      "language": "ar",
+      "author": "Ibrāhīm al-Ḥarbī, d. 898",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4875",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (323 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4875-ar.zip",
+        "sha512": "7fd958a23857e18eb581d18dffe855c613551fc1af56e26658c25794faf6c50a32027a4e8bbdfa42a4f2b142c320886271405826e004fae0d51650a2dc0117bd",
+        "size_bytes": 365027
+      }
+    ]
+  },
+  {
+    "id": "shamela-5232-ar",
+    "meta": {
+      "title": "al-Gharībayn fī l-Qurʾān wa-l-Ḥadīth",
+      "language": "ar",
+      "author": "Abū ʿUbayd al-Harawī, d. 1011",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/5232",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (2,936 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-5232-ar.zip",
+        "sha512": "81abec143e8ef9abcb004ab55c88b4ec8493baf614dead3f7416f2b554f64c60db0eb43d4ea25351891879672438d471e113f5da530a827540eab936675c93d5",
+        "size_bytes": 804014
+      }
+    ]
+  },
+  {
+    "id": "shamela-6861-ar",
+    "meta": {
+      "title": "Majmaʿ al-Gharāʾib",
+      "language": "ar",
+      "author": "ʿAbd al-Ghāfir al-Fārisī, d. 1135",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6861",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (3,094 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6861-ar.zip",
+        "sha512": "c1eb35e7fa4bc6ccf3453f9c8cc7e2e27c7c58c6906f1e9944ddaae3117dac704e30dd5edcc084e59532d3de546b2113258777440bdefcbeff7e6e3f1bc67096",
+        "size_bytes": 1160626
+      }
+    ]
+  },
+  {
+    "id": "shamela-2498-ar",
+    "meta": {
+      "title": "al-Fāʾiq fī Gharīb al-Ḥadīth",
+      "language": "ar",
+      "author": "al-Zamakhsharī, d. 1143",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2498",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (2,537 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2498-ar.zip",
+        "sha512": "30d7492e849c1f482e791bd399d0eb66f1c70d20f47fd69cb6a19b2cb5669e90867b1f3102bca04d9bf466c664ad0c7bea9b01a5af0aa45cae84a5d5ffc4b0d0",
+        "size_bytes": 1022989
+      }
+    ]
+  },
+  {
+    "id": "shamela-3846-ar",
+    "meta": {
+      "title": "Mashāriq al-Anwār",
+      "language": "ar",
+      "author": "al-Qāḍī ʿIyāḍ, d. 1149",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/3846",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (2,515 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-3846-ar.zip",
+        "sha512": "1efda8ad1b294a8b1daf2083ffb16b1095385e9c88492713ae10646d0c7cd89ec081845cb9afdcdf21960f6f0c0f6e00c38b6517ecf3584e08d7a971bfbac881",
+        "size_bytes": 600722
+      }
+    ]
+  },
+  {
+    "id": "shamela-5305-ar",
+    "meta": {
+      "title": "al-Majmūʿ al-Mughīth",
+      "language": "ar",
+      "author": "Abū Mūsā al-Madīnī, d. 1185",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/5305",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (2,422 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-5305-ar.zip",
+        "sha512": "3104ea5700e0545a8df10dde4e9837e1ca9adbb36b8321c5fbce291ecae1951e2ede7f73af98f79832dc62e8d98183f303a980ead29a8bfeadfa7a0e48a2350e",
+        "size_bytes": 801602
+      }
+    ]
+  },
+  {
+    "id": "shamela-6151-ar",
+    "meta": {
+      "title": "al-Nihāya fī Gharīb al-Ḥadīth",
+      "language": "ar",
+      "author": "Ibn al-Athīr, d. 1210",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6151",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (4,277 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6151-ar.zip",
+        "sha512": "833de1c9b6516fcc81ffbe0415c69eb73b5baa9756400c59fa1213ec784479767739248c9955ef3893fe9fc894954a4da4227270a57f8c4f4a94eae7dc756268",
+        "size_bytes": 1954964
+      }
+    ]
+  },
+  {
+    "id": "shamela-4992-ar",
+    "meta": {
+      "title": "Majmaʿ Biḥār al-Anwār",
+      "language": "ar",
+      "author": "al-Fattinī, d. 1578",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4992",
+      "format": "stardict"
+    },
+    "summary": "Words of Hadith, in Arabic (5,968 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4992-ar.zip",
+        "sha512": "0be32f9039d29d5336716d4ea62beb108b253f9d89df1b22e0708c9bd1f1b9767ca7aa45759b556c8c13965dd1cef48c3a70c9fb8a3bc64d1c78af63d252048b",
+        "size_bytes": 2438267
+      }
+    ]
+  },
+  {
+    "id": "shamela-2082-ar",
+    "meta": {
+      "title": "Ṭilbat al-Ṭalaba",
+      "language": "ar",
+      "author": "Abū Ḥafṣ al-Nasafī, d. 1142",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2082",
+      "format": "stardict"
+    },
+    "summary": "Words of law books, in Arabic (1,596 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2082-ar.zip",
+        "sha512": "20d5ec2dcb4016811ff5fe70e8fa66c21243cc5621d7ed0724637f8f05ef2086bae5b225c83cb2311f31e470d9418cfbf6cd434303a4ccc1f859d10c8997cb8f",
+        "size_bytes": 263399
+      }
+    ]
+  },
+  {
+    "id": "shamela-2990-ar",
+    "meta": {
+      "title": "al-Mughrib fī Tartīb al-Muʿrib",
+      "language": "ar",
+      "author": "al-Muṭarrizī, d. 1213",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2990",
+      "format": "stardict"
+    },
+    "summary": "Words of law books, in Arabic (2,324 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2990-ar.zip",
+        "sha512": "b0560703bd5649a41034bd2dd8c09ad070bd39ec00340150ebc095cdc9b0e66b8a11ea32e13b02a83581b1a50c269a874e03707683ebcfbccf3e40c392529bb1",
+        "size_bytes": 519285
+      }
+    ]
+  },
+  {
+    "id": "shamela-4518-ar",
+    "meta": {
+      "title": "al-Miṣbāḥ al-Munīr",
+      "language": "ar",
+      "author": "al-Fayyūmī, d. 1368",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4518",
+      "format": "stardict"
+    },
+    "summary": "Words of law books, in Arabic (2,925 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4518-ar.zip",
+        "sha512": "8d2c86eac270038609d879377857ca2872b4d8839906d5db411adaa3d14370b49fc13cdae3ffedf8281180cfef042fcfe3b1394a18377ff4a3035297ec25c823",
+        "size_bytes": 808616
+      }
+    ]
+  },
+  {
+    "id": "shamela-2570-ar",
+    "meta": {
+      "title": "al-Taʿrīfāt",
+      "language": "ar",
+      "author": "al-Sharīf al-Jurjānī, d. 1413",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2570",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (1,798 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2570-ar.zip",
+        "sha512": "0a693fb3699dde4a70ea668065cc4f7e247b31366fbf8bba0bbecacb22c794d71c4f9a5301bf0ba35ceea28f9523f0c1e62a64defc34d7c791a4c305b75867a5",
+        "size_bytes": 159834
+      }
+    ]
+  },
+  {
+    "id": "shamela-2508-ar",
+    "meta": {
+      "title": "Muʿjam Maqālīd al-ʿUlūm",
+      "language": "ar",
+      "author": "al-Suyūṭī, d. 1505",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2508",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (1,594 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2508-ar.zip",
+        "sha512": "5261683658507c6769b1543bef7cb1650e367d0f6a2e9dd0c27fa81249ee5d42ba9a77037f62345ed73486d12c624f53e2e439e58136f14fd57bdfd8bef87ec9",
+        "size_bytes": 80334
+      }
+    ]
+  },
+  {
+    "id": "shamela-3879-ar",
+    "meta": {
+      "title": "al-Tawqīf ʿalā Muhimmāt al-Taʿārīf",
+      "language": "ar",
+      "author": "al-Munāwī, d. 1622",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/3879",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (2,922 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-3879-ar.zip",
+        "sha512": "8efec412be9d0fcde389ff1bf92f000f1fd03dd5d4ca1552530715b192c3305167ccb4a490e25439c44404e2c79eb621d2d04d5faa7fb6274f93547cd9a8c3a9",
+        "size_bytes": 273531
+      }
+    ]
+  },
+  {
+    "id": "shamela-2506-ar",
+    "meta": {
+      "title": "al-Kulliyyāt",
+      "language": "ar",
+      "author": "Abū l-Baqāʾ al-Kafawī, d. 1683",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2506",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (1,227 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2506-ar.zip",
+        "sha512": "de1aff95478f11073f4bc418a8a1a6f8b2cc0143d274708ee0e5d160e14393e01e4a97a8ed8e4a5ceb35def4cb253d98f87a383c3f4e21f623ebc1b64060f2d4",
+        "size_bytes": 1074029
+      }
+    ]
+  },
+  {
+    "id": "shamela-2507-ar",
+    "meta": {
+      "title": "Dastūr al-ʿUlamāʾ",
+      "language": "ar",
+      "author": "Aḥmadnagarī, 18th century",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/2507",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (2,479 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-2507-ar.zip",
+        "sha512": "7cfca9c231f7454147a6f1a8291f10caa1568d6081771546a41ed0b7315617b1fb92e065323aa3f6f631201b29637e8d3af7fda448f6a54e2d20eb3b08bc6882",
+        "size_bytes": 983451
+      }
+    ]
+  },
+  {
+    "id": "shamela-1649-ar",
+    "meta": {
+      "title": "Kashshāf Iṣṭilāḥāt al-Funūn",
+      "language": "ar",
+      "author": "al-Tahānawī, d. 1777",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/1649",
+      "format": "stardict"
+    },
+    "summary": "Technical terms, in Arabic (3,022 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-1649-ar.zip",
+        "sha512": "bafeddca45403bba22efb5657643db0ba330a4da5e3f8ece818aa1d9a6f985d083d700632bf40ba312f49c15a48ee4d004682d5950d2dba3a7b07ffe8bb9a905",
+        "size_bytes": 1999014
+      }
+    ]
+  },
+  {
+    "id": "shamela-5288-ar",
+    "meta": {
+      "title": "al-Aḍdād",
+      "language": "ar",
+      "author": "Ibn al-Anbārī, d. 940",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/5288",
+      "format": "stardict"
+    },
+    "summary": "Words with two opposite meanings, in Arabic (333 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-5288-ar.zip",
+        "sha512": "fbdef9942855794acb0ee296c8df1dfcb2c018d8da15cb1cd6184e037fd3243b52f2cac6217f82b33ad79280598987ea286ebac9cd05fc5bac4c3cb81c2a9880",
+        "size_bytes": 177973
+      }
+    ]
+  },
+  {
+    "id": "shamela-7416-ar",
+    "meta": {
+      "title": "al-Munajjad fī l-Lugha",
+      "language": "ar",
+      "author": "Kurāʿ al-Naml, d. 922",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/7416",
+      "format": "stardict"
+    },
+    "summary": "Words with several meanings, in Arabic (739 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-7416-ar.zip",
+        "sha512": "5e110fb4bce5b7f006520509641bffa1f2449f64b7555dbfdf1fa5899ed8637c6af1910524dce8e152f198b9437d450df2e918dffe97be2be0878af11ab0cd6d",
+        "size_bytes": 140103
+      }
+    ]
+  },
+  {
+    "id": "shamela-4395-ar",
+    "meta": {
+      "title": "Muʿjam Mā Istaʿjam",
+      "language": "ar",
+      "author": "al-Bakrī, d. 1094",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4395",
+      "format": "stardict"
+    },
+    "summary": "Places, in Arabic (3,667 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4395-ar.zip",
+        "sha512": "38e054aa11fbcf3640729bcd993af6c1a1f1751ddb9fbe8b3ceb866e4df542a8193efc1332f8c8e7d74c748caabe6b2d1b945aa407247f2d4bf331280cf3170c",
+        "size_bytes": 611940
+      }
+    ]
+  },
+  {
+    "id": "shamela-6159-ar",
+    "meta": {
+      "title": "Muʿjam al-Buldān",
+      "language": "ar",
+      "author": "Yāqūt al-Ḥamawī, d. 1229",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/6159",
+      "format": "stardict"
+    },
+    "summary": "Places, in Arabic (11,964 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-6159-ar.zip",
+        "sha512": "c9f92c088d34fe8cd3e240886e6a1f191b8d83a6e75d18847039666fc719f854071e59fd90a875b29b58238d4717b1e8313ff246473cdfdd68a700b0aaf55a13",
+        "size_bytes": 2973096
+      }
+    ]
+  },
+  {
+    "id": "shamela-4298-ar",
+    "meta": {
+      "title": "Marāṣid al-Iṭṭilāʿ",
+      "language": "ar",
+      "author": "Ṣafī al-Dīn al-Baghdādī, d. 1338",
+      "license": "Public domain",
+      "url": "https://shamela.ws/book/4298",
+      "format": "stardict"
+    },
+    "summary": "Places, in Arabic (10,825 entries).",
+    "files": [
+      {
+        "url": "https://github.com/m-sameer/poppy/releases/download/dictionaries-1/shamela-4298-ar.zip",
+        "sha512": "7396e7143f5e5a1c42b9902a4d4a8588f30ed2b570189ce6ee8bea46ec5109992471437fcebe992733110497454a6dc53e25536ae909d28536c081b0120546dd",
+        "size_bytes": 639001
       }
     ]
   }

@@ -81,7 +81,7 @@ public enum ModelBundleKind: String, CaseIterable, Identifiable, Sendable {
                 ModelAssetSpec(
                     relativePath: "bayan/rawi_vocab.json",
                     url: URL(string: "\(rawi)/vocab.json")!,
-                    expectedBytes: 3_334,
+                    expectedBytes: 3334,
                     expectedSha256: "5a8972bc1c5985092973d543d8b04f4c9317b2d11625c242420baf69bb4bf037"
                 ),
                 ModelAssetSpec(
@@ -188,7 +188,7 @@ public final class ModelDownloadManager: ObservableObject {
     public init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        self.modelsRoot = appSupport.appendingPathComponent("Poppy/models", isDirectory: true)
+        modelsRoot = appSupport.appendingPathComponent("Poppy/models", isDirectory: true)
         try? FileManager.default.createDirectory(at: modelsRoot, withIntermediateDirectories: true)
     }
 

@@ -48,7 +48,7 @@ done
 echo "==> Code-signing $APP_BUNDLE (ad-hoc, identifier org.poppy.macos, stable DR)"
 REQ_FILE="$(mktemp /tmp/poppy-designated-req.XXXXXX)"
 trap 'rm -f "$REQ_FILE"' EXIT
-printf 'designated => identifier "org.poppy.macos"\n' > "$REQ_FILE"
+printf 'designated => identifier "org.poppy.macos"\n' >"$REQ_FILE"
 codesign --force --deep --sign - --identifier org.poppy.macos -r "$REQ_FILE" "$APP_BUNDLE"
 
 echo "==> Bundled: $APP_BUNDLE"

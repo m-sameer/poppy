@@ -8,7 +8,7 @@ use morph_core::Engine;
 fn analyze(text: &str) -> SentenceAnalysisResponse {
     let packs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs");
     let engine = Engine::open(&packs).expect("packs must be built");
-    engine.analyze_sentence(text, None, 3).unwrap()
+    engine.analyze_sentence_with_vowels(text, None, 3).unwrap()
 }
 
 /// `(head word, role)` per word; a main word is its own head.

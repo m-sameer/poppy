@@ -46,12 +46,12 @@ UniFFI, and language packs are loaded from disk at runtime and are **never bundl
 
 ### Layer responsibilities
 
-| Layer | Path | Responsibility |
-| :--- | :--- | :--- |
-| **Poppy** | `Sources/Poppy` | SwiftUI views, app lifecycle, pack discovery, text capture. No analysis logic. |
-| **PoppyCore** | `Sources/PoppyCore` | Platform-neutral rendering rules: BiDi layout, script typography, line-height, `FSI/PDI` isolation, pack validation. **Zero native calls, zero parsing.** |
-| **PoppyBridge** | `Sources/Bridge` | Thin `MorphEngineBridge` delegating to the UniFFI-generated `MorphCore.swift` bindings. No linguistic rules. |
-| **MorphCoreFFI** | `Frameworks/MorphCore.xcframework` | Dual/tri-slice static library wrapping `libmorph_uniffi.a` + the embedded C header (`MorphCoreFFI.h`). |
+| Layer            | Path                               | Responsibility                                                                                                                                            |
+| :--------------- | :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Poppy**        | `Sources/Poppy`                    | SwiftUI views, app lifecycle, pack discovery, text capture. No analysis logic.                                                                            |
+| **PoppyCore**    | `Sources/PoppyCore`                | Platform-neutral rendering rules: BiDi layout, script typography, line-height, `FSI/PDI` isolation, pack validation. **Zero native calls, zero parsing.** |
+| **PoppyBridge**  | `Sources/Bridge`                   | Thin `MorphEngineBridge` delegating to the UniFFI-generated `MorphCore.swift` bindings. No linguistic rules.                                              |
+| **MorphCoreFFI** | `Frameworks/MorphCore.xcframework` | Dual/tri-slice static library wrapping `libmorph_uniffi.a` + the embedded C header (`MorphCoreFFI.h`).                                                    |
 
 ---
 
@@ -62,12 +62,12 @@ lemma string is wrapped in a Unicode **First-Strong Isolate … Pop Directional 
 (`U+2068` … `U+2069`) so mixed-script text never reorders. [`BiDiFormatting.swift`](Sources/PoppyCore/BiDiFormatting.swift)
 is the single source of truth:
 
-| Group | Languages | Layout | Line-height |
-| :--- | :--- | :--- | :--- |
-| Arabic (Amiri) | `ar` | right-to-left | `1.76` |
-| Persian (IranNastaliq) | `fa` | right-to-left | `2.4` |
-| Urdu (Gulzar) | `ur` | right-to-left | `2.7` |
-| Latin-family (LTR) | `de`, `en` | left-to-right | `1.2` |
+| Group                  | Languages  | Layout        | Line-height |
+| :--------------------- | :--------- | :------------ | :---------- |
+| Arabic (Amiri)         | `ar`       | right-to-left | `1.76`      |
+| Persian (IranNastaliq) | `fa`       | right-to-left | `2.4`       |
+| Urdu (Gulzar)          | `ur`       | right-to-left | `2.7`       |
+| Latin-family (LTR)     | `de`, `en` | left-to-right | `1.2`       |
 
 The three fonts are bundled from [`assets/fonts/`](../../assets/fonts/) into the app and its Share and Action extensions.
 
@@ -95,10 +95,10 @@ directories, or set `POPPY_PACKS_DIR` when running the smoke runner / tests.
 
 ### Prerequisites
 
-* macOS 14+ with **Xcode 15+** (Swift 6 toolchain).
-* A rustup toolchain with the four targets installed: `aarch64-apple-darwin`, `x86_64-apple-darwin`,
+- macOS 14+ with **Xcode 15+** (Swift 6 toolchain).
+- A rustup toolchain with the four targets installed: `aarch64-apple-darwin`, `x86_64-apple-darwin`,
   `aarch64-apple-ios`, `aarch64-apple-ios-sim`.
-* Compiled language packs under `packs/` at the repo root (see below for generating them).
+- Compiled language packs under `packs/` at the repo root (see below for generating them).
 
 The Rust engine is built and packaged into the xcframework by the build script. Run it to (re)generate
 the Swift/UniFFI bindings and assemble the three-slice `MorphCore.xcframework`:
@@ -122,7 +122,7 @@ This will:
    letterboxed compatibility window instead of edge-to-edge fullscreen.
 
 > **Note on cross-compilation.** SwiftPM strips the `-target` flag from `-Xswiftc`, so `swift build
-> --destination` does *not* cross-compile to the iOS simulator on this toolchain. The app's simulator
+--destination` does _not_ cross-compile to the iOS simulator on this toolchain. The app's simulator
 > build is instead driven by the native `--swift-sdk` mechanism (see `build-ios.sh`), which resolves
 > the `iPhoneSimulator` SDK via `xcrun`.
 
@@ -168,11 +168,11 @@ Share/Action binaries enter through `NSExtensionMain`, bound via
 `@_silgen_name` — the iOS 27 SDK exports the symbol from Foundation but
 ships no header declaration):
 
-| Extension | Point | Bundle ID | Behavior |
-| :--- | :--- | :--- | :--- |
-| `PoppyShareExtension` | `com.apple.share-services` | `org.poppy.ios.share` | Analyzes shared plain text, shows top parse + chips |
-| `PoppyActionExtension` | `com.apple.ui-services` | `org.poppy.ios.action` | Same lookup UI from the selection/action menu |
-| `PoppyWidgetExtension` | `com.apple.widgetkit-extension` | `org.poppy.ios.widget` | Today widget: 3 most recent lookups |
+| Extension              | Point                           | Bundle ID              | Behavior                                            |
+| :--------------------- | :------------------------------ | :--------------------- | :-------------------------------------------------- |
+| `PoppyShareExtension`  | `com.apple.share-services`      | `org.poppy.ios.share`  | Analyzes shared plain text, shows top parse + chips |
+| `PoppyActionExtension` | `com.apple.ui-services`         | `org.poppy.ios.action` | Same lookup UI from the selection/action menu       |
+| `PoppyWidgetExtension` | `com.apple.widgetkit-extension` | `org.poppy.ios.widget` | Today widget: 3 most recent lookups                 |
 
 All three share `PoppyExtensionCore` (`LookupExtensionViewController`) for
 Share/Action and read/write history through `RecentLookupStore` in the
@@ -204,10 +204,10 @@ the smoke runner or launching the app.
 
 ## Safety rules enforced here
 
-* **No silent failures.** `MorphEngineBridge` is `throws` and surfaces typed
+- **No silent failures.** `MorphEngineBridge` is `throws` and surfaces typed
   [`MorphError`](../../crates/morph-uniffi/src/lib.rs) variants (`PackNotFound`, `InvalidPack`,
   `SchemaMismatch`, `Internal`) — never swallowed.
-* **No analysis in Swift.** `PoppyCore` and `PoppyBridge` contain only rendering/delegation logic; all
+- **No analysis in Swift.** `PoppyCore` and `PoppyBridge` contain only rendering/delegation logic; all
   morphology runs in `morph-core`.
-* **Packs never bundled.** The xcframework ships only the static library and its C header.
-* **Immutable oracle.** `tests/golden_tests.json` is never modified to make tests pass.
+- **Packs never bundled.** The xcframework ships only the static library and its C header.
+- **Immutable oracle.** `tests/golden_tests.json` is never modified to make tests pass.

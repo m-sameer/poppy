@@ -1,4 +1,4 @@
-//! Single-layer bidirectional LSTM shared by the dependency parser and the vowelling model.
+//! Single-layer bidirectional LSTM of the dependency parser.
 //!
 //! Weights come from torch; the parser's results must stay bit-identical to its numpy
 //! reference, so the order of additions here is part of the contract (`SPEC.md §10.3`).

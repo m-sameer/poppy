@@ -1,0 +1,10 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+# Errors, unused code, import order, outdated syntax and likely bugs.
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+    "E501", # the formatter breaks lines; what is left is text
+    "B905", # zip() without strict=: unequal lengths are often meant
+]

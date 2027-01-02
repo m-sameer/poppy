@@ -1,15 +1,15 @@
-import XCTest
 @testable import PoppyBridge
 @testable import PoppyMacOSCore
+import XCTest
 
 /// Mirrors Android's `ReadingStateTest.kt`.
 final class ReadingModelTests: XCTestCase {
     private func engine() throws -> MorphEngineBridge {
         let packs = ProcessInfo.processInfo.environment["POPPY_PACKS_DIR"]
             ?? URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("packs").path
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("packs").path
         return try MorphEngineBridge(packsDir: packs)
     }
 
@@ -52,7 +52,7 @@ final class ReadingModelTests: XCTestCase {
         let text = "Die Methode ist neu und die Kunst ist alt."
         let sentence = try engine.analyzeSentence(text: text, languageHint: nil, maxParsesPerToken: 5)
         let model = PopupViewModel()
-        model.present(try engine.analyze(surface: "Die"))
+        try model.present(engine.analyze(surface: "Die"))
         model.attachSentence(sentence, selectedSurface: "Die")
         guard case .loaded(let shown) = model.status else { return XCTFail("expected a reading") }
         XCTAssertEqual(shown.parses.first?.language, .de)

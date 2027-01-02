@@ -123,75 +123,96 @@ data class WordPart(
  * letters, so together they form one piece showing those letters with a
  * non-concatenative root + pattern overlay slot.
  */
-fun wordParts(parse: CandidateParse, written: String): List<WordPart> =
-    MorphemeChipLayout.buildSlots(parse.morphemes).map { slot ->
-        when (slot) {
-            is MorphemeChipSlot.StackedRootPattern -> WordPart(
-                text = BiDiFormatting.isolate(slot.root.lettersIn(written) ?: slot.root.surface),
-                gloss = slot.root.gloss,
-                kind = WordPart.Kind.CORE,
-                role = MorphSegmentRole.ROOT,
-                leipzigGloss = leipzigCompact(slot.root.gloss, "ROOT"),
-                functionNote = "Non-concatenative Semitic root and vocalic template: consonants carry core lexical meaning while the pattern encodes voice, derivation, and form.",
-                rootOverlay = slot.root.surface,
-                patternOverlay = slot.pattern.surface,
-            )
-            is MorphemeChipSlot.Single -> {
-                val m = slot.morpheme
-                val kind: WordPart.Kind
-                val role: MorphSegmentRole
-                var bPrefix = ""
-                var bSuffix = ""
-                val note: String
-                when (m.morphemeType) {
-                    MorphemeType.ROOT -> {
-                        kind = WordPart.Kind.CORE; role = MorphSegmentRole.ROOT
-                        note = "Consonantal root carrying the core lexical meaning."
-                    }
-                    MorphemeType.PATTERN -> {
-                        kind = WordPart.Kind.CORE; role = MorphSegmentRole.DERIVATIONAL
-                        note = "Morphological template/pattern shaping the word’s grammatical form."
-                    }
-                    MorphemeType.STEM -> {
-                        kind = WordPart.Kind.CORE; role = MorphSegmentRole.STEM
-                        note = "Core lexical stem of the word."
-                    }
-                    MorphemeType.PROCLITIC -> {
-                        kind = WordPart.Kind.AFFIX; role = MorphSegmentRole.CLITIC; bSuffix = "="
-                        note = "Proclitic (=): attached to the start of the word (e.g. definite article, preposition, or conjunction)."
-                    }
-                    MorphemeType.ENCLITIC -> {
-                        kind = WordPart.Kind.AFFIX; role = MorphSegmentRole.CLITIC; bPrefix = "="
-                        note = "Enclitic (=): attached to the end of the word (e.g. possessive or object pronoun)."
-                    }
-                    MorphemeType.PREFIX -> {
-                        kind = WordPart.Kind.AFFIX; role = MorphSegmentRole.DERIVATIONAL; bSuffix = "-"
-                        note = "Prefix (-): modifies tense, person, negation, or derivation before the stem."
-                    }
-                    MorphemeType.SUFFIX -> {
-                        kind = WordPart.Kind.AFFIX; role = MorphSegmentRole.INFLECTIONAL; bPrefix = "-"
-                        note = "Inflectional suffix (-): marks grammatical case, number, gender, or person."
-                    }
-                    MorphemeType.LINKING_ELEMENT, MorphemeType.ZERO_MORPHEME -> {
-                        kind = WordPart.Kind.LINK; role = MorphSegmentRole.LINK; bPrefix = "-"; bSuffix = "-"
-                        note = "Linking element (Fugenlaut / connector) joining compound stems."
-                    }
+fun wordParts(parse: CandidateParse, written: String): List<WordPart> = MorphemeChipLayout.buildSlots(parse.morphemes).map { slot ->
+    when (slot) {
+        is MorphemeChipSlot.StackedRootPattern -> WordPart(
+            text = BiDiFormatting.isolate(slot.root.lettersIn(written) ?: slot.root.surface),
+            gloss = slot.root.gloss,
+            kind = WordPart.Kind.CORE,
+            role = MorphSegmentRole.ROOT,
+            leipzigGloss = leipzigCompact(slot.root.gloss, "ROOT"),
+            functionNote = "Non-concatenative Semitic root and vocalic template: consonants carry core lexical meaning while the pattern encodes voice, derivation, and form.",
+            rootOverlay = slot.root.surface,
+            patternOverlay = slot.pattern.surface,
+        )
+
+        is MorphemeChipSlot.Single -> {
+            val m = slot.morpheme
+            val kind: WordPart.Kind
+            val role: MorphSegmentRole
+            var bPrefix = ""
+            var bSuffix = ""
+            val note: String
+            when (m.morphemeType) {
+                MorphemeType.ROOT -> {
+                    kind = WordPart.Kind.CORE
+                    role = MorphSegmentRole.ROOT
+                    note = "Consonantal root carrying the core lexical meaning."
                 }
-                WordPart(
-                    text = MorphemeChipLayout.formattedSurface(m),
-                    gloss = m.gloss,
-                    kind = kind,
-                    role = role,
-                    boundaryPrefix = bPrefix,
-                    boundarySuffix = bSuffix,
-                    leipzigGloss = leipzigCompact(m.gloss, role.leipzigCode),
-                    functionNote = note,
-                    rootOverlay = if (role.isRootSalient) parse.root else null,
-                    patternOverlay = if (role.isRootSalient) parse.pattern else null,
-                )
+
+                MorphemeType.PATTERN -> {
+                    kind = WordPart.Kind.CORE
+                    role = MorphSegmentRole.DERIVATIONAL
+                    note = "Morphological template/pattern shaping the word’s grammatical form."
+                }
+
+                MorphemeType.STEM -> {
+                    kind = WordPart.Kind.CORE
+                    role = MorphSegmentRole.STEM
+                    note = "Core lexical stem of the word."
+                }
+
+                MorphemeType.PROCLITIC -> {
+                    kind = WordPart.Kind.AFFIX
+                    role = MorphSegmentRole.CLITIC
+                    bSuffix = "="
+                    note = "Proclitic (=): attached to the start of the word (e.g. definite article, preposition, or conjunction)."
+                }
+
+                MorphemeType.ENCLITIC -> {
+                    kind = WordPart.Kind.AFFIX
+                    role = MorphSegmentRole.CLITIC
+                    bPrefix = "="
+                    note = "Enclitic (=): attached to the end of the word (e.g. possessive or object pronoun)."
+                }
+
+                MorphemeType.PREFIX -> {
+                    kind = WordPart.Kind.AFFIX
+                    role = MorphSegmentRole.DERIVATIONAL
+                    bSuffix = "-"
+                    note = "Prefix (-): modifies tense, person, negation, or derivation before the stem."
+                }
+
+                MorphemeType.SUFFIX -> {
+                    kind = WordPart.Kind.AFFIX
+                    role = MorphSegmentRole.INFLECTIONAL
+                    bPrefix = "-"
+                    note = "Inflectional suffix (-): marks grammatical case, number, gender, or person."
+                }
+
+                MorphemeType.LINKING_ELEMENT, MorphemeType.ZERO_MORPHEME -> {
+                    kind = WordPart.Kind.LINK
+                    role = MorphSegmentRole.LINK
+                    bPrefix = "-"
+                    bSuffix = "-"
+                    note = "Linking element (Fugenlaut / connector) joining compound stems."
+                }
             }
+            WordPart(
+                text = MorphemeChipLayout.formattedSurface(m),
+                gloss = m.gloss,
+                kind = kind,
+                role = role,
+                boundaryPrefix = bPrefix,
+                boundarySuffix = bSuffix,
+                leipzigGloss = leipzigCompact(m.gloss, role.leipzigCode),
+                functionNote = note,
+                rootOverlay = if (role.isRootSalient) parse.root else null,
+                patternOverlay = if (role.isRootSalient) parse.pattern else null,
+            )
         }
     }
+}
 
 private fun leipzigCompact(gloss: String, fallback: String): String {
     val trimmed = gloss.trim()
@@ -219,12 +240,11 @@ fun headword(parse: CandidateParse): String = parse.vocalized ?: parse.lemma
  *   `ccmp` / `ss01` / `ss02` rules diacritize it live and respond to mode toggles.
  * - In **Amiri** mode, Arabic carries the vowels the engine chose there (`SPEC.md §4.5`).
  */
-fun written(token: TokenAnalysis): String =
-    if (ScriptTypography.arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
-        token.surface
-    } else {
-        token.vocalization?.text ?: token.surface
-    }
+fun written(token: TokenAnalysis): String = if (ScriptTypography.arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
+    token.surface
+} else {
+    token.vocalization?.text ?: token.surface
+}
 
 const val UNCERTAIN_VOWELS = "Vowels uncertain"
 
@@ -236,8 +256,7 @@ const val VOWEL_CAUTION =
 fun hasUncertainVowels(token: TokenAnalysis): Boolean = token.vocalization?.uncertain ?: false
 
 /** Dictionary form, when [headword] shows something else. */
-fun dictionaryForm(parse: CandidateParse): String? =
-    parse.lemma.takeIf { parse.language == Language.AR && it != headword(parse) }
+fun dictionaryForm(parse: CandidateParse): String? = parse.lemma.takeIf { parse.language == Language.AR && it != headword(parse) }
 
 /** Another reading of the same word; [detail] says how it differs. */
 data class OtherReading(val index: Int, val parse: CandidateParse, val detail: String)
@@ -248,6 +267,7 @@ data class OtherReading(val index: Int, val parse: CandidateParse, val detail: S
  */
 fun otherReadings(parses: List<CandidateParse>, shown: Int): List<OtherReading> {
     fun word(p: CandidateParse) = Triple(headword(p), p.gloss, p.pos)
+
     fun form(p: CandidateParse) = formLabel(p.language, p.pos, p.unimorphTags)
     val current = parses.getOrNull(shown) ?: return emptyList()
     val seen = mutableSetOf(word(current) to form(current))

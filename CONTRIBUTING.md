@@ -13,21 +13,45 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) and [Engineering Rules (`A
 3. **Hard Performance Gates**:
    - `morph-core` query latency must stay **`< 20 ms` p99** (target `< 5 ms` median).
    - Zero network calls in `morph-core`.
-4. **BiDi Safety**: Any morpheme chip rendered in macOS SwiftUI or Android Jetpack Compose must wrap surface text in Unicode First-Strong Isolates (`U+2068` ... `U+2069`) and follow target-language direction (RTL for `ar`, `fa`, `ur`; LTR for `de`, `en`).
+4. **BiDi Safety**: Any morpheme chip rendered in macOS SwiftUI or Android Jetpack Compose must wrap surface text in Unicode First-Strong Isolates (`U+2068` ... `U+2069`) and follow target-language direction (RTL for `ar`, `fa`; LTR for `de`).
 
 ---
 
 ## Development Setup
 
-### 1. Build Offline Language Packs
+### 0. Install the Git Hooks
+
 ```bash
-for lang in de en ar fa ur; do
+pipx install pre-commit   # or: brew install pre-commit
+pre-commit install        # sets up both the pre-commit and the commit-msg hook
+```
+
+Before each commit the hooks format and lint the files you changed. If a hook changes a file, look at the change, `git add` it and commit again. To run everything: `pre-commit run --all-files`. Continuous integration runs the same hooks.
+
+| Files                 | Tool                                                       | Settings                                      |
+| :-------------------- | :--------------------------------------------------------- | :-------------------------------------------- |
+| Python                | [ruff](https://docs.astral.sh/ruff/)                       | `ruff.toml`                                   |
+| Rust                  | rustfmt; clippy in continuous integration                  | defaults                                      |
+| Swift                 | [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) | `.swiftformat`                                |
+| Kotlin                | [ktlint](https://pinterest.github.io/ktlint/) (needs Java) | `.editorconfig`                               |
+| Shell                 | shfmt, shellcheck                                          | `.pre-commit-config.yaml`                     |
+| GitHub workflows      | actionlint                                                 | defaults                                      |
+| Markdown, YAML, JSON  | prettier                                                   | `.prettierrc.yml`                             |
+| Tables in `README.md` | cog, from `scripts/readme_gen/`                            | edit the generator or the data, not the table |
+
+The first run takes a few minutes, as the tools are fetched and built. To keep `git blame` useful across the commits that only reformat, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
+### 1. Build Offline Language Packs
+
+```bash
+for lang in ar de fa; do
   python3 -m data_pipeline.build_pack --lang "$lang"
   python3 -m data_pipeline.common.verify_pack "packs/${lang}.pack"
 done
 ```
 
 ### 2. Run Verification Checks Locally
+
 Before opening a pull request, run all applicable checks:
 
 ```bash
@@ -39,14 +63,15 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# 50-case golden test oracle
-./scripts/run-golden-tests.sh --langs de,en,ar,fa,ur
+# Golden test oracle
+./scripts/run-golden-tests.sh --langs ar,de,fa
 
 # Release latency benchmarks
 cargo bench -p morph-core
 ```
 
 For native shell changes:
+
 - **macOS**: `./scripts/build-macos.sh && swift test --package-path apps/macos`
 - **Android**: `./scripts/build-android.sh && (cd apps/android && ./gradlew assembleDebug testDebugUnitTest)`
 
@@ -60,6 +85,24 @@ See [docs/adding-a-language.md](docs/adding-a-language.md) for a step-by-step gu
 
 ## Commit Messages & Pull Requests
 
-- Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(ar): ...`, `fix(en): ...`, `docs: ...`, `ci: ...`).
-- Keep PRs focused on a single feature, bug fix, or language improvement.
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/). The commit-msg hook and continuous integration check them.
+
+```text
+<type>(<scope>): <what changes, in the imperative>
+```
+
+| Type                | For                                          |
+| :------------------ | :------------------------------------------- |
+| `feat`              | something new for the people who use Poppy   |
+| `fix`               | a bug                                        |
+| `perf`              | the same result, faster or smaller           |
+| `refactor`, `style` | code that behaves as before; formatting only |
+| `docs`, `test`      | documentation; tests                         |
+| `build`, `ci`       | dependencies, packaging, tools; workflows    |
+| `chore`, `revert`   | upkeep such as releases; undoing a commit    |
+
+- The scope is optional: a language (`ar`, `de`, `fa`), a part (`core`, `etl`, `cli`, `uniffi`, `macos`, `ios`, `android`, `ui`) or `deps`.
+- The types decide the next version number; see [`SPEC.md §13`](SPEC.md#13-versions--releases).
+- Mark a breaking change with `!` and explain it in the text: `feat(ar)!: vowel Arabic with Ichkil`.
+- Keep a pull request to one feature, bug fix or language improvement.
 - All contributions are licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, see `LICENSE`).

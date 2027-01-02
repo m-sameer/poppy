@@ -1,0 +1,9 @@
+--swift-version 5.9
+--indent 4
+--max-width none
+--ranges no-space
+--pattern-let inline
+--strip-unused-args closure-only
+--modifier-order public,override
+--disable andOperator,conditionalAssignment
+--exclude "**/Generated,**/.build,**/build"

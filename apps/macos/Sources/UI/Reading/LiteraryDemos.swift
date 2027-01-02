@@ -9,7 +9,7 @@ public struct LiteraryDemo: Identifiable {
     public let text: String
 
     public init(language: Language, code: String, author: String, text: String) {
-        self.id = code
+        id = code
         self.language = language
         self.code = code
         self.author = author

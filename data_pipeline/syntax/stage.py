@@ -17,7 +17,9 @@ def stage_syntax(conn: sqlite3.Connection, pack_dir: Path, lang: str) -> None:
     source = MODELS_DIR / lang / "syntax.bin"
     meta = json.loads((MODELS_DIR / lang / "syntax_meta.json").read_text(encoding="utf-8"))
     if sha256_file(source) != meta["syntax_bin_sha256"]:
-        raise RuntimeError(f"{source} does not match syntax_meta.json: rerun data_pipeline.syntax.export {lang}")
+        raise RuntimeError(
+            f"{source} does not match syntax_meta.json: rerun data_pipeline.syntax.export {lang}"
+        )
     conn.execute(
         "INSERT OR REPLACE INTO pack_meta (key, value) VALUES (?, ?)",
         ("syntax", json.dumps(meta["pack_meta_syntax"], ensure_ascii=False, sort_keys=True)),

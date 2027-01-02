@@ -28,7 +28,7 @@ public final class NativeTtsService: NSObject, @unchecked Sendable, AVSpeechSynt
         lock.unlock()
 
         let utterance = AVSpeechUtterance(string: trimmed)
-        let bcp47: String = switch language {
+        let bcp47 = switch language {
         case .de: "de-DE"
         case .fa: "fa-IR"
         case .ar: "ar-SA"

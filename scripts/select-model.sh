@@ -25,15 +25,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Check for Python 3.11+ with tomllib, or fallback to tomli
 PYTHON_CMD="python3"
 
 # Verify Python is available
-if ! command -v "$PYTHON_CMD" &> /dev/null; then
-    echo "Error: Python 3 is required but not found" >&2
-    exit 1
+if ! command -v "$PYTHON_CMD" &>/dev/null; then
+  echo "Error: Python 3 is required but not found" >&2
+  exit 1
 fi
 
 # Run the model router

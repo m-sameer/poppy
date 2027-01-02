@@ -54,7 +54,8 @@ enum class ByokProvider(
         displayName = "Custom (OpenAI-compatible)",
         availableModels = listOf("gemma3:4b", "qwen3:4b", "llama3.2", "gpt-4o-mini"),
         defaultEndpoint = "http://10.0.2.2:11434/v1/chat/completions",
-    );
+    ),
+    ;
 
     val defaultModel: String get() = availableModels.first()
 
@@ -171,6 +172,7 @@ class ByokMeaningService {
         val rawReply = when (provider) {
             ByokProvider.ON_DEVICE_SLM ->
                 throw IllegalStateException("Use OnDeviceSlmService for ON_DEVICE_SLM.")
+
             ByokProvider.OPENAI, ByokProvider.CUSTOM -> {
                 val ep = if (provider == ByokProvider.CUSTOM && customEndpoint.isNotBlank()) {
                     customEndpoint.trim()
@@ -179,7 +181,9 @@ class ByokMeaningService {
                 }
                 callOpenAICompatible(ep, key, activeModel, systemPrompt, userPrompt)
             }
+
             ByokProvider.ANTHROPIC -> callAnthropic(key, activeModel, systemPrompt, userPrompt)
+
             ByokProvider.GEMINI -> callGemini(key, activeModel, systemPrompt, userPrompt)
         }
         parseJsonReply(rawReply, "${provider.displayName} · $activeModel")

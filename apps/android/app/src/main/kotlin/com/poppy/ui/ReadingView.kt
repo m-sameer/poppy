@@ -34,8 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +72,6 @@ import com.poppy.ReadingSession
 import com.poppy.ReadingTab
 import com.poppy.bridge.generated.CandidateParse
 import com.poppy.bridge.generated.ClassicalArticle
-import com.poppy.bridge.generated.DpAmbiguityType
 import com.poppy.bridge.generated.ExampleKind
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.Sarf
@@ -91,11 +90,14 @@ fun ReadingView(session: ReadingSession, showCodes: Boolean, modifier: Modifier 
     Column(modifier.fillMaxWidth()) {
         when (val state = session.state) {
             ReadingState.Empty -> Start(session)
+
             is ReadingState.Loading -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Message(BiDiFormatting.isolate(state.surface), "Looking it up…")
             }
+
             is ReadingState.Error -> Message(state.title, state.detail)
+
             is ReadingState.Loaded -> Loaded(session, state, showCodes)
         }
     }
@@ -498,102 +500,6 @@ private fun AuxiliaryToolsSection(session: ReadingSession, language: Language) {
                 }
             }
         }
-
-        // Arabic DP Ambiguity (arXiv:2610.02529)
-        if (session.dpResolutions.isNotEmpty()) {
-            val modelBacked = session.dpResolutions.firstOrNull()?.modelBacked == true
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        "Arabic DP Ambiguity (arXiv:2610.02529)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        session.pipelineStatusBadge ?: ((if (modelBacked) "AraBERTv02 int8" else "Symbolic prior") +
-                            if (session.dpAppliedToTreeCount > 0) " · Tree updated" else ""),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (modelBacked) colors.primary else colors.onSurfaceVariant,
-                    )
-                }
-
-                session.dpResolutions.forEachIndexed { idx, res ->
-                    val c = res.candidate
-                    val n1Pct = (res.probN1 * 100f).roundToInt()
-                    val n2Pct = 100 - n1Pct
-                    val label = when (c.ambiguityType) {
-                        DpAmbiguityType.CONSTRUCT_STATE -> "Construct State (iḍāfa)"
-                        DpAmbiguityType.COORDINATED_DP -> "Coordinated DP"
-                        DpAmbiguityType.VP_NP_ATTACHMENT -> "VP / NP Attachment"
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.surfaceVariant, RoundedCornerShape(8.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.primary,
-                            )
-                            ScriptText(c.modifierSurface, Language.AR, 16f)
-                        }
-                        Text(
-                            "• High ($n1Pct%): ${c.n1Interpretation}",
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                            color = if (res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { session.overrideDpAttachment(idx, preferN1 = true) }
-                                .padding(vertical = 2.dp),
-                        )
-                        Text(
-                            "• Low ($n2Pct%): ${c.n2Interpretation}",
-                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                            color = if (!res.prefersN1) colors.onSurface else colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { session.overrideDpAttachment(idx, preferN1 = false) }
-                                .padding(vertical = 2.dp),
-                        )
-                        if (c.agreementFeatures.isNotBlank()) {
-                            Text(
-                                "Agree: ${c.agreementFeatures}",
-                                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { res.probN1.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                        )
-                    }
-                }
-
-                if (!modelBacked) {
-                    val status = session.modelDownloadStatus[AndroidModelBundle.ARABERT_DP]
-                    if (status != null) {
-                        Text(status, style = MaterialTheme.typography.labelSmall, color = colors.primary)
-                    } else {
-                        OutlinedButton(onClick = { session.downloadModel(AndroidModelBundle.ARABERT_DP) }) {
-                            Text("Download AraBERTv02 int8 (~130 MB)")
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -629,7 +535,13 @@ private fun SentencePanel(
                         size,
                         selected,
                         uncertain = hasUncertainVowels(token),
-                        link = if (isHead) WordLink.HEAD else if (isChild) WordLink.DEPENDENT else null,
+                        link = if (isHead) {
+                            WordLink.HEAD
+                        } else if (isChild) {
+                            WordLink.DEPENDENT
+                        } else {
+                            null
+                        },
                         modifier = Modifier.selectable(selected, role = Role.Tab) { session.selectToken(index) },
                     )
                 }
@@ -638,8 +550,10 @@ private fun SentencePanel(
         Text(
             text = when {
                 state.arcs.isEmpty() && language == Language.AR -> AnnotatedString(ARABIC_LINKS_SCOPE)
+
                 state.arcs.isEmpty() ->
                     AnnotatedString("Sentence links are not available for ${BiDiFormatting.languageDisplayName(language)} yet.")
+
                 else -> grammarText(roleLine(current, sentence), language)
             },
             color = colors.primary,
@@ -912,7 +826,13 @@ private fun WordTab(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    if (session.showSources) "Hide source" else if (showCodes) "Source and codes" else "Source",
+                    if (session.showSources) {
+                        "Hide source"
+                    } else if (showCodes) {
+                        "Source and codes"
+                    } else {
+                        "Source"
+                    },
                     color = colors.primary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1010,8 +930,7 @@ private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
 
 /** An Arabic grammar term on its own, in the font that stays legible at label size. */
 @Composable
-private fun ArabicTerm(text: String, size: Float, color: Color) =
-    Text(BiDiFormatting.isolate(text), fontFamily = ScriptTypography.grammarTerms, fontSize = size.sp, color = color)
+private fun ArabicTerm(text: String, size: Float, color: Color) = Text(BiDiFormatting.isolate(text), fontFamily = ScriptTypography.grammarTerms, fontSize = size.sp, color = color)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

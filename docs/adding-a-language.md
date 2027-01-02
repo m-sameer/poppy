@@ -7,6 +7,7 @@ Poppy's architecture is designed so new languages can be added cleanly without t
 ## Step 1: Select Open-Source Datasets
 
 Choose permissive or copyleft open-source datasets only (MIT, Apache-2.0, CC BY, CC BY-SA, GPL/LGPL):
+
 - **Lexicon & Glosses**: Kaikki.org / Wiktionary (`wiktextract` JSONL dumps, CC BY-SA 4.0 / GFDL).
 - **Inflectional Paradigms**: [UniMorph](https://unimorph.github.io/) (CC BY-SA 3.0).
 - **Morphological Rules / FSTs**: [Apertium](https://github.com/apertium) monodix/lexc (GPL-3.0) or permissive open lexicons.

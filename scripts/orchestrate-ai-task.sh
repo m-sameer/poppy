@@ -17,7 +17,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Colors for output
 RED='\033[0;31m'
@@ -27,28 +26,28 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 log_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+  echo -e "${BLUE}[INFO]${NC} $1"
 }
 
 log_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
+  echo -e "${GREEN}[SUCCESS]${NC} $1"
 }
 
 log_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
+  echo -e "${YELLOW}[WARNING]${NC} $1"
 }
 
 log_error() {
-    echo -e "${RED}[ERROR]${NC} $1" >&2
+  echo -e "${RED}[ERROR]${NC} $1" >&2
 }
 
 # Check arguments
 if [[ $# -lt 1 ]]; then
-    echo "Usage: $0 <task_type> [additional_args...]"
-    echo ""
-    echo "Available task types:"
-    "$SCRIPT_DIR/select-model.sh" --list-tasks | head -20
-    exit 1
+  echo "Usage: $0 <task_type> [additional_args...]"
+  echo ""
+  echo "Available task types:"
+  "$SCRIPT_DIR/select-model.sh" --list-tasks | head -20
+  exit 1
 fi
 
 TASK_TYPE="$1"
@@ -58,19 +57,19 @@ shift
 log_info "Selecting optimal model for task: $TASK_TYPE"
 
 MODEL_OUTPUT=$("$SCRIPT_DIR/select-model.sh" --task "$TASK_TYPE" --output env 2>&1) || {
-    log_error "Failed to select model: $MODEL_OUTPUT"
-    exit 1
+  log_error "Failed to select model: $MODEL_OUTPUT"
+  exit 1
 }
 
 # Parse environment variables from output
 while IFS='=' read -r key value; do
-    case "$key" in
-        MODEL_ID) export MODEL_ID="$value" ;;
-        MODEL_VARIANT) export MODEL_VARIANT="$value" ;;
-        MODEL_TIER) export MODEL_TIER="$value" ;;
-        TASK_TYPE) export SELECTED_TASK_TYPE="$value" ;;
-    esac
-done <<< "$MODEL_OUTPUT"
+  case "$key" in
+    MODEL_ID) export MODEL_ID="$value" ;;
+    MODEL_VARIANT) export MODEL_VARIANT="$value" ;;
+    MODEL_TIER) export MODEL_TIER="$value" ;;
+    TASK_TYPE) export SELECTED_TASK_TYPE="$value" ;;
+  esac
+done <<<"$MODEL_OUTPUT"
 
 log_success "Selected model: $MODEL_ID"
 log_info "  Variant: $MODEL_VARIANT"
@@ -92,7 +91,7 @@ log_info "  MODEL_TIER=$MODEL_TIER"
 
 # If additional arguments provided, show them
 if [[ $# -gt 0 ]]; then
-    log_info "Additional arguments: $*"
+  log_info "Additional arguments: $*"
 fi
 
 # Placeholder for actual AI task execution

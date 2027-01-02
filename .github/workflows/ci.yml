@@ -18,43 +18,57 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  readme-check:
-    name: README.md Dynamic Blocks Check (cogapp)
+  style:
+    name: Format, Lint & Commit Messages
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Check if relevant files changed
-        id: changed
-        run: |
-          if git diff --name-only ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }} | grep -qE '^(README\.md|scripts/generate-readme\.py|scripts/readme_gen/|packs/.*/manifest\.json|tests/golden_tests\.json)'; then
-            echo "relevant=true" >> $GITHUB_OUTPUT
-          else
-            echo "relevant=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Setup Python
-        if: steps.changed.outputs.relevant == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install cogapp
-        if: steps.changed.outputs.relevant == 'true'
-        run: pip install cogapp
+      - name: Setup Java (ktlint)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
-      - name: Check README.md dynamic blocks are in sync
-        if: steps.changed.outputs.relevant == 'true'
+      - name: Cache hooks
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Install pre-commit
+        run: pip install pre-commit
+
+      - name: Run all hooks
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Check the commit messages and the title of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          if ! cog -P -c --check README.md; then
-            echo "::error::README.md is out of sync with cog blocks."
-            echo "::error::Run 'pre-commit run update-readme --all-files' to fix this."
-            exit 1
-          fi
-        shell: bash
+          message="$(mktemp)"
+          failed=0
+          check() {
+            pre-commit run conventional-pre-commit --hook-stage commit-msg \
+              --commit-msg-filename "$message" || failed=1
+          }
+          printf '%s\n' "$TITLE" > "$message"
+          check
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            git log -1 --format=%B "$commit" > "$message"
+            check
+          done
+          exit "$failed"
 
   rust-lint:
     name: Rust Format, Clippy & Unit Tests

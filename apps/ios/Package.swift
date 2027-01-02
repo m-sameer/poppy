@@ -1,21 +1,21 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
-// Poppy iOS / iPadOS native app package (Phase 12 Run E).
-//
-// Layout mirrors apps/macos/Package.swift. A single xcframework ships two platform slices so the
-// package can be built both for host tooling and for the iOS simulator from one module name:
-//
-//   * MorphCoreFFI -> Frameworks/MorphCore.xcframework
-//       - macos-arm64_x86_64 slice  : linked by the host smoke runner & unit tests.
-//       - ios-arm64-simulator slice : linked by the `Poppy` iOS app target.
-//
-//   * PoppyCore    -> pure logic + SwiftUI UI building blocks (BiDi, typography, pack validation,
-//                     morpheme chips). References the UniFFI domain types only through the bridge.
-//   * PoppyBridge  -> thin UniFFI wrapper (`MorphEngineBridge`) over the generated bindings.
-//
-// `PoppyCore` contains zero morphological analysis: every parse goes through morph-core over UniFFI.
-// Language packs are loaded from disk at runtime and are never bundled (`AGENTS.md` §1.2 / §3).
+/// Poppy iOS / iPadOS native app package (Phase 12 Run E).
+///
+/// Layout mirrors apps/macos/Package.swift. A single xcframework ships two platform slices so the
+/// package can be built both for host tooling and for the iOS simulator from one module name:
+///
+///   * MorphCoreFFI -> Frameworks/MorphCore.xcframework
+///       - macos-arm64_x86_64 slice  : linked by the host smoke runner & unit tests.
+///       - ios-arm64-simulator slice : linked by the `Poppy` iOS app target.
+///
+///   * PoppyCore    -> pure logic + SwiftUI UI building blocks (BiDi, typography, pack validation,
+///                     morpheme chips). References the UniFFI domain types only through the bridge.
+///   * PoppyBridge  -> thin UniFFI wrapper (`MorphEngineBridge`) over the generated bindings.
+///
+/// `PoppyCore` contains zero morphological analysis: every parse goes through morph-core over UniFFI.
+/// Language packs are loaded from disk at runtime and are never bundled (`AGENTS.md` §1.2 / §3).
 let package = Package(
     name: "PoppyIOS",
     platforms: [
@@ -51,7 +51,8 @@ let package = Package(
         .target(
             name: "PoppyCore",
             dependencies: ["PoppyBridge"],
-            path: "Sources/PoppyCore"
+            path: "Sources/PoppyCore",
+            swiftSettings: [.define("POPPY_IOS")]
         ),
 
         // --- The iOS/iPadOS app (SwiftUI). It links the `ios-arm64-simulator` xcframework

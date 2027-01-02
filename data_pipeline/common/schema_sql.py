@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -143,7 +143,7 @@ def write_pack_meta(
     built_at: str | None = None,
 ) -> None:
     """Populate all required pack_meta keys."""
-    ts = built_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts = built_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     meta = {
         "lang": lang,
         "pack_version": pack_version,
@@ -163,7 +163,9 @@ def finalize_db(conn: sqlite3.Connection) -> None:
     """Verify foreign keys and compact/optimize SQLite database for read-only mmap."""
     fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
     if fk_errors:
-        raise RuntimeError(f"SQLite foreign_key_check failed with {len(fk_errors)} errors: {fk_errors[:5]}")
+        raise RuntimeError(
+            f"SQLite foreign_key_check failed with {len(fk_errors)} errors: {fk_errors[:5]}"
+        )
     conn.commit()
     conn.execute("ANALYZE")
     conn.execute("VACUUM")

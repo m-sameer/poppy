@@ -54,7 +54,7 @@ public final class HotkeyManager {
     @discardableResult
     public func register(combo: HotkeyCombo = .defaultLookup, onTrigger: @escaping () -> Void) -> Bool {
         unregister()
-        self.handler = onTrigger
+        handler = onTrigger
 
         var eventSpec = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),

@@ -59,14 +59,14 @@ IRAB_MARK_SET = set("\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652")
 
 # 14 word-final iʿrāb diacritic classes predicted by the multi-task head.
 IRAB_CLASSES = [
-    "",              # 0: none
-    "\u064e",        # 1: fatha
-    "\u064f",        # 2: damma
-    "\u0650",        # 3: kasra
-    "\u0652",        # 4: sukun
-    "\u064b",        # 5: fathatan
-    "\u064c",        # 6: dammatan
-    "\u064d",        # 7: kasratan
+    "",  # 0: none
+    "\u064e",  # 1: fatha
+    "\u064f",  # 2: damma
+    "\u0650",  # 3: kasra
+    "\u0652",  # 4: sukun
+    "\u064b",  # 5: fathatan
+    "\u064c",  # 6: dammatan
+    "\u064d",  # 7: kasratan
     "\u0651\u064e",  # 8: shadda + fatha
     "\u0651\u064f",  # 9: shadda + damma
     "\u0651\u0650",  # 10: shadda + kasra
@@ -96,7 +96,9 @@ def extract_final_irab_id(vowelled_word: str) -> int:
     has_shadda = "\u0651" in trailing_marks
     vowels = [m for m in trailing_marks if m != "\u0651"]
     vowel = vowels[-1] if vowels else ""
-    key = ("\u0651" if has_shadda and vowel in "\u064e\u064f\u0650\u064b\u064c\u064d" else "") + vowel
+    key = (
+        "\u0651" if has_shadda and vowel in "\u064e\u064f\u0650\u064b\u064c\u064d" else ""
+    ) + vowel
     return IRAB_TO_ID.get(key, 0)
 
 
@@ -294,7 +296,9 @@ def collate(batch: list[dict], pad_id: int) -> dict[str, torch.Tensor]:
 
 
 @torch.no_grad()
-def evaluate_split(model: BiaffineDependencyParser, items: list[dict], pad_id: int, device: torch.device) -> tuple[float, float]:
+def evaluate_split(
+    model: BiaffineDependencyParser, items: list[dict], pad_id: int, device: torch.device
+) -> tuple[float, float]:
     model.eval()
     total = 0
     uas_ok = 0
@@ -330,7 +334,9 @@ def evaluate_split(model: BiaffineDependencyParser, items: list[dict], pad_id: i
 
 
 @torch.no_grad()
-def evaluate_irab(model: BiaffineDependencyParser, items: list[dict], pad_id: int, device: torch.device) -> float:
+def evaluate_irab(
+    model: BiaffineDependencyParser, items: list[dict], pad_id: int, device: torch.device
+) -> float:
     model.eval()
     total = 0
     ok = 0
@@ -372,10 +378,12 @@ def main() -> int:
     pud_train = [s for i, s in enumerate(pud_all) if i % 5 != 0]
     pud_dev = [s for i, s in enumerate(pud_all) if i % 5 == 0]
 
-    labels = ["root"] + sorted({t.dep for s in (q_train_v + pud_train) for t in s.tokens} - {"root"})
+    labels = ["root"] + sorted(
+        {t.dep for s in (q_train_v + pud_train) for t in s.tokens} - {"root"}
+    )
     if "irab:other" not in labels:
         labels.append("irab:other")
-    label_to_id = {l: i for i, l in enumerate(labels)}
+    label_to_id = {label: i for i, label in enumerate(labels)}
 
     train_items: list[dict] = []
     for s in q_train_v:
@@ -391,7 +399,11 @@ def main() -> int:
         if item:
             train_items.append(item)
     # 4x oversample MSA PUD (diacritic-stripped)
-    pud_enc = [e for s in pud_train if (e := encode_sentence(s, tok, label_to_id, strip_marks=True, supervise_irab=False))]
+    pud_enc = [
+        e
+        for s in pud_train
+        if (e := encode_sentence(s, tok, label_to_id, strip_marks=True, supervise_irab=False))
+    ]
     train_items.extend(pud_enc * 4)
 
     # Tashkeela vowelled MSA + classical Arabic sentences for multi-task word-final iʿrāb supervision
@@ -416,10 +428,12 @@ def main() -> int:
                 if len(tash_val_items) >= MAX_TASHKEELA_VAL:
                     break
 
-    q_dev_items = [e for s in q_dev_v if (e := encode_sentence(s, tok, label_to_id, strip_marks=False))] + [
-        e for s in q_dev_t if (e := encode_sentence(s, tok, label_to_id, strip_marks=True))
+    q_dev_items = [
+        e for s in q_dev_v if (e := encode_sentence(s, tok, label_to_id, strip_marks=False))
+    ] + [e for s in q_dev_t if (e := encode_sentence(s, tok, label_to_id, strip_marks=True))]
+    pud_dev_items = [
+        e for s in pud_dev if (e := encode_sentence(s, tok, label_to_id, strip_marks=True))
     ]
-    pud_dev_items = [e for s in pud_dev if (e := encode_sentence(s, tok, label_to_id, strip_marks=True))]
 
     print(
         f"[camelbert-syntax] Train={len(train_items)} ({len(pud_enc)}x4 MSA PUD, {len(tash_train_items)} Tashkeela) | "
@@ -470,7 +484,9 @@ def main() -> int:
                 b_idx = torch.arange(safe_h.size(0), device=device).unsqueeze(1)
                 w_idx = torch.arange(safe_h.size(1), device=device).unsqueeze(0)
                 gold_rel_logits = rel_logits[b_idx, w_idx, safe_h]
-                rel_loss = ce(gold_rel_logits.reshape(-1, gold_rel_logits.size(-1)), gold_r.reshape(-1))
+                rel_loss = ce(
+                    gold_rel_logits.reshape(-1, gold_rel_logits.size(-1)), gold_r.reshape(-1)
+                )
                 loss = loss + arc_loss + rel_loss
             if (gold_i != -100).any():
                 irab_loss = ce(irab_logits.reshape(-1, irab_logits.size(-1)), gold_i.reshape(-1))
@@ -485,10 +501,14 @@ def main() -> int:
 
         q_uas, q_las = evaluate_split(model, q_dev_items, tok.pad_token_id, device)
         m_uas, m_las = evaluate_split(model, pud_dev_items, tok.pad_token_id, device)
-        irab_acc = evaluate_irab(model, tash_val_items, tok.pad_token_id, device) if tash_val_items else 0.0
+        irab_acc = (
+            evaluate_irab(model, tash_val_items, tok.pad_token_id, device)
+            if tash_val_items
+            else 0.0
+        )
         avg = 0.4 * q_uas + 0.4 * m_uas + 0.2 * irab_acc
         print(
-            f"[camelbert-syntax] epoch {epoch}/{EPOCHS}: loss={loss_sum/len(batches):.4f} | "
+            f"[camelbert-syntax] epoch {epoch}/{EPOCHS}: loss={loss_sum / len(batches):.4f} | "
             f"Quranic UAS={q_uas:.2f} LAS={q_las:.2f} | MSA PUD UAS={m_uas:.2f} LAS={m_las:.2f} | "
             f"Tashkeela Irab={irab_acc:.2f}%",
             flush=True,
@@ -547,7 +567,9 @@ def main() -> int:
     # Copy vocab.txt from HuggingFace cache and write labels.json
     hf_vocab = Path(hf_hub_download(BASE_MODEL, "vocab.txt"))
     vocab_path.write_bytes(hf_vocab.read_bytes())
-    labels_path.write_text(json.dumps(labels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    labels_path.write_text(
+        json.dumps(labels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     # Verify int8 ONNX accuracy on MSA PUD dev + Tashkeela val via ONNX Runtime
     sess = ort.InferenceSession(str(int8_path), providers=["CPUExecutionProvider"])
@@ -556,7 +578,9 @@ def main() -> int:
         ids = np.array([item["input_ids"]], dtype=np.int64)
         mask = np.ones_like(ids, dtype=np.int64)
         ws = np.array([item["word_starts"]], dtype=np.int64)
-        arc_l, rel_l, _ = sess.run(None, {"input_ids": ids, "attention_mask": mask, "word_starts": ws})
+        arc_l, rel_l, _ = sess.run(
+            None, {"input_ids": ids, "attention_mask": mask, "word_starts": ws}
+        )
         arc_l = arc_l[0]
         rel_l = rel_l[0]
         np.fill_diagonal(arc_l, -1e9)
@@ -587,7 +611,7 @@ def main() -> int:
     int8_irab_acc = round(100.0 * i_ok / max(1, i_tot), 2)
     print(
         f"[camelbert-syntax] int8 ONNX verified ({int8_path.stat().st_size / 1e6:.1f} MB): "
-        f"MSA PUD UAS={int8_msa_uas:.2f} LAS={int8_msa_las:.2f} | Tashkeela Irab={int8_irab_acc:.2f}% in {time.time()-t0:.1f}s",
+        f"MSA PUD UAS={int8_msa_uas:.2f} LAS={int8_msa_las:.2f} | Tashkeela Irab={int8_irab_acc:.2f}% in {time.time() - t0:.1f}s",
         flush=True,
     )
 

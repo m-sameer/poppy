@@ -113,10 +113,10 @@ public final class OnnxRuntimeEnv: @unchecked Sendable {
             throw OnnxRuntimeError.runtimeError("CreateCpuMemoryInfo returned nil")
         }
 
-        self.handle = dylib
-        self.apiPtr = api
-        self.envPtr = createdEnv
-        self.memInfoPtr = createdMem
+        handle = dylib
+        apiPtr = api
+        envPtr = createdEnv
+        memInfoPtr = createdMem
         return (api, createdEnv, createdMem)
     }
 
@@ -138,8 +138,8 @@ public final class OnnxSession: @unchecked Sendable {
     public init(modelPath: String, intraOpThreads: Int32 = 3) throws {
         let ctx = try OnnxRuntimeEnv.shared.ensureReady()
         let ortApi = ctx.api
-        self.api = ortApi
-        self.memInfo = ctx.memInfo
+        api = ortApi
+        memInfo = ctx.memInfo
 
         var opts: OpaquePointer?
         if let st = ortApi.pointee.CreateSessionOptions(&opts) {
@@ -167,7 +167,7 @@ public final class OnnxSession: @unchecked Sendable {
         guard let created = sess else {
             throw OnnxRuntimeError.runtimeError("CreateSession returned nil for \(modelPath)")
         }
-        var outCount: Int = 0
+        var outCount = 0
         var names: [String] = []
         if ortApi.pointee.SessionGetOutputCount(created, &outCount) == nil {
             var alloc: UnsafeMutablePointer<OrtAllocator>?
@@ -183,8 +183,8 @@ public final class OnnxSession: @unchecked Sendable {
                 }
             }
         }
-        self.outputNames = names
-        self.session = created
+        outputNames = names
+        session = created
     }
 
     deinit {
@@ -342,7 +342,7 @@ public final class OnnxSession: @unchecked Sendable {
                 throw OnnxRuntimeError.runtimeError(OnnxRuntimeEnv.consumeStatus(api, st))
             }
             defer { if let ti = typeInfo { api.pointee.ReleaseTensorTypeAndShapeInfo(ti) } }
-            var dimCount: Int = 0
+            var dimCount = 0
             if let st = api.pointee.GetDimensionsCount(typeInfo, &dimCount) {
                 throw OnnxRuntimeError.runtimeError(OnnxRuntimeEnv.consumeStatus(api, st))
             }

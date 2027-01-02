@@ -112,22 +112,26 @@ def verify_syntax_component(pack_dir: Path, lang: str, meta: dict[str, str]) -> 
 
 
 # Most words of the test texts that may be vowelled wrongly, case endings included, measured
-# through the engine (data_pipeline/vocalize/score.py). 7.74 % when the model was added.
-MAX_VOWEL_ERRORS = 8.5
+# through the engine (data_pipeline/vocalize/score.py): classical texts, then modern news.
+MAX_VOWEL_ERRORS = {"test_engine": 5.5, "wikinews_engine": 12.0}
 
 
 def verify_vocalize_component(pack_dir: Path, meta: dict[str, str]) -> dict[str, object]:
     """Check the Arabic vowelling model's identity and recorded accuracy (SPEC.md §4.5)."""
-    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC1\0"):
+    if not (pack_dir / "vocalize.bin").read_bytes().startswith(b"POPVOC2\0"):
         raise ValueError("vocalize.bin has the wrong magic or version")
     if "vocalize" not in meta:
         raise ValueError("pack_meta missing 'vocalize' key for a pack with vocalize.bin")
-    result = json.loads(meta["vocalize"]).get("test_engine")
-    if not result:
-        raise ValueError("pack_meta.vocalize has no engine test score: run data_pipeline.vocalize.score test --record")
-    if result["wer"] > MAX_VOWEL_ERRORS:
-        raise ValueError(f"vowelling error rate {result['wer']} % exceeds {MAX_VOWEL_ERRORS} %")
-    return {"vowel_errors": result["wer"]}
+    recorded = json.loads(meta["vocalize"])
+    for name, most in MAX_VOWEL_ERRORS.items():
+        result = recorded.get(name)
+        if not result:
+            raise ValueError(
+                f"pack_meta.vocalize has no {name} score: run data_pipeline.vocalize.score --record"
+            )
+        if result["wer"] > most:
+            raise ValueError(f"vowelling error rate {result['wer']} % in {name} exceeds {most} %")
+    return {"vowel_errors": recorded["test_engine"]["wer"]}
 
 
 def verify_pack(pack_dir: Path) -> dict[str, object]:
@@ -153,7 +157,13 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         )
 
     # 1. Required files
-    required_files = ["manifest.json", "lexicon.db", "surface.fst", "stems.fst", f"LICENSE-{lang}.txt"]
+    required_files = [
+        "manifest.json",
+        "lexicon.db",
+        "surface.fst",
+        "stems.fst",
+        f"LICENSE-{lang}.txt",
+    ]
     if lang == "de":
         required_files.append("charsplit.fst")
         required_files.append("syntax.bin")  # de ships the int8 dependency parser (S1)
@@ -193,7 +203,9 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
     for p in all_files:
         rel = p.relative_to(pack_dir).as_posix()
         if rel != "manifest.json" and rel not in manifest_files:
-            raise ValueError(f"Unaccounted file in pack directory not listed in manifest.json: {rel}")
+            raise ValueError(
+                f"Unaccounted file in pack directory not listed in manifest.json: {rel}"
+            )
 
     # 4. Verify BurntSushi .fst files
     for fst_name in ("surface.fst", "stems.fst", "charsplit.fst"):
@@ -244,7 +256,8 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
         unknown_bit = 1 << len(datasets)
         for table in ("lemmas", "morph_forms"):
             bad = conn.execute(
-                f"SELECT COUNT(*) FROM {table} WHERE source_mask <= 0 OR source_mask >= ?", (unknown_bit,)
+                f"SELECT COUNT(*) FROM {table} WHERE source_mask <= 0 OR source_mask >= ?",
+                (unknown_bit,),
             ).fetchone()[0]
             if bad:
                 raise ValueError(f"{table} has {bad} rows without a valid source_mask")
@@ -266,9 +279,13 @@ def verify_pack(pack_dir: Path) -> dict[str, object]:
             for mat in ("AB", "BC", "AC"):
                 if mat not in ar_compat or ar_compat[mat][2] == 0:
                     raise ValueError(f"{lang.upper()} pack missing compatibility matrix '{mat}'")
-            articles = dict(conn.execute("SELECT title, COUNT(*) FROM classical_articles GROUP BY title"))
+            articles = dict(
+                conn.execute("SELECT title, COUNT(*) FROM classical_articles GROUP BY title")
+            )
             if set(articles) != {source.title for source in CLASSICAL_SOURCES}:
-                raise ValueError(f"ar pack must hold exactly the approved classical dictionaries, got {sorted(articles)}")
+                raise ValueError(
+                    f"ar pack must hold exactly the approved classical dictionaries, got {sorted(articles)}"
+                )
             extra["classical_articles"] = sum(articles.values())
             extra["arabic_affixes"] = ar_affixes
             extra["arabic_stems"] = ar_stems

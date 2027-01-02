@@ -76,13 +76,12 @@ object DependencyArcs {
         sentence: SentenceAnalysisResponse,
         token: TokenAnalysis,
         baseElapsedUs: ULong,
-    ): AnalysisResponse =
-        AnalysisResponse(
-            querySurface = token.surface,
-            normalizedSurface = token.normalizedSurface,
-            detectedScript = token.detectedScript,
-            languageCandidates = sentence.languageCandidates,
-            parses = token.parses,
-            elapsedUs = baseElapsedUs,
-        )
+    ): AnalysisResponse = AnalysisResponse(
+        querySurface = token.surface,
+        normalizedSurface = token.normalizedSurface,
+        detectedScript = token.detectedScript,
+        languageCandidates = sentence.languageCandidates,
+        parses = token.parses,
+        elapsedUs = baseElapsedUs,
+    )
 }

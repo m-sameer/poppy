@@ -292,10 +292,11 @@ public enum ReadingRules {
     /// The word as shown in its sentence: Arabic carries the vowels the engine chose there
     /// (`SPEC.md §4.5`).
     public static func written(_ token: TokenAnalysis) -> String {
-        #if os(macOS)
-        if BiDiFormatting.arabicFontChoice == .tashkeelKitab {
-            return token.surface
-        }
+        // POPPY_IOS: the iOS package also builds for macOS, to run its tests, and has no font choice.
+        #if os(macOS) && !POPPY_IOS
+            if BiDiFormatting.arabicFontChoice == .tashkeelKitab {
+                return token.surface
+            }
         #endif
         return token.vocalization?.text ?? token.surface
     }
@@ -304,7 +305,7 @@ public enum ReadingRules {
     /// Shown under a vowelled sentence.
     public static let vowelCaution =
         "Vowels and case endings are chosen automatically and can be wrong, more often in modern texts. "
-        + "Grey words are the doubtful ones."
+            + "Grey words are the doubtful ones."
 
     public static func hasUncertainVowels(_ token: TokenAnalysis) -> Bool {
         token.vocalization?.uncertain ?? false

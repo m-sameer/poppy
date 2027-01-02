@@ -240,7 +240,9 @@ def extract_etymology(entry: dict[str, Any]) -> tuple[str | None, bytes, bytes |
         summary = fallback_summary(steps)
     summary_z = zlib.compress(summary.encode("utf-8"), level=9)
     steps_json_z = (
-        zlib.compress(json.dumps(steps, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), level=9)
+        zlib.compress(
+            json.dumps(steps, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), level=9
+        )
         if steps
         else None
     )

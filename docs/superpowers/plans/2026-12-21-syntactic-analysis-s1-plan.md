@@ -7,6 +7,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 ## Tasks
 
 ### T1 — UD data (Python ETL)
+
 - `data_pipeline/syntax/__init__.py`, `data_pipeline/syntax/download.py`
   - Fetch UD **v2.14 German-GSD** (CoNLL-U train/dev/test) from the official
     `UniversalDependencies/UD_German-GSD` GitHub release into
@@ -17,6 +18,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 - Exit: `python3 -m data_pipeline.syntax.download de` → cache populated + printed summary.
 
 ### T2 — Training (Python ETL, PyTorch CPU)
+
 - `data_pipeline/syntax/train.py`
   - Features (shared layout, must match Rust inference exactly):
     char 3–5-gram buckets (lowercased, shared 100k-vocab hash) + UPOS 18 one-hot
@@ -32,6 +34,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 - Exit: training run reports dev UAS ≥ 92.
 
 ### T3 — Export to pack format
+
 - `data_pipeline/syntax/export.py`
   - Quantize fp32 → int8 (per-tensor scales in header).
   - `syntax.bin` layout v1 (documented in `docs/pack-format.md`):
@@ -45,6 +48,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 - Exit: `syntax.bin` ≤ 1 MB + `pack_meta.syntax` JSON.
 
 ### T4 — Pack integration
+
 - `data_pipeline/langs/de.py`: after lexicon build, if a trained model exists,
   write `syntax.bin` into `packs/de.pack/`, add UD dataset to `datasets_json` /
   `licenses_summary` (CC BY-SA 4.0), add `syntax` key to `pack_meta`, include
@@ -60,6 +64,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 - Exit: rebuilt de.pack verifies, ≤ 40 MB.
 
 ### T5 — Rust inference
+
 - `crates/morph-core/src/syntax/` (new module):
   - `format.rs`: parse `syntax.bin` header/weights (typed errors →
     `MorphError::InvalidPack` at pack load, per "Zero Silent Failures").
@@ -68,7 +73,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
     (fixed UniMorph→UPOS/coarse-bits mapping table, documented in code).
   - `LoadedPack.syntax: Option<SyntaxModel>` (optional like `charsplit_fst`).
 - `schema.rs`: `TokenSyntax { head: u32, relation: String, pos: PartOfSpeech,
-  pos_score: f32 }`; `TokenAnalysis.syntax: Option<TokenSyntax>` (serde default).
+pos_score: f32 }`; `TokenAnalysis.syntax: Option<TokenSyntax>` (serde default).
 - `lib.rs analyze_sentence`: attach syntax when the pack has the component and
   the sentence has 2+ tokens; inference failure → `None` for that sentence (typed,
   never a panic).
@@ -80,6 +85,7 @@ en + ar + macOS UI are S2; rollout + parity is S3.
 - Exit: `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` green.
 
 ### T6 — CLI, golden, latency
+
 - `morph-cli`: `analyze --sentence "<text>"` prints per-token `head→relation`
   (dev + golden support).
 - Golden: **add** `syntax-de-*` cases (2–3 hand-verified GSD sentences; assert
@@ -91,12 +97,14 @@ en + ar + macOS UI are S2; rollout + parity is S3.
   (new `test_syntax_export.py`: header, gates, reference, size).
 
 ### T7 — Docs
+
 - `SPEC.md`: new § Syntactic Analysis (component, format, `pack_meta.syntax`,
   gates, absence semantics) + §3 schema additions.
 - `docs/pack-format.md`: `syntax.bin` layout.
 - Commit per task with full verification output; push after each green task.
 
 ## Verification matrix (AGENTS.md §5, exact)
+
 - `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - `./scripts/run-golden-tests.sh` (+ `--langs de` for iteration)
 - `cargo bench -p morph-core`

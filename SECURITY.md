@@ -17,6 +17,7 @@ Instead, report it privately via **GitHub Security Advisories**:
 <https://github.com/m-sameer/poppy/security/advisories/new>
 
 Please include:
+
 1. A description of the vulnerability and its potential impact.
 2. Steps to reproduce (including OS version and language pack if applicable).
 3. Any suggested fix or mitigation.

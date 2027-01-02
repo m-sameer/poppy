@@ -1,11 +1,12 @@
 """Score the vowels Poppy shows, through the same call the apps make.
 
     cargo build --release -p morph-cli
-    data_pipeline/.venv/bin/python -m data_pipeline.vocalize.score test [--record]
+    data_pipeline/.venv/bin/python -m data_pipeline.vocalize.score test|wikinews [--record]
 
 Counts words whose vowels differ from the edited text, case ending included. Spelling choices
 that do not change the pronunciation are ignored (`corpus.heard`). Words Poppy leaves
-unvowelled count as wrong. `--record` writes the result into `vocalize_meta.json`.
+unvowelled count as wrong. `--record` writes the result into `vocalize_meta.json`. The `test`
+texts are classical, `wikinews` is modern news.
 """
 
 from __future__ import annotations
@@ -14,25 +15,44 @@ import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from data_pipeline.vocalize.corpus import MARKS, SUKUN, Token, bare, heard, read
 from data_pipeline.vocalize.datasets import text as split_text
-from data_pipeline.vocalize.engine import CLI, REPO
 from data_pipeline.vocalize.export import MODEL_DIR, UNCERTAIN_BELOW
 
+REPO = Path(__file__).resolve().parents[2]
+CLI = REPO / "target" / "release" / "morph-cli"
 ENDING = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651"
 MAX_WORDS = 96
 
 
 def vowelled(line: list[Token]) -> list[dict | None]:
     text = "".join(t.gap + bare(t.marked) for t in line)
-    run = subprocess.run([str(CLI), "sentence", "--packs", str(REPO / "packs"), "--lang", "ar", "--max", "1", "--json", text],
-                         capture_output=True, text=True, check=True)
+    run = subprocess.run(
+        [
+            str(CLI),
+            "sentence",
+            "--packs",
+            str(REPO / "packs"),
+            "--lang",
+            "ar",
+            "--max",
+            "1",
+            "--json",
+            text,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     tokens = json.loads(run.stdout)["tokens"]
     out, at = [], 0
     for token in line:
         word = bare(token.marked)
-        hit = next((k for k in range(at, min(at + 4, len(tokens))) if tokens[k]["surface"] == word), None)
+        hit = next(
+            (k for k in range(at, min(at + 4, len(tokens))) if tokens[k]["surface"] == word), None
+        )
         at = at if hit is None else hit + 1
         out.append(None if hit is None else tokens[hit].get("vocalization"))
     return out
@@ -48,7 +68,11 @@ def agrees(got: str, gold: str, following: str) -> bool:
 
 
 def score(split: str, limit: int | None = None) -> dict[str, float]:
-    lines = [line[i : i + MAX_WORDS] for line in read(split_text(split))[:limit] for i in range(0, len(line), MAX_WORDS)]
+    lines = [
+        line[i : i + MAX_WORDS]
+        for line in read(split_text(split))[:limit]
+        for i in range(0, len(line), MAX_WORDS)
+    ]
     words = wrong = wrong_stem = missing = flagged = flagged_wrong = 0
     confidences: list[tuple[float, bool]] = []
     with ThreadPoolExecutor(8) as pool:
@@ -64,7 +88,9 @@ def score(split: str, limit: int | None = None) -> dict[str, float]:
                     wrong += 1
                     wrong_stem += 1
                     continue
-                assert MARKS.sub("", answer["text"]) == bare(token.marked), "vowelling changed the spelling"
+                assert MARKS.sub("", answer["text"]) == bare(token.marked), (
+                    "vowelling changed the spelling"
+                )
                 got = heard(answer["text"])
                 ok = agrees(answer["text"], token.marked, following)
                 confidences.append((answer["confidence"], ok))
@@ -72,10 +98,12 @@ def score(split: str, limit: int | None = None) -> dict[str, float]:
                 wrong_stem += got.rstrip(ENDING) != gold.rstrip(ENDING)
                 flagged += answer["uncertain"]
                 flagged_wrong += answer["uncertain"] and not ok
-    for limit_at in (0.6, 0.7, 0.8, 0.85, 0.9, 0.95):
+    for limit_at in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
         low = [ok for c, ok in confidences if c < limit_at]
         bad = low.count(False)
-        print(f"below {limit_at}: {len(low) / words:.1%} of words, {bad / max(1, len(low)):.0%} wrong, {bad / wrong:.0%} of errors")
+        print(
+            f"below {limit_at}: {len(low) / words:.1%} of words, {bad / max(1, len(low)):.0%} wrong, {bad / wrong:.0%} of errors"
+        )
     return {
         "words": words,
         "wer": round(100 * wrong / words, 2),

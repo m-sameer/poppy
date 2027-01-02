@@ -5,13 +5,13 @@ import com.poppy.bridge.generated.Evidence
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.LanguageScore
 import com.poppy.bridge.generated.PartOfSpeech
+import com.poppy.bridge.generated.Script
 import com.poppy.bridge.generated.SentenceAnalysisResponse
 import com.poppy.bridge.generated.SentenceSplit
-import com.poppy.bridge.generated.Script
-import com.poppy.bridge.generated.TokenAnalysis
-import com.poppy.bridge.generated.Vocalization
-import com.poppy.bridge.generated.TokenSyntax
 import com.poppy.bridge.generated.TextSpan
+import com.poppy.bridge.generated.TokenAnalysis
+import com.poppy.bridge.generated.TokenSyntax
+import com.poppy.bridge.generated.Vocalization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,36 +25,33 @@ import org.junit.Test
  */
 class DependencyArcsTest {
 
-    private fun token(index: Int, start: Int, syntax: TokenSyntax? = null): TokenAnalysis =
-        TokenAnalysis(
-            index = index.toUInt(),
-            surface = "t$index",
-            normalizedSurface = "t$index",
-            span = TextSpan(
-                byteStart = start.toUInt(),
-                byteEnd = (start + 1).toUInt(),
-                utf16Start = start.toUInt(),
-                utf16End = (start + 1).toUInt(),
-            ),
-            detectedScript = Script.LATIN,
-            parses = emptyList(),
-            syntax = syntax,
-            vocalization = null,
-        )
+    private fun token(index: Int, start: Int, syntax: TokenSyntax? = null): TokenAnalysis = TokenAnalysis(
+        index = index.toUInt(),
+        surface = "t$index",
+        normalizedSurface = "t$index",
+        span = TextSpan(
+            byteStart = start.toUInt(),
+            byteEnd = (start + 1).toUInt(),
+            utf16Start = start.toUInt(),
+            utf16End = (start + 1).toUInt(),
+        ),
+        detectedScript = Script.LATIN,
+        parses = emptyList(),
+        syntax = syntax,
+        vocalization = null,
+    )
 
-    private fun syntax(head: Int, relation: String = "dep"): TokenSyntax =
-        TokenSyntax(head.toUInt(), relation, PartOfSpeech.UNKNOWN, 1f)
+    private fun syntax(head: Int, relation: String = "dep"): TokenSyntax = TokenSyntax(head.toUInt(), relation, PartOfSpeech.UNKNOWN, 1f)
 
-    private fun sentence(start: Int, end: Int): SentenceSplit =
-        SentenceSplit(
-            text = "s",
-            span = TextSpan(
-                byteStart = start.toUInt(),
-                byteEnd = end.toUInt(),
-                utf16Start = start.toUInt(),
-                utf16End = end.toUInt(),
-            ),
-        )
+    private fun sentence(start: Int, end: Int): SentenceSplit = SentenceSplit(
+        text = "s",
+        span = TextSpan(
+            byteStart = start.toUInt(),
+            byteEnd = end.toUInt(),
+            utf16Start = start.toUInt(),
+            utf16End = end.toUInt(),
+        ),
+    )
 
     /**
      * Pinned golden case `de-sent-01`: "Ich hatte Gelegenheit eines seiner
@@ -157,27 +154,26 @@ class DependencyArcsTest {
         assertEquals(0, DependencyArcs.preselectedTokenIndex(emptyList(), "x"))
     }
 
-    private fun parse(rank: Int, lemma: String): CandidateParse =
-        CandidateParse(
-            rank = rank.toUByte(),
-            language = Language.DE,
-            score = 0.9f,
-            lemma = lemma,
-            lemmaUnvocalized = null,
-            pos = PartOfSpeech.VERB,
-            gloss = "gloss of $lemma",
-            root = null,
-            pattern = null,
-            morphemes = emptyList(),
-            unimorphTags = emptyList(),
-            notes = null,
-            etymology = null,
-            literaryExamples = emptyList(),
-            evidence = Evidence.ATTESTED,
-            sources = emptyList(),
-            vocalized = null,
-            translit = null,
-        )
+    private fun parse(rank: Int, lemma: String): CandidateParse = CandidateParse(
+        rank = rank.toUByte(),
+        language = Language.DE,
+        score = 0.9f,
+        lemma = lemma,
+        lemmaUnvocalized = null,
+        pos = PartOfSpeech.VERB,
+        gloss = "gloss of $lemma",
+        root = null,
+        pattern = null,
+        morphemes = emptyList(),
+        unimorphTags = emptyList(),
+        notes = null,
+        etymology = null,
+        literaryExamples = emptyList(),
+        evidence = Evidence.ATTESTED,
+        sources = emptyList(),
+        vocalized = null,
+        translit = null,
+    )
 
     @Test
     fun responseForTokenSwapsParsesAndKeepsSentenceMetadata() {
@@ -286,7 +282,13 @@ class DependencyArcsTest {
     @Test
     fun clauseLinesKeepReadingOrder() {
         fun phrase(at: UInt, clause: UInt, caption: String, depth: UInt) = com.poppy.bridge.generated.Phrase(
-            at, at, com.poppy.bridge.generated.PhraseRole.SUBJECT, "Subject", clause, caption, depth,
+            at,
+            at,
+            com.poppy.bridge.generated.PhraseRole.SUBJECT,
+            "Subject",
+            clause,
+            caption,
+            depth,
         )
         // "Der Lehrer, den ... lieben, liest": the inner clause splits the main one.
         val lines = clauseLines(

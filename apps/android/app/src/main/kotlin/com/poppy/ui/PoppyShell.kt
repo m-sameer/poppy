@@ -187,6 +187,7 @@ private fun ReadingTop(session: ReadingSession, openness: () -> Float) {
 @Composable
 private fun SearchField(session: ReadingSession) {
     val focus = LocalFocusManager.current
+
     fun search() {
         val captured = SelectionTrimmer.fromRawSelection(session.query) ?: return
         focus.clearFocus()

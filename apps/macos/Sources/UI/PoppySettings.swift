@@ -141,41 +141,41 @@ public final class PoppySettings: ObservableObject {
         self.defaults = defaults
 
         let storedMax = defaults.object(forKey: Self.maxParsesKey) as? Int ?? 5
-        self.maxParses = min(max(storedMax, Self.minMaxParses), Self.maxMaxParses)
+        maxParses = min(max(storedMax, Self.minMaxParses), Self.maxMaxParses)
 
-        self.defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
-        self.showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
-        self.useLeipzigLabels = defaults.object(forKey: Self.useLeipzigKey) as? Bool ?? false
+        defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
+        showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
+        useLeipzigLabels = defaults.object(forKey: Self.useLeipzigKey) as? Bool ?? false
         if let storedDebug = defaults.object(forKey: Self.debugModeKey) as? Bool {
-            self.debugMode = storedDebug
+            debugMode = storedDebug
         } else if let legacyLatency = defaults.object(forKey: Self.showLatencyKey) as? Bool {
-            self.debugMode = legacyLatency
+            debugMode = legacyLatency
         } else {
-            self.debugMode = false
+            debugMode = false
         }
-        self.showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
+        showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
 
         let storedFont = ArabicFontChoice(rawValue: defaults.string(forKey: Self.arabicFontKey) ?? "") ?? .amiri
-        self.arabicFontChoice = storedFont
+        arabicFontChoice = storedFont
         BiDiFormatting.arabicFontChoice = storedFont
 
         let storedMode = TashkeelMode(rawValue: defaults.string(forKey: Self.tashkeelModeKey) ?? "") ?? .full
-        self.tashkeelMode = storedMode
+        tashkeelMode = storedMode
         BiDiFormatting.tashkeelMode = storedMode
 
         let storedPaletteRaw = defaults.object(forKey: Self.tashkeelPaletteKey) as? Int ?? 0
         let storedPalette = TashkeelPalette(rawValue: storedPaletteRaw) ?? .aidBlue
-        self.tashkeelPalette = storedPalette
+        tashkeelPalette = storedPalette
         BiDiFormatting.tashkeelPalette = storedPalette
 
-        self.bayanVoice = defaults.string(forKey: Self.bayanVoiceKey) ?? "pm2"
+        bayanVoice = defaults.string(forKey: Self.bayanVoiceKey) ?? "pm2"
 
         let provider = ByokProvider(rawValue: defaults.string(forKey: Self.byokProviderKey) ?? "") ?? .openai
-        self.byokProvider = provider
-        self.byokModel = defaults.string(forKey: Self.byokModelKey) ?? provider.defaultModel
-        self.byokCustomEndpoint = defaults.string(forKey: Self.byokEndpointKey) ?? ByokProvider.custom.defaultEndpoint
-        self.byokApiKey = ByokKeychain.loadKey(for: provider)
-        self.autoFetchByok = defaults.object(forKey: Self.autoByokKey) as? Bool ?? false
+        byokProvider = provider
+        byokModel = defaults.string(forKey: Self.byokModelKey) ?? provider.defaultModel
+        byokCustomEndpoint = defaults.string(forKey: Self.byokEndpointKey) ?? ByokProvider.custom.defaultEndpoint
+        byokApiKey = ByokKeychain.loadKey(for: provider)
+        autoFetchByok = defaults.object(forKey: Self.autoByokKey) as? Bool ?? false
     }
 
     public func resetToDefaults() {
@@ -214,9 +214,17 @@ public final class PoppySettings: ObservableObject {
 public struct SettingsView: View {
     @ObservedObject public var settings: PoppySettings
     @ObservedObject private var modelManager = ModelDownloadManager.shared
+    private let dictionaries: DictionariesModel?
+    private let openDictionaries: () -> Void
 
-    public init(settings: PoppySettings) {
+    public init(
+        settings: PoppySettings,
+        dictionaries: DictionariesModel? = nil,
+        openDictionaries: @escaping () -> Void = {}
+    ) {
         self.settings = settings
+        self.dictionaries = dictionaries
+        self.openDictionaries = openDictionaries
     }
 
     public var body: some View {
@@ -256,6 +264,10 @@ public struct SettingsView: View {
                         }
                     }
                     .padding(6)
+                }
+
+                if let dictionaries {
+                    DictionaryChoice(model: dictionaries, openDictionaries: openDictionaries)
                 }
 
                 GroupBox("Display & Arabic Typography") {
@@ -509,5 +521,90 @@ public struct SettingsView: View {
             .padding(18)
         }
         .frame(width: 500, height: 600)
+        .background(ReadingColor.page)
+        .tint(ReadingColor.link)
+    }
+}
+
+/// Which installed dictionaries appear under a word.
+struct DictionaryChoice: View {
+    @ObservedObject var model: DictionariesModel
+    let openDictionaries: () -> Void
+
+    var body: some View {
+        GroupBox("Dictionaries") {
+            VStack(alignment: .leading, spacing: 10) {
+                if model.installed.isEmpty {
+                    Text("None installed yet.")
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Only the ones you tick appear under a word. The others stay installed.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach([Language.ar, .de, .fa], id: \.self) { language in
+                                let listed = model.installed.filter { $0.meta.language == language }
+                                if !listed.isEmpty {
+                                    header(language, listed)
+                                    ForEach(listed, id: \.id) { dictionary in
+                                        row(dictionary)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 260)
+                    .background(ReadingColor.page)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ReadingColor.rule))
+                }
+                if let error = model.errorMessage {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(ReadingColor.warning.ink)
+                }
+                Button("Add, order or remove…", action: openDictionaries)
+                    .controlSize(.small)
+            }
+            .padding(6)
+        }
+    }
+
+    private func header(_ language: Language, _ listed: [DictionaryInfo]) -> some View {
+        let name = BiDiFormatting.languageDisplayName(language)
+        let shown = listed.filter(\.enabled).count
+        return HStack {
+            Text("\(name): \(shown) of \(listed.count) shown")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            Button("All") { model.setAll(language, on: true) }
+                .disabled(shown == listed.count)
+                .accessibilityLabel("Show all \(name) dictionaries")
+            Button("None") { model.setAll(language, on: false) }
+                .disabled(shown == 0)
+                .accessibilityLabel("Hide all \(name) dictionaries")
+        }
+        .controlSize(.small)
+        .padding(.top, 2)
+    }
+
+    private func row(_ dictionary: DictionaryInfo) -> some View {
+        Toggle(isOn: Binding(
+            get: { dictionary.enabled },
+            set: { model.toggleEnabled(dictionary, on: $0) }
+        )) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(dictionary.meta.title)
+                if let author = dictionary.meta.author, !author.isEmpty {
+                    Text(author)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .toggleStyle(.checkbox)
     }
 }

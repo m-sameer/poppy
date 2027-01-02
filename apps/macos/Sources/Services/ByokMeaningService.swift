@@ -4,10 +4,10 @@ import Security
 
 public enum ByokProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     case onDeviceSlm = "on-device-slm"
-    case openai = "openai"
-    case anthropic = "anthropic"
-    case gemini = "gemini"
-    case custom = "custom"
+    case openai
+    case anthropic
+    case gemini
+    case custom
 
     public var id: String { rawValue }
 
@@ -119,7 +119,7 @@ public final class ByokMeaningService: Sendable {
             )
         }
 
-        let langName: String = switch language {
+        let langName = switch language {
         case .ar: "Arabic"
         case .de: "German"
         case .fa: "Persian"

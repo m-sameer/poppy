@@ -151,7 +151,11 @@ def load(
         sentences.append(_unit(unit, chapter))
         keys = [(chapter, *key) for key, *_ in links]
         for key, (_, form, head, name) in zip(keys, links):
-            verses.setdefault(key[:2], OrderedDict())[key] = (form, keys[head] if head >= 0 else None, name)
+            verses.setdefault(key[:2], OrderedDict())[key] = (
+                form,
+                keys[head] if head >= 0 else None,
+                name,
+            )
     whole = []
     for (chapter, _), words in verses.items():
         at = {key: i for i, key in enumerate(words)}

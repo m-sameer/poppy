@@ -121,7 +121,8 @@ def middle_vowels(root: str, past: list[str], present: list[str]) -> str | None:
         found = {
             _VOWEL_LETTER[marks[-1]]
             for s in stems
-            if len(_MARKS.sub("", s)) == longest and (marks := re.findall("[\u064e\u064f\u0650]", s))
+            if len(_MARKS.sub("", s)) == longest
+            and (marks := re.findall("[\u064e\u064f\u0650]", s))
         }
         return found.pop() if len(found) == 1 else None
 
@@ -143,7 +144,9 @@ def add_sarf(conn: sqlite3.Connection, wiktionary: Path, elatives: set[int]) -> 
     Returns counts for the build log.
     """
     conn.executescript(SARF_DDL)
-    conn.executemany("INSERT INTO sarf_derived VALUES (?, 'elative', NULL)", [(i,) for i in sorted(elatives)])
+    conn.executemany(
+        "INSERT INTO sarf_derived VALUES (?, 'elative', NULL)", [(i,) for i in sorted(elatives)]
+    )
     entries = read_wiktionary(wiktionary)
     lemmas = conn.execute(
         "SELECT id, lemma, pos, root, pattern FROM lemmas WHERE root IS NOT NULL ORDER BY log_freq DESC, id"
@@ -174,14 +177,17 @@ def add_sarf(conn: sqlite3.Connection, wiktionary: Path, elatives: set[int]) -> 
         if pos != "VERB":
             continue
         vowels = (
-            middle_vowels(root, stems[lemma_id, "PST"], stems[lemma_id, "PRS"]) if pattern == BASIC else None
+            middle_vowels(root, stems[lemma_id, "PST"], stems[lemma_id, "PRS"])
+            if pattern == BASIC
+            else None
         )
         past = re.split("[-_]", lemma)[0]
         spelled = entries.get(_norm(past), [])
         found = [
             e
             for e in spelled
-            if pattern != BASIC or (vowels is not None and vowels[2] in e.present_vowels.split(","))
+            if pattern != BASIC
+            or (vowels is not None and vowels[2] in e.present_vowels.split(","))
             or not e.present_vowels  # A weak verb whose vowels follow from its root.
         ]
         if len(spelled) == 1:
@@ -203,7 +209,8 @@ def add_sarf(conn: sqlite3.Connection, wiktionary: Path, elatives: set[int]) -> 
             for spelling in order:
                 for word_id in by_spelling.get((root, spelling), []):
                     added = conn.execute(
-                        "INSERT OR IGNORE INTO sarf_derived VALUES (?, ?, ?)", (word_id, kind, lemma_id)
+                        "INSERT OR IGNORE INTO sarf_derived VALUES (?, ?, ?)",
+                        (word_id, kind, lemma_id),
                     )
                     counts["derived words"] += added.rowcount
         conn.execute(

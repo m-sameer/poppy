@@ -1,16 +1,105 @@
+# Install once with `pre-commit install`. Continuous integration runs the same hooks.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+# Data, generated files and files by others stay as they are.
+exclude: |
+  (?x)^(
+    \.opencode/.*
+    |packs/.*
+    |tests/(golden|scholar)_tests\.json
+    |assets/.*\.svg
+    |data_pipeline/.*/models/.*
+    |crates/morph-core/src/dictionaries/catalogue\.json
+    |crates/morph-core/tests/fixtures/.*
+    |apps/macos/Sources/COnnxRuntime/.*
+    |apps/android/gradlew(\.bat)?
+    |(.*/)?[^/]*LICENSE[^/]*
+    |assets/fonts/OFL\.txt
+  )$
+
 repos:
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        name: Commit message (Conventional Commits)
+        stages: [commit-msg]
+        args: [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        name: Python lint (ruff)
+        args: [--fix]
+      - id: ruff-format
+        name: Python format (ruff)
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+    hooks:
+      - id: shfmt
+        name: Shell format (shfmt)
+        args: [--write, --indent, "2", --case-indent]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck
+        name: Shell lint (shellcheck)
+        args: [--severity=warning]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        name: GitHub workflows (actionlint)
+
+  - repo: https://github.com/nicklockwood/SwiftFormat
+    rev: 0.64.8
+    hooks:
+      - id: swiftformat
+        name: Swift format (SwiftFormat)
+
+  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
+    rev: v2.17.0
+    hooks:
+      - id: pretty-format-kotlin
+        name: Kotlin format and lint (ktlint)
+        args: [--autofix, --ktlint-version, "2.0.0"]
+
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.10.3
+    hooks:
+      - id: prettier
+        name: Markdown, YAML and JSON format (prettier)
+        types_or: [markdown, yaml, json]
+        # cog owns the README tables and would undo prettier's.
+        exclude: ^README\.md$
+
   - repo: local
     hooks:
       - id: update-readme
-        name: Generate README.md dynamic blocks (cogapp)
+        name: README tables (cog)
         entry: cog -P -c -r README.md
         language: python
         pass_filenames: false
-        files: ^(packs/.*/manifest\.json|tests/golden_tests\.json|scripts/readme_gen/|README\.md)$
-        additional_dependencies: [cogapp]
-      - id: cargo-fmt-check
-        name: Check Rust formatting (cargo fmt --check)
-        entry: cargo fmt --check
+        files: ^(packs/.*/manifest\.json|tests/golden_tests\.json|crates/morph-core/src/dictionaries/catalogue\.json|scripts/readme_gen/.*|README\.md)$
+        additional_dependencies: [cogapp==3.6.0]
+      - id: cargo-fmt
+        name: Rust format (rustfmt)
+        entry: cargo fmt
         language: system
         pass_filenames: false
         files: \.rs$

@@ -132,7 +132,7 @@ fn bench_queries(c: &mut Criterion) {
         .collect::<Vec<_>>()
         .join(" ");
     assert_eq!(long_ar.split_whitespace().count(), 128);
-    group.bench_function("ar_sentence_128_tokens_vowels", |b| {
+    group.bench_function("ar_sentence_128_tokens", |b| {
         b.iter(|| {
             engine
                 .analyze_sentence(black_box(&long_ar), Some(Language::Ar), 3)
@@ -140,7 +140,7 @@ fn bench_queries(c: &mut Criterion) {
         })
     });
 
-    // The longest verse of the Quran (2:282): vowels and sentence links together.
+    // The longest verse of the Quran (2:282), with sentence links.
     let verse = "يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوٓا۟ إِذَا تَدَايَنتُم بِدَيْنٍ إِلَىٰٓ أَجَلٍ مُّسَمًّى فَٱكْتُبُوهُ وَلْيَكْتُب بَّيْنَكُمْ \
         كَاتِبٌۢ بِٱلْعَدْلِ وَلَا يَأْبَ كَاتِبٌ أَن يَكْتُبَ كَمَا عَلَّمَهُ ٱللَّهُ فَلْيَكْتُبْ وَلْيُمْلِلِ \
         ٱلَّذِى عَلَيْهِ ٱلْحَقُّ وَلْيَتَّقِ ٱللَّهَ رَبَّهُۥ وَلَا يَبْخَسْ مِنْهُ شَيْـًٔا فَإِن كَانَ \

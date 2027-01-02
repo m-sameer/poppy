@@ -69,7 +69,11 @@ def read(path: Path) -> list[RawSentence]:
 
 def tokenize(texts: list[str]) -> list[list[tuple[int, int]]]:
     run = subprocess.run(
-        [str(CLI), "tokenize"], input="\n".join(texts) + "\n", capture_output=True, text=True, check=True
+        [str(CLI), "tokenize"],
+        input="\n".join(texts) + "\n",
+        capture_output=True,
+        text=True,
+        check=True,
     )
     rows = run.stdout.split("\n")[: len(texts)]
     return [[tuple(map(int, cell.split(":"))) for cell in row.split("\t") if cell] for row in rows]
@@ -122,7 +126,11 @@ def with_object_marker(sentence: ConlluSentence) -> ConlluSentence:
     """Persian PerDT calls the object marker after a noun (کتاب را) `case`, like a preposition.
     Universal Dependencies has a name of its own for an object marker, so it gets that."""
     for number, token in enumerate(sentence.tokens, start=1):
-        if token.dep == "case" and token.head < number and sentence.tokens[token.head - 1].dep == "obj":
+        if (
+            token.dep == "case"
+            and token.head < number
+            and sentence.tokens[token.head - 1].dep == "obj"
+        ):
             token.dep = "case:acc"
     return sentence
 

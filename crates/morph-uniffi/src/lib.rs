@@ -1041,13 +1041,14 @@ impl MorphEngine {
         Ok(res.into())
     }
 
+    /// The whole sentence, Arabic vowels included. Call it off the main thread.
     pub fn analyze_sentence(
         &self,
         text: String,
         language_hint: Option<Language>,
         max_parses_per_token: u8,
     ) -> Result<SentenceAnalysisResponse, MorphError> {
-        let res = self.inner.analyze_sentence(
+        let res = self.inner.analyze_sentence_with_vowels(
             &text,
             language_hint.map(Into::into),
             max_parses_per_token,

@@ -40,7 +40,7 @@ public struct RecentLookupStore {
     private let defaults: UserDefaults
 
     public init(suiteName: String = RecentLookupStore.appGroupIdentifier) {
-        self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defaults = UserDefaults(suiteName: suiteName) ?? .standard
     }
 
     /// Records a lookup most-recent-first, de-duplicating by

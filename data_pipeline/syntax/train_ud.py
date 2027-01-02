@@ -61,12 +61,17 @@ def main() -> int:
     train, dev, test = (load_split(lang, split) for split in ("train", "dev", "test"))
     labels = ["root"] + sorted({t.dep for s in train for t in s.tokens} - {"root"})
     index = {label: i for i, label in enumerate(labels)}
-    print(f"[train] {lang}: {len(train)} train / {len(dev)} dev sentences, {len(labels)} labels, {arch}", flush=True)
+    print(
+        f"[train] {lang}: {len(train)} train / {len(dev)} dev sentences, {len(labels)} labels, {arch}",
+        flush=True,
+    )
 
     random.seed(SEED)
     torch.manual_seed(SEED)
     torch.set_num_threads(4)  # the thread count can change rounding, so it is fixed
-    train_split, dev_split, test_split = (precompute_split(part, index, arch) for part in (train, dev, test))
+    train_split, dev_split, test_split = (
+        precompute_split(part, index, arch) for part in (train, dev, test)
+    )
     model = FastParser(arch, n_labels=len(labels), n_offsets=arch["n_offsets"]).float()
     average = torch.optim.swa_utils.AveragedModel(
         model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(AVERAGE_DECAY)
@@ -76,7 +81,9 @@ def main() -> int:
     best, best_state = 0.0, None
     began = time.time()
     for epoch in range(1, EPOCHS[lang] + 1):
-        off, rel = run_epoch(model, train_split, batches(train_split.pad_len), arch, BATCH, opt, average=average)
+        off, rel = run_epoch(
+            model, train_split, batches(train_split.pad_len), arch, BATCH, opt, average=average
+        )
         schedule.step()
         uas, las, _ = evaluate(average.module, dev_split, arch, 64)
         print(
@@ -90,7 +97,9 @@ def main() -> int:
     model.load_state_dict(best_state)
     dev_uas, dev_las, _ = evaluate(model, dev_split, arch, 64)
     test_uas, test_las, _ = evaluate(model, test_split, arch, 64)
-    print(f"[train] dev UAS {dev_uas:.2f} LAS {dev_las:.2f}; test UAS {test_uas:.2f} LAS {test_las:.2f}")
+    print(
+        f"[train] dev UAS {dev_uas:.2f} LAS {dev_las:.2f}; test UAS {test_uas:.2f} LAS {test_las:.2f}"
+    )
 
     cache = files["train"].parent
     torch.save({"state_dict": best_state, "label_table": labels, "arch": arch}, cache / CHECKPOINT)

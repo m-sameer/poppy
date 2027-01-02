@@ -12,7 +12,6 @@ import com.poppy.bridge.generated.MorphException
 import com.poppy.bridge.generated.Sarf
 import com.poppy.capture.CapturedText
 import com.poppy.services.AndroidModelBundle
-import com.poppy.services.ArabertDpResolution
 import com.poppy.services.ByokMeaningResult
 import com.poppy.services.ByokProvider
 import com.poppy.services.OnDeviceMeaningResult
@@ -62,14 +61,6 @@ class ReadingSession(
     var openArticle by mutableStateOf<String?>(null)
     var scroll by mutableIntStateOf(0)
 
-    /** Arabic DP ambiguity resolutions (arXiv:2610.02529). */
-    var dpResolutions by mutableStateOf<List<ArabertDpResolution>>(emptyList())
-        private set
-    var dpAppliedToTreeCount by mutableIntStateOf(0)
-        private set
-    var pipelineStatusBadge by mutableStateOf<String?>(null)
-        private set
-
     /** On-device ML Kit sentence translation state. */
     var translationResult by mutableStateOf<SentenceTranslationResult?>(null)
         private set
@@ -117,10 +108,21 @@ class ReadingSession(
         app.preferences.save(cur.copy(useLeipzigLabels = next))
     }
 
-    fun dismissTranslationError() { translationError = null }
-    fun dismissBayanError() { bayanError = null }
-    fun dismissOnDeviceMeaningError() { onDeviceMeaningError = null }
-    fun dismissByokError() { byokError = null }
+    fun dismissTranslationError() {
+        translationError = null
+    }
+
+    fun dismissBayanError() {
+        bayanError = null
+    }
+
+    fun dismissOnDeviceMeaningError() {
+        onDeviceMeaningError = null
+    }
+
+    fun dismissByokError() {
+        byokError = null
+    }
 
     /** On-demand ONNX model download state (shared across Reading + Settings). */
     var modelDownloadStatus by mutableStateOf<Map<AndroidModelBundle, String>>(emptyMap())
@@ -152,16 +154,6 @@ class ReadingSession(
                 }
                 modelDownloadStatus = modelDownloadStatus - bundle
                 modelInstallRevision += 1
-                // Re-score DP ambiguities if AraBERT just finished downloading.
-                if (bundle == AndroidModelBundle.ARABERT_DP) {
-                    val loaded = state as? ReadingState.Loaded
-                    val sent = loaded?.sentence
-                    if (sent != null && sent.ambiguityCandidates.isNotEmpty()) {
-                        dpResolutions = withContext(Dispatchers.Default) {
-                            app.arabertDp.resolve(sent.text, sent.ambiguityCandidates)
-                        }
-                    }
-                }
             } catch (e: Exception) {
                 modelDownloadStatus = modelDownloadStatus - bundle
                 modelDownloadErrors = modelDownloadErrors + (bundle to (e.message ?: e.toString()))
@@ -187,9 +179,6 @@ class ReadingSession(
         showSources = false
         openArticle = null
         scroll = 0
-        dpResolutions = emptyList()
-        dpAppliedToTreeCount = 0
-        pipelineStatusBadge = null
         translationResult = null
         translationError = null
         isTranslating = false
@@ -246,9 +235,6 @@ class ReadingSession(
                     }
                     if ((state as? ReadingState.Loaded)?.sentence?.text == sent.text) {
                         val cur = state as ReadingState.Loaded
-                        dpResolutions = output.dpResolutions
-                        dpAppliedToTreeCount = output.dpAppliedCount
-                        pipelineStatusBadge = output.statusBadge
                         val updated = cur.copy(sentence = output.sentence, arcs = output.arcs)
                         state = if (cur.selectedParseIndex == 0) {
                             updated.selectToken(cur.selectedTokenIndex)
@@ -257,30 +243,6 @@ class ReadingSession(
                         }
                     }
                 }
-            }
-        }
-    }
-
-    fun overrideDpAttachment(index: Int, preferN1: Boolean) {
-        if (index !in dpResolutions.indices) return
-        val cur = dpResolutions[index]
-        val next = dpResolutions.toMutableList()
-        next[index] = cur.copy(
-            probN1 = if (preferN1) maxOf(cur.probN1, 0.99f) else minOf(cur.probN1, 0.01f),
-            probN2 = if (preferN1) minOf(cur.probN2, 0.01f) else maxOf(cur.probN2, 0.99f),
-        )
-        dpResolutions = next
-        val loaded = state as? ReadingState.Loaded ?: return
-        val sent = loaded.sentence ?: return
-        scope.launch {
-            val output = withContext(Dispatchers.Default) {
-                app.arabicPipeline.run(sent, loaded.arcs, overrideResolutions = next)
-            }
-            if ((state as? ReadingState.Loaded)?.sentence?.text == sent.text) {
-                val now = state as ReadingState.Loaded
-                dpAppliedToTreeCount = output.dpAppliedCount
-                pipelineStatusBadge = output.statusBadge
-                state = now.copy(sentence = output.sentence, arcs = output.arcs)
             }
         }
     }
@@ -370,7 +332,9 @@ class ReadingSession(
         val baseSentence = loaded.sentence?.text?.takeIf { it.isNotBlank() } ?: word
         val syntaxHint = loaded.sentence?.let {
             com.poppy.services.ArabicNeuroSymbolicPipeline.syntacticContextHint(
-                loaded.selectedTokenIndex, it.tokens, loaded.arcs,
+                loaded.selectedTokenIndex,
+                it.tokens,
+                loaded.arcs,
             )
         }
         val sentence = if (syntaxHint != null) "$baseSentence [$syntaxHint]" else baseSentence
@@ -402,7 +366,9 @@ class ReadingSession(
         val baseSentence = loaded.sentence?.text?.takeIf { it.isNotBlank() } ?: word
         val syntaxHint = loaded.sentence?.let {
             com.poppy.services.ArabicNeuroSymbolicPipeline.syntacticContextHint(
-                loaded.selectedTokenIndex, it.tokens, loaded.arcs,
+                loaded.selectedTokenIndex,
+                it.tokens,
+                loaded.arcs,
             )
         }
         val sentence = if (syntaxHint != null) "$baseSentence\n($syntaxHint)" else baseSentence
@@ -468,15 +434,13 @@ class ReadingSession(
         )
     }
 
-    private fun activeLanguage(loaded: ReadingState.Loaded): Language =
-        loaded.sentence?.dominantLanguage
-            ?: loaded.response.parses.getOrNull(loaded.selectedParseIndex)?.language
-            ?: loaded.response.languageCandidates.firstOrNull()?.language
-            ?: Language.DE
+    private fun activeLanguage(loaded: ReadingState.Loaded): Language = loaded.sentence?.dominantLanguage
+        ?: loaded.response.parses.getOrNull(loaded.selectedParseIndex)?.language
+        ?: loaded.response.languageCandidates.firstOrNull()?.language
+        ?: Language.DE
 
     /** What the medieval dictionaries say about an Arabic [root]. */
-    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> =
-        ask { it.classicalArticles(root) }
+    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> = ask { it.classicalArticles(root) }
 
     /** Traditional morphology of an Arabic reading. */
     suspend fun sarf(parse: CandidateParse): Result<Sarf?> = ask { it.sarf(parse) }

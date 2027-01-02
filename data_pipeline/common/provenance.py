@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 SHORT_VOWEL_RE = re.compile("[\u064b-\u0652\u0670]")
 

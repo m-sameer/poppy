@@ -28,7 +28,9 @@ class ClassicalSource:
 CLASSICAL_SOURCES = (
     ClassicalSource("maqayeesul_luga", "Maqāyīs al-Lugha", "Ibn Fāris, d. 1004"),
     ClassicalSource("mujamul_shihah", "al-Ṣiḥāḥ", "al-Jawharī, d. c. 1003"),
-    ClassicalSource("mufradat_alfajul_quran", "Mufradāt Alfāẓ al-Qurʾān", "al-Rāghib al-Iṣfahānī, d. c. 1108"),
+    ClassicalSource(
+        "mufradat_alfajul_quran", "Mufradāt Alfāẓ al-Qurʾān", "al-Rāghib al-Iṣfahānī, d. c. 1108"
+    ),
 )
 
 CLASSICAL_DDL = """
@@ -97,7 +99,9 @@ def _article_key(root: str, articles: dict[str, str]) -> str | None:
         short = key[:-1]
         if short in articles and (
             mentions(short, first + last + last)
-            or re.search(f"{first}[\u064b-\u0650\u0652]?{last}[\u064b-\u0650]?\u0651", articles[short])
+            or re.search(
+                f"{first}[\u064b-\u0650\u0652]?{last}[\u064b-\u0650]?\u0651", articles[short]
+            )
             or re.search(f"{first}[\u064b-\u0650\u0652]?{last}\u0651", articles[short])
         ):
             return short
@@ -114,7 +118,9 @@ def _article_key(root: str, articles: dict[str, str]) -> str | None:
     if len(letters) == 3 and letters[1] in "وي":
         hollow = key[0] + "ا" + key[2]
         sibling = first + ("ي" if letters[1] == "و" else "و") + last
-        if hollow in articles and mentions(hollow, "".join(letters)) > 2 * mentions(hollow, sibling):
+        if hollow in articles and mentions(hollow, "".join(letters)) > 2 * mentions(
+            hollow, sibling
+        ):
             return hollow
     return None
 
@@ -141,14 +147,21 @@ def link_roots(roots: list[str], rows: list[tuple[str, str]]) -> dict[str, str]:
 def add_classical_articles(conn: sqlite3.Connection, archive: Path) -> dict[str, int]:
     """Create and fill the classical tables; returns linked roots per dictionary."""
     conn.executescript(CLASSICAL_DDL)
-    roots = [r for (r,) in conn.execute("SELECT DISTINCT root FROM lemmas WHERE root IS NOT NULL ORDER BY root")]
+    roots = [
+        r
+        for (r,) in conn.execute(
+            "SELECT DISTINCT root FROM lemmas WHERE root IS NOT NULL ORDER BY root"
+        )
+    ]
     counts: dict[str, int] = {}
     next_id = 1
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as zf:
         source = sqlite3.connect(zf.extract("db.sqlite", tmp))
         try:
             for spec in CLASSICAL_SOURCES:
-                rows = source.execute(f"SELECT word, meanings FROM {spec.table} ORDER BY CAST(id AS INTEGER)").fetchall()
+                rows = source.execute(
+                    f"SELECT word, meanings FROM {spec.table} ORDER BY CAST(id AS INTEGER)"
+                ).fetchall()
                 linked = link_roots(roots, rows)
                 ids: dict[str, int] = {}
                 for root, text in linked.items():
@@ -156,10 +169,18 @@ def add_classical_articles(conn: sqlite3.Connection, archive: Path) -> dict[str,
                         ids[text] = next_id
                         conn.execute(
                             "INSERT INTO classical_articles (id, title, author, text_z) VALUES (?, ?, ?, ?)",
-                            (next_id, spec.title, spec.author, zlib.compress(text.encode("utf-8"), 9)),
+                            (
+                                next_id,
+                                spec.title,
+                                spec.author,
+                                zlib.compress(text.encode("utf-8"), 9),
+                            ),
                         )
                         next_id += 1
-                    conn.execute("INSERT INTO classical_roots (root, article_id) VALUES (?, ?)", (root, ids[text]))
+                    conn.execute(
+                        "INSERT INTO classical_roots (root, article_id) VALUES (?, ?)",
+                        (root, ids[text]),
+                    )
                 counts[spec.title] = len(linked)
         finally:
             source.close()

@@ -44,7 +44,10 @@ def test_wiktionary_readings():
     }
     assert romanizations(entry) == ["gul", "gol"]
     assert vocalized_headword(entry) == "گُل"
-    assert vocalized_headword({"word": "گل", "forms": [{"form": "گُلاب", "tags": ["canonical"]}]}) is None
+    assert (
+        vocalized_headword({"word": "گل", "forms": [{"form": "گُلاب", "tags": ["canonical"]}]})
+        is None
+    )
 
 
 def test_arabic_lemma_data_comes_from_counts_and_own_stem(tmp_path) -> None:

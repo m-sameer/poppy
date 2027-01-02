@@ -5,8 +5,8 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 FST_BUILDER_DIR = Path(__file__).resolve().parent.parent / "tools" / "fst_builder"
 FST_BUILDER_BIN = FST_BUILDER_DIR / "target" / "release" / "poppy-fst-builder"
@@ -55,9 +55,7 @@ def compile_fst_map(
     builder_bin = ensure_fst_builder()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.NamedTemporaryFile(
-        mode="wb", suffix=".tsv", delete=False
-    ) as tmp:
+    with tempfile.NamedTemporaryFile(mode="wb", suffix=".tsv", delete=False) as tmp:
         tmp_path = Path(tmp.name)
         for kb, val in sorted_items:
             tmp.write(kb)

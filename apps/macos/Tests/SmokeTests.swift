@@ -1,9 +1,9 @@
 import AppKit
 import Foundation
-import SwiftUI
-import XCTest
 @testable import PoppyBridge
 @testable import PoppyMacOSCore
+import SwiftUI
+import XCTest
 
 final class SmokeTests: XCTestCase {
     private func packsDirectoryURL() -> URL {
@@ -276,7 +276,7 @@ final class SmokeTests: XCTestCase {
         // The first word resolves against the shared context.
         let first = try bridge.analyzeWithContext(
             surface: target.surface,
-            contextSentence: target.contextSentence!,
+            contextSentence: XCTUnwrap(target.contextSentence),
             cursorUtf16Offset: target.cursorUtf16Offset,
             languageHint: .de,
             maxParses: 5
@@ -285,7 +285,7 @@ final class SmokeTests: XCTestCase {
 
         // The ribbon response lists every selected word individually.
         let sentence = try bridge.analyzeSentence(
-            text: target.contextSentence!,
+            text: XCTUnwrap(target.contextSentence),
             languageHint: .de,
             maxParsesPerToken: 5
         )
@@ -370,9 +370,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(viewModel.sentenceTokens.isEmpty)
     }
 
-    func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() {
+    func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() throws {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
@@ -446,8 +446,8 @@ final class SmokeTests: XCTestCase {
         // Optimal MST breaks 1->2 so 1 attaches to 0 (5) and 2 attaches to 1 (10) = total 15.
         let scores: [Float] = [
             -1e9, -1e9, -1e9,
-             5.0, -1e9, 10.0,
-             2.0, 10.0, -1e9,
+            5.0, -1e9, 10.0,
+            2.0, 10.0, -1e9,
         ]
         let mst = ArabicNeuroSymbolicPipeline.shared.decodeChuLiuEdmonds(scores: scores, n: 3)
         XCTAssertEqual(mst, [0, 0, 1])
@@ -466,15 +466,12 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(pipelineOut.arcs.count, sentence.tokens.count)
         if FileManager.default.fileExists(atPath: modelsRoot.appendingPathComponent("camelbert-syntax/camelbert_syntax_int8.onnx").path) {
             XCTAssertTrue(pipelineOut.usedCamelBert, "Expected live CAMeLBERT-Mix Biaffine int8 ONNX inference")
-            XCTAssertTrue(pipelineOut.usedNeuralIrab, "Expected live multi-task CAMeLBERT-Mix iʿrāb head output")
-            // Verify tree-guided i'rab + tanwin legality: كتاب (mudaf after على), الطالب (definite poss), الكبير (definite adj)
-            for idx in [2, 3, 4] where idx < pipelineOut.tokens.count {
-                let voc = try XCTUnwrap(pipelineOut.tokens[idx].vocalization?.text)
-                XCTAssertFalse(
-                    voc.contains("\u{064B}") || voc.contains("\u{064C}") || voc.contains("\u{064D}"),
-                    "Definite or construct-state noun \(voc) must not take tanwīn"
-                )
-            }
+        }
+        // The engine's vowels are final: only links may change.
+        XCTAssertEqual(pipelineOut.tokens.map(\.vocalization), sentence.tokens.map(\.vocalization))
+        // كتاب (after على, with an owner), الطالب and الكبير are all genitive and take no tanwin.
+        for (idx, text) in [(2, "كِتَابِ"), (3, "الطَّالِبِ"), (4, "الْكَبِيرِ")] {
+            XCTAssertEqual(pipelineOut.tokens[idx].vocalization?.text, text.precomposedStringWithCanonicalMapping)
         }
 
         // Verify semantic homograph feedback promotes matching parse & preserves final case ending
@@ -528,9 +525,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(updatedTok.surface, reconciled[1].surface)
     }
 
-    func testTashkeelKitabSettingsPersistence() {
+    func testTashkeelKitabSettingsPersistence() throws {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 

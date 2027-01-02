@@ -20,6 +20,7 @@ public struct QuickGuideView: View {
             )
         }
         .background(ReadingColor.page)
+        .tint(ReadingColor.link)
         .frame(width: 480, height: 540)
     }
 }

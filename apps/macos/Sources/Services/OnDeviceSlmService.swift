@@ -1,7 +1,7 @@
 import Foundation
 @preconcurrency import PoppyBridge
 #if canImport(FoundationModels)
-import FoundationModels
+    import FoundationModels
 #endif
 
 /// 100% offline grounded Small Language Model service on macOS.
@@ -22,7 +22,7 @@ public final class OnDeviceSlmService: Sendable {
         selectedModel: String,
         modelsRoot: URL
     ) async throws -> ByokMeaningResult {
-        let langName: String = switch language {
+        let langName = switch language {
         case .ar: "Arabic"
         case .de: "German"
         case .fa: "Persian"
@@ -47,14 +47,14 @@ public final class OnDeviceSlmService: Sendable {
 
         // 1. Apple on-device FoundationModels (macOS 26+, 0 MB download)
         #if canImport(FoundationModels)
-        if #available(macOS 26.0, *), selectedModel != "qwen2.5-1.5b-instruct-q4_k_m.gguf" {
-            let model = SystemLanguageModel.default
-            if case .available = model.availability {
-                let session = LanguageModelSession(instructions: instructions)
-                let response = try await session.respond(to: userPrompt)
-                return parseJsonReply(response.content, providerLabel: "On-Device SLM · Apple Foundation Model")
+            if #available(macOS 26.0, *), selectedModel != "qwen2.5-1.5b-instruct-q4_k_m.gguf" {
+                let model = SystemLanguageModel.default
+                if case .available = model.availability {
+                    let session = LanguageModelSession(instructions: instructions)
+                    let response = try await session.respond(to: userPrompt)
+                    return parseJsonReply(response.content, providerLabel: "On-Device SLM · Apple Foundation Model")
+                }
             }
-        }
         #endif
 
         // 2. Local Qwen2.5-1.5B-Instruct GGUF via llama-cli

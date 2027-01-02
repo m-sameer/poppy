@@ -71,7 +71,9 @@ def enrich_pack(
 
     kaikki_path = _find_kaikki_dump(cache_dir, lang)
     if kaikki_path is None:
-        raise FileNotFoundError(f"No cached Kaikki dump found for lang={lang} under {cache_dir / lang}")
+        raise FileNotFoundError(
+            f"No cached Kaikki dump found for lang={lang} under {cache_dir / lang}"
+        )
 
     conn = sqlite3.connect(str(db_path))
     conn.executescript(ENRICHMENT_DDL)
@@ -134,9 +136,15 @@ def enrich_pack(
                         etym_by_lemma[lid] = etym
 
             # Literary examples
-            need_ex = [lid for lid in target_ids if len(examples_by_lemma.get(lid, ())) < max_examples_per_lemma]
+            need_ex = [
+                lid
+                for lid in target_ids
+                if len(examples_by_lemma.get(lid, ())) < max_examples_per_lemma
+            ]
             if need_ex:
-                exs = extract_examples_for_entry(entry, lang=lang, max_per_entry=max_examples_per_lemma)
+                exs = extract_examples_for_entry(
+                    entry, lang=lang, max_per_entry=max_examples_per_lemma
+                )
                 for _rank, kind, text_z, tr_z, attribution in exs:
                     for lid in need_ex:
                         kept = examples_by_lemma.setdefault(lid, [])
@@ -166,8 +174,9 @@ def enrich_pack(
 
     # Kept in the manifest because the README tables are checked where lexicon.db is absent.
     tables = ("lemmas", "morph_forms", "etymologies", "literary_examples")
-    counts = {table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables}
-    meta = dict(conn.execute("SELECT key, value FROM pack_meta").fetchall())
+    counts = {
+        table: conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables
+    }
     conn.close()
 
     # Refresh manifest.json SHA-256 checksums, size bytes, and schema_version.
@@ -186,12 +195,16 @@ def enrich_pack(
     manifest["total_bytes"] = total_bytes
     manifest["counts"] = counts
     manifest["files"] = files_meta
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return {"etymologies": counts["etymologies"], "literary_examples": counts["literary_examples"]}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Enrich Poppy language packs with etymologies & literary examples.")
+    parser = argparse.ArgumentParser(
+        description="Enrich Poppy language packs with etymologies & literary examples."
+    )
     parser.add_argument("--lang", required=True, help="Language code or 'all'")
     parser.add_argument("--packs-dir", type=Path, default=Path("packs"))
     parser.add_argument("--cache-dir", type=Path, default=Path("data_pipeline/.cache"))

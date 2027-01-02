@@ -7,6 +7,7 @@ Poppy runs as a lightweight menu-bar app (`LSUIElement = true`) on Apple Silicon
 ## 1. Install `Poppy.app`
 
 ### Option A: Homebrew (Recommended)
+
 ```bash
 # Install the macOS menu-bar app
 brew install --cask m-sameer/poppy/poppy
@@ -16,6 +17,7 @@ brew install m-sameer/poppy/poppy-cli
 ```
 
 ### Option B: Download from GitHub Releases
+
 1. Download `Poppy-macos-universal.zip` and the language packs you want (`de`, `en`, `ar`, `fa`, `ur` `.poppypack.zip`) from the [GitHub Releases](https://github.com/m-sameer/poppy/releases) page.
 2. Unzip `Poppy-macos-universal.zip` and move `Poppy.app` into `/Applications/`.
 3. If macOS Gatekeeper warns that the app is unsigned on first launch, run:
@@ -25,6 +27,7 @@ brew install m-sameer/poppy/poppy-cli
    Then launch `Poppy.app`.
 
 ### Option C: Build from Source
+
 ```bash
 # 1. Build offline packs
 for lang in de en ar fa ur; do
@@ -66,9 +69,11 @@ Poppy uses the macOS Accessibility API (`AXUIElement`) to read the selected word
 
 > **Troubleshooting ("Accessibility Permission Needed" even after granting it):**
 > Unsigned/ad-hoc-signed macOS apps change their code-directory hash when updated or rebuilt, which can leave a stale entry in macOS Accessibility settings. Remove Poppy from **System Settings → Privacy & Security → Accessibility** (click **−**), run:
+>
 > ```bash
 > tccutil reset Accessibility org.poppy.macos
 > ```
+>
 > quit and relaunch `/Applications/Poppy.app`, then re-enable **Poppy** in Accessibility settings.
 
 ---

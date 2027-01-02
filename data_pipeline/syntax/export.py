@@ -78,8 +78,10 @@ class NumpyParser:
         }
         # torch 2.16 stores bias_hh in [i, f, g, o] already (verified: the
         # old [o, i, f, g] reindex diverges from the ATen primitive by ~0.1).
-        self.b_hh = {"fw": t["lstm_fw_b_hh"].astype(np.float32),
-                     "bw": t["lstm_bw_b_hh"].astype(np.float32)}
+        self.b_hh = {
+            "fw": t["lstm_fw_b_hh"].astype(np.float32),
+            "bw": t["lstm_bw_b_hh"].astype(np.float32),
+        }
         c2 = 2 * h
         self.head_W = t["head_W"].reshape(c2, c2)
         self.head_u = t["head_u"]
@@ -198,7 +200,9 @@ class NumpyParser:
             head[worst - 1] = 0
         return head
 
-    def parse_sentence(self, X: np.ndarray) -> tuple[list[tuple[int, str]], np.ndarray, list[np.ndarray]]:
+    def parse_sentence(
+        self, X: np.ndarray
+    ) -> tuple[list[tuple[int, str]], np.ndarray, list[np.ndarray]]:
         """X: (T, D) f32. Returns ([(head, relation), ...], offset logits, rel logits)."""
         Tn = X.shape[0]
         H = self.encode(X)
@@ -242,7 +246,6 @@ def build_features(s: ConlluSentence, arch: dict[str, int], char_w: np.ndarray) 
 
 def _flat_state_dict(model, arch: dict[str, float]) -> dict[str, list[float]]:
     """Canonical per-tensor flattening of a FastParser (train.py) state dict."""
-    h = int(arch["hidden"])
     sd = model.state_dict()
     # torch 2.x stores the two LSTM directions as separate parameters
     # (weight_*_l0 / weight_*_l0_reverse), one (4h, .) block each.
@@ -271,14 +274,16 @@ def _flat_state_dict(model, arch: dict[str, float]) -> dict[str, list[float]]:
     }
 
 
-def _torch_state_from_arrays(arr: dict[str, np.ndarray], arch: dict[str, float], n_labels: int) -> dict:
+def _torch_state_from_arrays(
+    arr: dict[str, np.ndarray], arch: dict[str, float], n_labels: int
+) -> dict:
     """Rebuild a FastParser state dict from per-tensor numpy arrays (selftest)."""
     import torch
 
     h = int(arch["hidden"])
     d = int(arch["input_dim"])
 
-    def t(name: str) -> "torch.Tensor":
+    def t(name: str) -> torch.Tensor:
         return torch.from_numpy(np.ascontiguousarray(arr[name].astype(np.float32)))
 
     return {
@@ -427,7 +432,7 @@ def main() -> int:
 
         gsd = read_conllu(str(cache / "de_gsd-ud-dev.conllu"))
         ws_dev = with_engine_features([word_only(s) for s in gsd], "de")
-    label_idx = {l: i for i, l in enumerate(label_table)}
+    label_idx = {label: i for i, label in enumerate(label_table)}
     dev = T.precompute_split(ws_dev, label_idx, arch)
     model = T.FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float()
     model.load_state_dict(ckpt["state_dict"])
@@ -466,7 +471,9 @@ def main() -> int:
     )
     size = bin_path.stat().st_size
     if size > MAX_SYNTAX_BIN_BYTES:
-        print(f"[export] GATE FAIL: syntax.bin {size} B > {MAX_SYNTAX_BIN_BYTES} B", file=sys.stderr)
+        print(
+            f"[export] GATE FAIL: syntax.bin {size} B > {MAX_SYNTAX_BIN_BYTES} B", file=sys.stderr
+        )
         return 1
     print(f"[export] syntax.bin written: {size / 1024:.1f} KB")
 
@@ -487,7 +494,9 @@ def main() -> int:
                 labeled += parse[k][1] == s.tokens[k].dep
     int8_uas = 100.0 * correct / total
     int8_las = 100.0 * labeled / total
-    print(f"[export] int8 dev UAS = {int8_uas:.2f}, LAS = {int8_las:.2f} (UAS drop {fp32_uas - int8_uas:.2f} pt)")
+    print(
+        f"[export] int8 dev UAS = {int8_uas:.2f}, LAS = {int8_las:.2f} (UAS drop {fp32_uas - int8_uas:.2f} pt)"
+    )
     if int8_uas < UAS_THRESHOLD[lang]:
         if not force:
             print(
@@ -565,7 +574,9 @@ def main() -> int:
             "dataset": summary["dataset"],
             "dataset_license": summary["license"],
             "train_split_sha256": {
-                k: v for k, v in summary["data_sha256"].items() if k not in ("gsd_dev", "gsd_test", "dev", "test")
+                k: v
+                for k, v in summary["data_sha256"].items()
+                if k not in ("gsd_dev", "gsd_test", "dev", "test")
             },
             # Arabic dev verses come from the same file as the training verses.
             "dev_split_sha256": summary["data_sha256"].get("gsd_dev")

@@ -14,6 +14,7 @@ categories = ["text-processing", "internationalization"]
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 fst.workspace = true
 lzma-rs = "0.3"
+matrixmultiply.workspace = true
 memmap2.workspace = true
 quick-xml = "0.37"
 rusqlite.workspace = true
@@ -30,4 +31,8 @@ criterion.workspace = true
 
 [[bench]]
 name = "latency_bench"
+harness = false
+
+[[bench]]
+name = "vowels_bench"
 harness = false

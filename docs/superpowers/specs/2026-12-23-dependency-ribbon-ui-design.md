@@ -8,7 +8,7 @@ is its concrete realization, scoped to the sentence ribbon with drawn dependency
 
 ## 1. Problem
 
-S1 shipped the *engine* side of dependency parsing: `TokenAnalysis.syntax`
+S1 shipped the _engine_ side of dependency parsing: `TokenAnalysis.syntax`
 (`TokenSyntax { head, relation, pos, pos_score }`), the `analyze_sentence` UniFFI API, and
 the pinned sentence golden case (`de-sent-01`). But no UI on either platform renders the
 syntax:
@@ -29,12 +29,12 @@ arc highlighted and labeled.
 
 ## 2. Approved scope decisions
 
-| Question | Decision |
-| --- | --- |
-| Syntax display | Ribbon + **drawn arcs** (full S1 visualization) |
+| Question              | Decision                                                                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Syntax display        | Ribbon + **drawn arcs** (full S1 visualization)                                                                                                                                                |
 | Single-word selection | **No ribbon** — Android capture has no surrounding context for single-word selections; unchanged behavior. (Context expansion via the stubbed `AccessibilityCaptureProvider` is a later pass.) |
-| Platforms | **Both** — Android (primary ask) and macOS parity in the same pass |
-| Arc computation | **App-side pure builder** (approach A below) — no engine/schema change |
+| Platforms             | **Both** — Android (primary ask) and macOS parity in the same pass                                                                                                                             |
+| Arc computation       | **App-side pure builder** (approach A below) — no engine/schema change                                                                                                                         |
 
 ## 3. Engine data contract (fixed, from `morph-core`)
 
@@ -140,10 +140,10 @@ ribbon is chips-only (today's look). Nothing ever renders an arc to an unmapped 
    - `arcs: List<DependencyArc> = emptyList()` (precomputed at attach, §6.5)
    - `selectedTokenIndex: Int = 0`
    - `sentenceError: String? = null`
-   `LoadedAnalysisBody` renders the ribbon (when `sentence != null`) after the header row
-   and divider, **before** the parse switcher (same order as the macOS popup). A
-   non-null `sentenceError` renders as a small secondary caption in the ribbon's slot
-   (typed error surfaced, never swallowed — AGENTS §6.3).
+     `LoadedAnalysisBody` renders the ribbon (when `sentence != null`) after the header row
+     and divider, **before** the parse switcher (same order as the macOS popup). A
+     non-null `sentenceError` renders as a small secondary caption in the ribbon's slot
+     (typed error surfaced, never swallowed — AGENTS §6.3).
 4. **`ui/SentenceTokenRibbon.kt`** — revived from dead code. Signature gains
    `arcs: List<DependencyArc>`; body becomes `Box { Canvas(arc band); Row(scrollable) chips }`
    per §5. Chips themselves unchanged (isolation, RTL, selection styling).
@@ -159,8 +159,8 @@ ribbon is chips-only (today's look). Nothing ever renders an arc to an unmapped 
      (typed message). Guard state writes with `isFinishing`.
    - `onSelectToken(idx)` → swap the visible response to the token's
      `AnalysisResponse` (constructed from `token.surface/normalizedSurface/detectedScript`
-     + `sentence.languageCandidates` + `token.parses` + original `elapsedUs` — the same
-     construction macOS does) and update `selectedTokenIndex`.
+     - `sentence.languageCandidates` + `token.parses` + original `elapsedUs` — the same
+       construction macOS does) and update `selectedTokenIndex`.
 
 ## 7. macOS changes (`apps/macos/Sources/`)
 
@@ -230,11 +230,11 @@ ribbon is chips-only (today's look). Nothing ever renders an arc to an unmapped 
 
 ## 12. Risks & mitigations
 
-| Risk | Mitigation |
-| --- | --- |
-| `onGloballyPositioned` fires every scroll frame → state thrash | compare before writing (≥ 0.5 px delta only) |
-| Compose Canvas label drawing | `rememberTextMeasurer()`, pill background, measured width |
-| macOS wrapped ribbon: chip and head in different rows | control point above higher endpoint + per-row increment; eyeballed in smoke |
-| Phase-2 write after sheet dismissed | `isFinishing` guard |
+| Risk                                                                        | Mitigation                                                                                                           |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `onGloballyPositioned` fires every scroll frame → state thrash              | compare before writing (≥ 0.5 px delta only)                                                                         |
+| Compose Canvas label drawing                                                | `rememberTextMeasurer()`, pill background, measured width                                                            |
+| macOS wrapped ribbon: chip and head in different rows                       | control point above higher endpoint + per-row increment; eyeballed in smoke                                          |
+| Phase-2 write after sheet dismissed                                         | `isFinishing` guard                                                                                                  |
 | Generated Kotlin `AnalysisResponse` constructor availability for token-swap | verify in generated code at implementation time; fallback: store the token's parse list + metadata directly in state |
-| Model emits non-`root` labels on the root token (see `de-sent-01` note) | UI keys off `isRoot` structurally, never off the label string |
+| Model emits non-`root` labels on the root token (see `de-sent-01` note)     | UI keys off `isRoot` structurally, never off the label string                                                        |

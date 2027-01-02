@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 # Universal POS mapping from Wiktionary / Kaikki / DEMorphy / CAMeL
 WIKTIONARY_POS_MAP: dict[str, str] = {

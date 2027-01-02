@@ -70,7 +70,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             self?.openQuickGuide()
         }
         popupViewModel.onOpenSettings = { [weak self] in
-            self?.openSettingsWindow()
+            Task { @MainActor in self?.openSettingsWindow() }
         }
 
         let hosting = NSHostingView(rootView: PopupContentView(viewModel: popupViewModel, settings: settings))
@@ -98,7 +98,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         }
         statusMenu.delegate = self
         item.menu = statusMenu
-        self.statusItem = item
+        statusItem = item
     }
 
     private func registerHotkey(_ combo: HotkeyCombo) {
@@ -432,12 +432,27 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
 
     private func setupDictionaryLibrary() {
         guard let lib = try? DictionaryLibraryBridge() else { return }
-        self.dictionaryLibrary = lib
+        dictionaryLibrary = lib
         popupViewModel.lookUpDictionaries = { parse, surface in
             try await Task.detached(priority: .userInitiated) {
                 try lib.lookup(parse: parse, surface: surface)
             }.value
         }
+    }
+
+    /// One model for Settings and the Dictionaries window, so they always agree.
+    @MainActor
+    private func sharedDictionariesModel() -> DictionariesModel? {
+        if let dictionariesModel {
+            dictionariesModel.refresh()
+            return dictionariesModel
+        }
+        guard let lib = dictionaryLibrary ?? (try? DictionaryLibraryBridge()) else { return nil }
+        dictionaryLibrary = lib
+        let model = DictionariesModel(store: lib)
+        model.onSelectionChange = { [weak self] in self?.popupViewModel.refreshDictionaries() }
+        dictionariesModel = model
+        return model
     }
 
     @MainActor
@@ -448,10 +463,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             NSApp.activate(ignoringOtherApps: true)
             return
         }
-        guard let lib = dictionaryLibrary ?? (try? DictionaryLibraryBridge()) else { return }
-        self.dictionaryLibrary = lib
-        let model = dictionariesModel ?? DictionariesModel(store: lib)
-        self.dictionariesModel = model
+        guard let model = sharedDictionariesModel() else { return }
         let hosting = NSHostingView(rootView: DictionariesView(model: model))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
@@ -468,8 +480,15 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
         dictionariesWindow = window
     }
 
+    @MainActor
     @objc private func openSettingsWindow() {
-        let view = SettingsView(settings: settings)
+        let view = SettingsView(
+            settings: settings,
+            dictionaries: sharedDictionariesModel(),
+            openDictionaries: { [weak self] in
+                Task { @MainActor in self?.openDictionariesWindow() }
+            }
+        )
         let hosting = NSHostingView(rootView: view)
         if let existing = settingsWindow {
             existing.contentView = hosting
@@ -499,7 +518,7 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
     // MARK: - Capture & Analysis Pipeline
 
     private func handleHotkeyTrigger() {
-        let captureEngine = self.capture
+        let captureEngine = capture
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = captureEngine.captureSelection()
             DispatchQueue.main.async {
@@ -566,17 +585,17 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                 )
             }
             await MainActor.run { [weak self] in
-                guard let self, self.lookupID == lookup else { return }
+                guard let self, lookupID == lookup else { return }
                 switch result {
                 case .success(let sentence):
-                    self.popupViewModel.attachSentence(
+                    popupViewModel.attachSentence(
                         sentence,
                         selectedSurface: surface,
                         cursorUtf16Offset: cursorUtf16Offset,
                         forced: force
                     )
                 case .failure(let error):
-                    self.popupViewModel.presentSentenceError("\(error)")
+                    popupViewModel.presentSentenceError("\(error)")
                 }
             }
         }
@@ -635,16 +654,16 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
             }.value
 
             let analysisResult = await analysisTask
-            guard let self, self.lookupID == lookup else { return }
+            guard let self, lookupID == lookup else { return }
             switch analysisResult {
             case .success(let response):
-                self.popupViewModel.present(response)
-                if self.settings.autoFetchByok,
-                   (!self.settings.byokApiKey.isEmpty || self.settings.byokProvider == .custom || self.settings.byokProvider == .onDeviceSlm)
+                popupViewModel.present(response)
+                if settings.autoFetchByok,
+                   !settings.byokApiKey.isEmpty || settings.byokProvider == .custom || settings.byokProvider == .onDeviceSlm
                 {
-                    self.popupViewModel.fetchByokMeaning(response: response, settings: self.settings)
+                    popupViewModel.fetchByokMeaning(response: response, settings: settings)
                 }
-                self.loadSentenceRibbon(
+                loadSentenceRibbon(
                     contextText: contextSentence,
                     surface: surface,
                     cursorUtf16Offset: cursorUtf16Offset,
@@ -652,13 +671,13 @@ public final class PoppyAppDelegate: NSObject, NSApplicationDelegate, NSMenuDele
                     maxParses: maxParses,
                     force: forceRibbon
                 )
-                self.floatingPanel?.show(near: anchorRect)
+                floatingPanel?.show(near: anchorRect)
             case .failure(let error):
-                self.popupViewModel.presentError(
+                popupViewModel.presentError(
                     title: "Analysis Error",
                     detail: "\(error)"
                 )
-                self.floatingPanel?.show(near: anchorRect)
+                floatingPanel?.show(near: anchorRect)
             }
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
-import PoppyCore
 import PoppyBridge
+import PoppyCore
 
 // MARK: - Repository discovery (mirrors apps/macos/Sources/SmokeRunner/main.swift)
 
@@ -152,7 +152,8 @@ func runAllTests() throws {
     // Run a real parse and confirm every resulting chip carries FSI/PDI isolation.
     guard let deSurface = perLang["de"]?.surface,
           let deResponse = try? bridge.analyze(surface: deSurface, languageHint: .de, maxParses: 5),
-          let topDe = deResponse.parses.first else {
+          let topDe = deResponse.parses.first
+    else {
         fputs("FAIL: Could not analyse German compound for FSI/PDI check\n", stderr)
         exit(1)
     }

@@ -14,6 +14,7 @@ from data_pipeline.langs.de import (
     collect_ud_verb_frequencies,
 )
 
+
 # The cap is a byte budget (~1 SQLite page of morph_forms rows), not a
 # linguistic preference: keep it single-digit-tens.
 def test_gap_cap_is_byte_budget_sized():

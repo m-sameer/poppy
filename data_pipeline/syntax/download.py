@@ -33,7 +33,6 @@ from data_pipeline.common.download import (
     DatasetSpec,
     DownloadedDataset,
     download_dataset,
-    sha256_file,
 )
 from data_pipeline.syntax.conllu import read_conllu
 from data_pipeline.syntax.gates import ARCHITECTURE
@@ -117,7 +116,11 @@ class UdSplit:
 def _download_treebank(spec_key: str, cache_dir: Path | None, force: bool) -> dict[str, UdSplit]:
     """Fetch and validate one treebank spec; returns per-split records."""
     spec_cfg = _UD_SPEC[spec_key]
-    root = (cache_dir or Path(__file__).resolve().parent.parent / ".cache") / "ud" / spec_cfg["cache_dir"]
+    root = (
+        (cache_dir or Path(__file__).resolve().parent.parent / ".cache")
+        / "ud"
+        / spec_cfg["cache_dir"]
+    )
     attribution = HDT_ATTRIBUTION if spec_key == "de-hdt" else UD_ATTRIBUTION
     splits: dict[str, UdSplit] = {}
     for split, filename in spec_cfg["files"].items():

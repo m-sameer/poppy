@@ -50,30 +50,6 @@ class BayanTtsService(
     }
 
     /**
-     * Fast neural Arabic diacritization (~30 ms) using Bayan's `catt_eo.onnx` alone,
-     * without loading the acoustic vocoder. Returns `null` if `catt_eo.onnx` is not installed.
-     */
-    fun diacritizeFast(text: String): String? {
-        if (text.isBlank()) return null
-        val pair = loadCattEoIfPresent() ?: return null
-        return runCatching { runCattEo(pair.first, pair.second, text) }.getOrNull()
-    }
-
-    private fun loadCattEoIfPresent(): Pair<OrtEnvironment, OrtSession>? = synchronized(lock) {
-        val e = env ?: OrtEnvironment.getEnvironment().also { env = it }
-        cattEo?.let { return e to it }
-        val f = models.resolveFile("bayan/catt_eo.onnx")
-        if (!f.exists()) return null
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(3)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
-        }
-        val eo = runCatching { e.createSession(f.absolutePath, opts) }.getOrNull() ?: return null
-        cattEo = eo
-        e to eo
-    }
-
-    /**
      * Synthesizes and plays Arabic text with the full 4-ONNX Bayan ensemble.
      * Returns the fused diacritized reading that was spoken.
      */
@@ -140,6 +116,7 @@ class BayanTtsService(
         ) {
             return Sessions(e, cattEo!!, cattEdEnc!!, cattEdDec!!, rawi!!, rawiVocabJson!!, tinyVoca!!)
         }
+
         fun open(rel: String, threads: Int): OrtSession {
             val f = models.resolveFile(rel)
             require(f.exists()) { "Missing Bayan model file: $rel" }
@@ -265,11 +242,15 @@ class BayanTtsService(
                 val trgTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(trg.toLongArray()), longArrayOf(1, step.toLong()))
                 val memTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(encData), encShape)
                 val trgMask = OnnxTensor.createTensor(
-                    env, ByteBuffer.wrap(causal), longArrayOf(1, 1, step.toLong(), step.toLong()),
+                    env,
+                    ByteBuffer.wrap(causal),
+                    longArrayOf(1, 1, step.toLong(), step.toLong()),
                     ai.onnxruntime.OnnxJavaType.BOOL,
                 )
                 val srcTrgMask = OnnxTensor.createTensor(
-                    env, ByteBuffer.wrap(ByteArray(step * size) { 1 }), longArrayOf(1, 1, step.toLong(), size.toLong()),
+                    env,
+                    ByteBuffer.wrap(ByteArray(step * size) { 1 }),
+                    longArrayOf(1, 1, step.toLong(), size.toLong()),
                     ai.onnxruntime.OnnxJavaType.BOOL,
                 )
                 trgTensor.use {

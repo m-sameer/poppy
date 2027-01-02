@@ -8,11 +8,11 @@ German results had arcs, chips and codes; Arabic results had chips only. They lo
 
 ## Approaches considered
 
-| | Gain | Cost |
-| :--- | :--- | :--- |
-| Keep the arcs and restyle them | Familiar to linguists | Unreadable once a sentence wraps on a phone; empty for four of five languages |
-| A different view per language | Each could be ideal | The inconsistency that prompted this |
-| **One layout, links as an indented outline (chosen)** | Works at any width and mirrors for right-to-left scripts; degrades to a plain word list without links | Crossing links are less visible than with arcs |
+|                                                       | Gain                                                                                                  | Cost                                                                          |
+| :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| Keep the arcs and restyle them                        | Familiar to linguists                                                                                 | Unreadable once a sentence wraps on a phone; empty for four of five languages |
+| A different view per language                         | Each could be ideal                                                                                   | The inconsistency that prompted this                                          |
+| **One layout, links as an indented outline (chosen)** | Works at any width and mirrors for right-to-left scripts; degrades to a plain word list without links | Crossing links are less visible than with arcs                                |
 
 ## Decisions
 

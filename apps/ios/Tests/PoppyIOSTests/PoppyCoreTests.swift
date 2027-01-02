@@ -1,13 +1,12 @@
-import XCTest
-@testable import PoppyCore
 import PoppyBridge
+@testable import PoppyCore
+import XCTest
 
 /// Pure-logic unit tests for the ported `PoppyCore` layer. They run on the macOS host and exercise
 /// **no** morphological analysis — only the rendering/BiDi/chip-layout rules. They import the
 /// `PoppyBridge` value types (`Morpheme`, `MorphemeType`) needed to construct inputs for
 /// `MorphemeChipLayout`, but never touch the native engine.
 final class PoppyCoreTests: XCTestCase {
-
     // MARK: - Line-height hard mapping (AGENTS.md §6.2)
 
     func testLineHeightFollowsTheScriptFont() {
@@ -138,24 +137,24 @@ final class PoppyCoreTests: XCTestCase {
     // MARK: - Pack validation
 
     func testValidManifestSchema110() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"lang":"ar","pack_version":"0.2.0","schema_version":"1.1.0","built_at":"2026-01-01T00:00:00Z","total_bytes":1234,"licenses_summary":"MIT"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let manifest = try PackValidator.validateManifestJSON(json)
         XCTAssertEqual(manifest.lang, "ar")
         XCTAssertEqual(manifest.schemaVersion, "1.1.0")
     }
 
     func testValidManifestSchema100() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"lang":"de","schema_version":"1.0.0"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let manifest = try PackValidator.validateManifestJSON(json)
         XCTAssertEqual(manifest.schemaVersion, "1.0.0")
     }
 
-    func testUnsupportedSchemaVersionThrows() {
-        let json = "{\"lang\":\"ar\",\"schema_version\":\"9.9.9\"}".data(using: .utf8)!
+    func testUnsupportedSchemaVersionThrows() throws {
+        let json = try XCTUnwrap("{\"lang\":\"ar\",\"schema_version\":\"9.9.9\"}".data(using: .utf8))
         XCTAssertThrowsError(try PackValidator.validateManifestJSON(json)) { error in
             guard case PackValidationError.unsupportedSchemaVersion = error else {
                 return XCTFail("Expected unsupportedSchemaVersion, got \(error)")
@@ -163,8 +162,8 @@ final class PoppyCoreTests: XCTestCase {
         }
     }
 
-    func testInvalidManifestJSONThrows() {
-        let json = "not json".data(using: .utf8)!
+    func testInvalidManifestJSONThrows() throws {
+        let json = try XCTUnwrap("not json".data(using: .utf8))
         XCTAssertThrowsError(try PackValidator.validateManifestJSON(json)) { error in
             guard case PackValidationError.invalidManifestJSON = error else {
                 return XCTFail("Expected invalidManifestJSON, got \(error)")
@@ -221,9 +220,9 @@ final class PoppyCoreTests: XCTestCase {
         XCTAssertTrue(reopened.recent().isEmpty)
     }
 
-    func testRecentLookupsIgnoreBlankAndTolerateCorruptData() {
+    func testRecentLookupsIgnoreBlankAndTolerateCorruptData() throws {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let store = RecentLookupStore(suiteName: suite)
 

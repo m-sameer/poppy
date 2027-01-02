@@ -29,7 +29,9 @@ def test_usual_meanings_come_first_and_survive_shortening(tmp_path) -> None:
 
 
 def test_word_with_same_letters_does_not_count(tmp_path) -> None:
-    assert order(tmp_path).gloss("عَلَم_1", "NOUN", "badge;banner;science") == "banner; badge; science"
+    assert (
+        order(tmp_path).gloss("عَلَم_1", "NOUN", "badge;banner;science") == "banner; badge; science"
+    )
 
 
 def test_class_labelled_differently_still_counts(tmp_path) -> None:

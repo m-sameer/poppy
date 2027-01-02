@@ -41,7 +41,9 @@ class NativeTtsService(private val context: Context) {
                 }.also { engine ->
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
+
                         override fun onDone(utteranceId: String?) = finishActive()
+
                         @Deprecated("Deprecated in Android API")
                         override fun onError(utteranceId: String?) = finishActive()
                     })

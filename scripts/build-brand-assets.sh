@@ -19,6 +19,9 @@ if [[ ! -x "$ICONUTIL" ]]; then
   exit 1
 fi
 
+echo "==> Drawing the vector files"
+python3 "$REPO_ROOT/scripts/brand.py"
+
 mkdir -p "$MACOS_RES" "$FASTLANE_IMG"
 
 ICONSET_DIR="$(mktemp -d)/AppIcon.iconset"

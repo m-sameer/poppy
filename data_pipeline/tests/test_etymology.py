@@ -46,7 +46,9 @@ def test_extract_etymology_ignores_expansion_and_compresses() -> None:
 def test_clean_etymology_strips_cross_reference_stubs() -> None:
     stub = "See the etymology of the corresponding lemma form."
     assert clean_etymology_text(stub) == ""
-    assert clean_etymology_text(stub + " Compare also Dutch bezopen.") == "Compare also Dutch bezopen."
+    assert (
+        clean_etymology_text(stub + " Compare also Dutch bezopen.") == "Compare also Dutch bezopen."
+    )
 
 
 def test_extract_etymology_stub_only_entry_falls_back_to_steps() -> None:
@@ -63,7 +65,10 @@ def test_extract_etymology_stub_only_entry_falls_back_to_steps() -> None:
     assert zlib.decompress(summary_z).decode("utf-8") == "Borrowed from French botte (“boot”)."
 
     # Stub-only entry without templates stores nothing (no filler card).
-    stub_only = {"word": "y", "etymology_text": "See the etymology of the corresponding lemma form."}
+    stub_only = {
+        "word": "y",
+        "etymology_text": "See the etymology of the corresponding lemma form.",
+    }
     assert extract_etymology(stub_only) is None
 
 

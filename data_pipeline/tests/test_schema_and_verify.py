@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from data_pipeline.common.download import DatasetSpec, assert_allowed_dataset, sha256_file
+from data_pipeline.common.download import (
+    DatasetSpec,
+    assert_allowed_dataset,
+    download_dataset,
+    sha256_file,
+)
 from data_pipeline.common.fst_compile import compile_fst_map, validate_att_fst
 from data_pipeline.common.schema_sql import SCHEMA_VERSION, finalize_db, init_db, write_pack_meta
 from data_pipeline.common.verify_pack import verify_fst_header_footer, verify_pack
@@ -39,6 +44,40 @@ def test_prohibited_datasets_blocked():
     )
     with pytest.raises(ValueError, match="Prohibited dataset"):
         assert_allowed_dataset(blocked_cle)
+
+
+def _mirrored_spec(tmp_path: Path, sha256: str | None) -> DatasetSpec:
+    return DatasetSpec(
+        id="mirrored",
+        name="Mirrored",
+        lang="ar",
+        url=(tmp_path / "deleted.txt").as_uri(),
+        filename="mirrored.txt",
+        license="GPL-3.0",
+        attribution="Test",
+        pinned_ref="v1",
+        sha256=sha256,
+        mirrors=((tmp_path / "mirror.txt").as_uri(),),
+    )
+
+
+def test_download_falls_back_to_mirror(tmp_path: Path):
+    mirror = tmp_path / "mirror.txt"
+    mirror.write_text("same bytes", encoding="utf-8")
+    spec = _mirrored_spec(tmp_path, sha256_file(mirror))
+    got = download_dataset(spec, cache_dir=tmp_path / "cache")
+    assert got.path.read_text(encoding="utf-8") == "same bytes"
+
+
+def test_mirror_with_other_bytes_is_rejected(tmp_path: Path):
+    (tmp_path / "mirror.txt").write_text("tampered", encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        download_dataset(_mirrored_spec(tmp_path, "0" * 64), cache_dir=tmp_path / "cache")
+
+
+def test_mirrors_need_a_pinned_checksum(tmp_path: Path):
+    with pytest.raises(ValueError, match="sha256"):
+        _mirrored_spec(tmp_path, None)
 
 
 def test_fst_compile_and_verify(tmp_path: Path):
@@ -101,9 +140,27 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
                     "reference": {
                         "sentence": "a b c",
                         "tokens": [
-                            {"surface": "a", "upos": "NOUN", "feats": "", "head": 0, "relation": "root"},
-                            {"surface": "b", "upos": "ADJ", "feats": "", "head": 1, "relation": "amod"},
-                            {"surface": "c", "upos": "NOUN", "feats": "", "head": 1, "relation": "nsubj"},
+                            {
+                                "surface": "a",
+                                "upos": "NOUN",
+                                "feats": "",
+                                "head": 0,
+                                "relation": "root",
+                            },
+                            {
+                                "surface": "b",
+                                "upos": "ADJ",
+                                "feats": "",
+                                "head": 1,
+                                "relation": "amod",
+                            },
+                            {
+                                "surface": "c",
+                                "upos": "NOUN",
+                                "feats": "",
+                                "head": 1,
+                                "relation": "nsubj",
+                            },
                         ],
                     },
                 }
@@ -122,8 +179,14 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
     from data_pipeline.syntax import format as sfmt
 
     arch = {
-        "seq_len_cap": 128, "window": 2, "hidden": 2, "emb_dim": 2,
-        "char_buckets": 8, "upos_dim": 3, "feats_dim": 2, "input_dim": 7,
+        "seq_len_cap": 128,
+        "window": 2,
+        "hidden": 2,
+        "emb_dim": 2,
+        "char_buckets": 8,
+        "upos_dim": 3,
+        "feats_dim": 2,
+        "input_dim": 7,
         "n_offsets": 5,
     }
     labels = ["root", "nsubj", "amod"]

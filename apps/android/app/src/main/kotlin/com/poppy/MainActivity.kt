@@ -71,8 +71,11 @@ class MainActivity : ComponentActivity() {
                 ) { page ->
                     when (page) {
                         AppPage.READ -> Unit
+
                         AppPage.LANGUAGES -> LanguagesPage(app) { contentResolver.openInputStream(it) }
+
                         AppPage.GUIDE -> QuickGuideContent()
+
                         AppPage.SETTINGS -> SettingsContent(
                             settings = settings,
                             onUpdateSettings = { settings = app.preferences.save(it) },
@@ -153,8 +156,10 @@ private fun LanguagesPage(
                 statusMessage = when {
                     installed.isNotEmpty() && failures.isEmpty() ->
                         "Downloaded & installed: ${installed.joinToString(", ")}"
+
                     installed.isNotEmpty() && failures.isNotEmpty() ->
                         "Installed ${installed.joinToString(", ")}; failed: ${failures.joinToString("; ")}"
+
                     else ->
                         "Download failed: ${failures.joinToString("; ")}"
                 }
@@ -198,8 +203,10 @@ private fun LanguagesPage(
                 statusMessage = when {
                     importedAll.isNotEmpty() && failures.isEmpty() ->
                         "Imported: ${importedAll.distinct().joinToString(", ")}"
+
                     importedAll.isNotEmpty() && failures.isNotEmpty() ->
                         "Imported ${importedAll.distinct().joinToString(", ")}; ${failures.size} failed (${failures.first()})"
+
                     else ->
                         "Import failed: ${failures.firstOrNull() ?: "Unknown error"}"
                 }

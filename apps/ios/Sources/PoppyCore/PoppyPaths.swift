@@ -55,7 +55,8 @@ public enum PoppyPaths {
     public static func resolvedPacksRoot() -> URL {
         let env = ProcessInfo.processInfo.environment
         if let envDir = env["POPPY_PACKS_DIR"],
-           FileManager.default.fileExists(atPath: envDir) {
+           FileManager.default.fileExists(atPath: envDir)
+        {
             return URL(fileURLWithPath: envDir)
         }
 
@@ -68,7 +69,8 @@ public enum PoppyPaths {
         }
 
         if let saved = UserDefaults.standard.string(forKey: "org.poppy.ios.packsDir"),
-           FileManager.default.fileExists(atPath: saved) {
+           FileManager.default.fileExists(atPath: saved)
+        {
             return URL(fileURLWithPath: saved)
         }
 

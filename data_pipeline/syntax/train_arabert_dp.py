@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import random
 import re
 import time
@@ -150,7 +149,7 @@ def load_shormani_gold() -> tuple[list[DpInstance], list[DpInstance], list[DpIns
 
     rng = random.Random(SEED)
     train, val, test = [], [], []
-    for lbl, items in by_class.items():
+    for items in by_class.values():
         items = list(items)
         rng.shuffle(items)
         n = len(items)
@@ -274,7 +273,7 @@ def extract_pud_dp_instances() -> tuple[list[DpInstance], list[DpInstance]]:
     MOD_RELS = {"amod", "nmod", "acl", "appos", "obl", "advcl", "ccomp", "xcomp"}
 
     instances: list[DpInstance] = []
-    for sent_idx, (text, words) in enumerate(parsed):
+    for text, words in parsed:
         n = len(words)
         seen_pairs: set[tuple[int, int]] = set()
         for i in range(n):
@@ -285,8 +284,13 @@ def extract_pud_dp_instances() -> tuple[list[DpInstance], list[DpInstance]]:
                 if w2["head"] != i:
                     continue
                 valid_pair = (
-                    (w1["upos"] in NOMINAL and w2["upos"] in NOMINAL and w2["deprel"] in {"nmod", "conj", "appos"})
-                    or (w1["upos"] == "VERB" and w2["upos"] in NOMINAL and w2["deprel"] in {"nsubj", "obj", "obl"})
+                    w1["upos"] in NOMINAL
+                    and w2["upos"] in NOMINAL
+                    and w2["deprel"] in {"nmod", "conj", "appos"}
+                ) or (
+                    w1["upos"] == "VERB"
+                    and w2["upos"] in NOMINAL
+                    and w2["deprel"] in {"nsubj", "obj", "obl"}
                 )
                 if not valid_pair:
                     continue
@@ -350,8 +354,13 @@ def extract_quranic_dp_instances(max_items: int = 3200) -> list[DpInstance]:
                 if t2.head != i + 1:  # 1-based head in ConlluToken
                     continue
                 valid_pair = (
-                    (t1.upos in NOMINAL and t2.upos in NOMINAL and t2.dep in {"irab:poss", "irab:conj", "irab:app"})
-                    or (t1.upos == "VERB" and t2.upos in NOMINAL and t2.dep in {"irab:subj", "irab:obj", "irab:pass"})
+                    t1.upos in NOMINAL
+                    and t2.upos in NOMINAL
+                    and t2.dep in {"irab:poss", "irab:conj", "irab:app"}
+                ) or (
+                    t1.upos == "VERB"
+                    and t2.upos in NOMINAL
+                    and t2.dep in {"irab:subj", "irab:obj", "irab:pass"}
                 )
                 if not valid_pair:
                     continue
@@ -577,7 +586,10 @@ def main() -> int:
     int8_onnx = OUT_DIR / "arabert_dp_int8.onnx"
     vocab_out = OUT_DIR / "arabert_vocab.txt"
 
-    dummy_ids = torch.tensor([[2, 14107, 323, 2930, 5394, 2121, 3, 51, 189, 31, 2930, 3, 51, 234, 31, 5394, 3]], dtype=torch.long)
+    dummy_ids = torch.tensor(
+        [[2, 14107, 323, 2930, 5394, 2121, 3, 51, 189, 31, 2930, 3, 51, 234, 31, 5394, 3]],
+        dtype=torch.long,
+    )
     dummy_mask = torch.ones_like(dummy_ids)
     dummy_types = torch.zeros_like(dummy_ids)
 
@@ -666,7 +678,10 @@ def main() -> int:
         "base_model": BASE_MODEL,
         "format": "S [SEP] N1: cN1 [SEP] N2: cN2",
         "max_length": MAX_LEN,
-        "labels": {"0": "N1 (High / Head / VP Attachment)", "1": "N2 (Low / Embedded / NP Attachment)"},
+        "labels": {
+            "0": "N1 (High / Head / VP Attachment)",
+            "1": "N2 (Low / Embedded / NP Attachment)",
+        },
         "licenses": {
             "base_model": "Apache-2.0",
             "shormani_dp_gold": "CC BY 4.0",
@@ -692,7 +707,7 @@ def main() -> int:
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(
-        f"[arabert-dp] DONE: {int8_onnx} ({int8_onnx.stat().st_size / (1024*1024):.2f} MB), "
+        f"[arabert-dp] DONE: {int8_onnx} ({int8_onnx.stat().st_size / (1024 * 1024):.2f} MB), "
         f"sha256={meta['onnx_file']['sha256'][:16]}...",
         flush=True,
     )

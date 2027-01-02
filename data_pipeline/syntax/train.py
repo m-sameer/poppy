@@ -131,9 +131,7 @@ class FastParser(nn.Module):
             out, _ = self.lstm(torch.cat([x, x], 0))
             return self.dropout(out[:1])
         lens = pad.sum(dim=1).tolist()
-        packed = nn.utils.rnn.pack_padded_sequence(
-            x, lens, batch_first=True, enforce_sorted=False
-        )
+        packed = nn.utils.rnn.pack_padded_sequence(x, lens, batch_first=True, enforce_sorted=False)
         out, _ = self.lstm(packed)
         unpacked, _ = nn.utils.rnn.pad_packed_sequence(out, batch_first=True)
         return self.dropout(unpacked)
@@ -171,7 +169,9 @@ class FastParser(nn.Module):
             s_r = (A * H_j).sum(2) + torch.gather(P, 1, jr.clamp(max=T - 1)[None, :].expand(B, T))
             s_r = torch.where(mask_r, s_r, fill)
             logits[:, :, d] = s_r + Q + self.head_r
-            cand[:, :, d] = torch.where(mask_r, jr + 1, torch.tensor(-1, dtype=torch.long, device=H.device))
+            cand[:, :, d] = torch.where(
+                mask_r, jr + 1, torch.tensor(-1, dtype=torch.long, device=H.device)
+            )
 
             # left candidate j = i - d
             jl = idx - d
@@ -193,19 +193,19 @@ class FastParser(nn.Module):
             logits_l(i, j) = (H_i U_l) * (H_j V_l) + q . H_i + p . H_j + r + b_l
         """
         B, T, D = H.shape
-        HU = H @ self.rel_U                      # (B,T,L) dependent-side per-label
-        Hq = H @ self.rel_q                       # (B,T) dependent-side shared linear
+        HU = H @ self.rel_U  # (B,T,L) dependent-side per-label
+        Hq = H @ self.rel_q  # (B,T) dependent-side shared linear
         is_root = cand_pos == 0
         j = cand_pos.clamp(min=1) - 1  # 1-based head pos -> 0-based index
         H_j = torch.gather(H, 1, j[:, :, None].expand(B, T, D))
-        HJ_V = H_j @ self.rel_V                   # (B,T,L) candidate-side per-label
-        HJ_p = H_j @ self.rel_p                    # (B,T) candidate-side shared linear
+        HJ_V = H_j @ self.rel_V  # (B,T,L) candidate-side per-label
+        HJ_p = H_j @ self.rel_p  # (B,T) candidate-side shared linear
         # Root substitution.
-        root_V = self.root_vec @ self.rel_V       # (L,)
-        root_p = self.root_vec @ self.rel_p       # 0-d tensor (keeps grad)
+        root_V = self.root_vec @ self.rel_V  # (L,)
+        root_p = self.root_vec @ self.rel_p  # 0-d tensor (keeps grad)
         HJ_V = torch.where(is_root[:, :, None], root_V, HJ_V)
         HJ_p = torch.where(is_root, root_p, HJ_p)
-        pair = HU * HJ_V                          # (B,T,L)
+        pair = HU * HJ_V  # (B,T,L)
         return pair + Hq[:, :, None] + HJ_p[:, :, None] + self.rel_r + self.rel_bias
 
     def forward(
@@ -300,7 +300,9 @@ class StaticSplit:
     gold_d: list[torch.Tensor]  # (T,) label index
 
 
-def precompute_split(ws: list[ConlluSentence], label_idx: dict[str, int], arch: dict[str, float]) -> StaticSplit:
+def precompute_split(
+    ws: list[ConlluSentence], label_idx: dict[str, int], arch: dict[str, float]
+) -> StaticSplit:
     x_rows, form_ids, lens, gold_h, gold_d = [], [], [], [], []
     vocab: dict[str, int] = {}
     form_buckets: list[torch.Tensor] = []
@@ -322,15 +324,28 @@ def precompute_split(ws: list[ConlluSentence], label_idx: dict[str, int], arch: 
         x_rows.append(x)
         form_ids.append(torch.tensor(ids, dtype=torch.long))
         lens.append(T)
-        gold_h.append(torch.tensor([t.head if t.head <= T else 0 for t in s.tokens[:T]], dtype=torch.long))
-        gold_d.append(torch.tensor([label_idx.get(t.dep, 0) for t in s.tokens[:T]], dtype=torch.long))
+        gold_h.append(
+            torch.tensor([t.head if t.head <= T else 0 for t in s.tokens[:T]], dtype=torch.long)
+        )
+        gold_d.append(
+            torch.tensor([label_idx.get(t.dep, 0) for t in s.tokens[:T]], dtype=torch.long)
+        )
     return StaticSplit(
-        x=x_rows, form_ids=form_ids, form_buckets=form_buckets, pad_len=lens, gold_h=gold_h, gold_d=gold_d
+        x=x_rows,
+        form_ids=form_ids,
+        form_buckets=form_buckets,
+        pad_len=lens,
+        gold_h=gold_h,
+        gold_d=gold_d,
     )
 
 
 def stack_batch(
-    model: FastParser, split: StaticSplit, idxs: list[int], arch: dict[str, float], device: torch.device
+    model: FastParser,
+    split: StaticSplit,
+    idxs: list[int],
+    arch: dict[str, float],
+    device: torch.device,
 ):
     """Padded batch on `device`, with the char n-gram sums filled in from the model."""
     pad_seq = nn.utils.rnn.pad_sequence
@@ -340,10 +355,15 @@ def stack_batch(
     ids = pad_seq([split.form_ids[i] for i in idxs], batch_first=True, padding_value=-1)
     pad = (ids != -1).to(device)
     distinct, inverse = torch.unique(ids, return_inverse=True)
-    rows = [split.form_buckets[j] if j >= 0 else torch.zeros(0, dtype=torch.long) for j in distinct.tolist()]
+    rows = [
+        split.form_buckets[j] if j >= 0 else torch.zeros(0, dtype=torch.long)
+        for j in distinct.tolist()
+    ]
     owner = torch.repeat_interleave(torch.arange(len(rows)), torch.tensor([len(r) for r in rows]))
     grams = model.char_emb(torch.cat(rows).to(device))
-    sums = torch.zeros(len(rows), arch["emb_dim"], device=device).index_add(0, owner.to(device), grams)
+    sums = torch.zeros(len(rows), arch["emb_dim"], device=device).index_add(
+        0, owner.to(device), grams
+    )
     x = torch.cat([sums[inverse.to(device)], x[..., arch["emb_dim"] :]], dim=2)
     return x, pad, gold_h, gold_d
 
@@ -381,7 +401,9 @@ def run_epoch(
     total_off = total_rel = 0.0
     for start in range(0, len(order), batch):
         idxs = order[start : start + batch]
-        x, pad, gold_h, gold_d = stack_batch(model, split, idxs, arch, device or torch.device("cpu"))
+        x, pad, gold_h, gold_d = stack_batch(
+            model, split, idxs, arch, device or torch.device("cpu")
+        )
         loss, _, off_l, rel_l = model(x, pad, gold_h, gold_d)
         if opt is not None:
             opt.zero_grad()
@@ -410,7 +432,9 @@ def evaluate(
     with torch.no_grad():
         for start in range(0, len(split.pad_len), batch):
             idxs = list(range(start, min(start + batch, len(split.pad_len))))
-            x, pad, gold_h, gold_d = stack_batch(model, split, idxs, arch, device or torch.device("cpu"))
+            x, pad, gold_h, gold_d = stack_batch(
+                model, split, idxs, arch, device or torch.device("cpu")
+            )
             H = model.encode(x, pad)
             logits, cand = model.offset_logits(H)
             pred_class = logits.argmax(2)
@@ -460,8 +484,8 @@ def main() -> int:
     ws_dev = with_engine_features(ws_dev, "de")
     labels = {t.dep for s in ws_train for t in s.tokens}
     labels.add("root")
-    label_table = ["root"] + sorted(l for l in labels if l != "root")
-    label_idx = {l: i for i, l in enumerate(label_table)}
+    label_table = ["root"] + sorted(label for label in labels if label != "root")
+    label_idx = {label: i for i, label in enumerate(label_table)}
     print(
         f"[train] de: {len(ws_train)} train (GSD+HDT) / {len(ws_dev)} dev (GSD) sentences, "
         f"{len(label_table)} labels, arch={arch}"
@@ -478,7 +502,9 @@ def main() -> int:
     train = precompute_split(ws_train, label_idx, arch)
     dev = precompute_split(ws_dev, label_idx, arch)
 
-    model = FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float().to(device)
+    model = (
+        FastParser(arch, n_labels=len(label_table), n_offsets=arch["n_offsets"]).float().to(device)
+    )
     n_params = sum(p.numel() for p in model.parameters())
     print(f"[train] parameters: {n_params:,}")
     opt = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-5)
@@ -498,7 +524,9 @@ def main() -> int:
     t0 = time.time()
     for epoch in range(1, epochs + 1):
         order = epoch_order(train.pad_len, n_gsd, batch=64)
-        off_avg, rel_avg = run_epoch(model, train, order, arch, batch=64, opt=opt, device=device, average=average)
+        off_avg, rel_avg = run_epoch(
+            model, train, order, arch, batch=64, opt=opt, device=device, average=average
+        )
         dev_uas, dev_las, _broken = evaluate(average.module, dev, arch, batch=64, device=device)
         sched.step()
         dt = (time.time() - t0) / 60
@@ -510,7 +538,9 @@ def main() -> int:
         if dev_uas > best_uas:
             best_uas = dev_uas
             # Save state to CPU (MPS tensors can't be serialized directly)
-            best_state = {k: v.detach().cpu().clone() for k, v in average.module.state_dict().items()}
+            best_state = {
+                k: v.detach().cpu().clone() for k, v in average.module.state_dict().items()
+            }
             bad_epochs = 0
         else:
             bad_epochs += 1

@@ -1,0 +1,5 @@
+# Commits that only reformat. Use with `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+# GitHub reads this file by itself.
+
+# style: format the code base
+764e8a28377002a5cde5f01ea9505c026f793344

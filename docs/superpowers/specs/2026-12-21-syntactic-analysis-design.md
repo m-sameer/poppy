@@ -6,6 +6,7 @@
 **Companion docs:** `SPEC.md` (updated in S1/S2), `docs/pack-format.md` (extended in S1)
 
 > **Implementation status (S1, `de`) — documented deviations from this design:**
+>
 > 1. **Architecture (§3.2):** the shipped model is a **single-layer BiLSTM hidden 64**
 >    (not hidden 96) with **factorized bilinear arc scorers** (not an MLP arc
 >    classifier). Reason: measured against the hard budgets — the 40 MB `de.pack` gate
@@ -15,8 +16,7 @@
 > 2. **Training data (§4) & `de` gate (§6):** GSD-only training plateaued below
 >    the 92 UAS floor (84.26, h64 + dropout), so the full **German-HDT r2.14
 >    train split** (153,035 sentences, CC BY-SA 4.0) was added to the pool
->    (166,849 total): final measured dev UAS **85.93** (epoch 26/36, seed
->    20261221) — still below 92, which is unreachable within the §3/§5 size and
+>    (166,849 total): final measured dev UAS **85.93** (epoch 26/36, seed 20261221) — still below 92, which is unreachable within the §3/§5 size and
 >    latency budgets. The `de` floor was therefore **re-scoped 92.0 → 85.0 with
 >    maintainer approval (2026-12-22)**; see SPEC.md §10.6 / §11 item 7.
 >    The frozen GSD dev split is unchanged and remains the sole gate metric.
@@ -57,11 +57,11 @@ the pack, inferred in pure Rust.**
 
 Reconsidered and rejected:
 
-- *Feature-based CRF parser:* lower accuracy ceiling, per-language feature engineering
+- _Feature-based CRF parser:_ lower accuracy ceiling, per-language feature engineering
   treadmill.
-- *ONNX via Rust bindings (`ort`):* pulls the onnxruntime C library into `morph-core`,
+- _ONNX via Rust bindings (`ort`):_ pulls the onnxruntime C library into `morph-core`,
   violating the layering rule ("pure Rust crates + bundled SQLite + mmap FSTs").
-- *HFST syntax FSTs:* no mature per-language UD FSTs; hand-building 12 grammar FSTs is
+- _HFST syntax FSTs:_ no mature per-language UD FSTs; hand-building 12 grammar FSTs is
   the heavy linguistic handcraft this project avoids.
 
 Why approach 1 fits the project:
@@ -95,8 +95,8 @@ morph-core (pure Rust):
   Mmap'd at load; no zero-copy surprises (single `mmap`, read-only).
 - `pack_meta` gains a `syntax` key:
   `{"format": 1, "language": "de", "uas_dev": 85.6, "quantization": "int8",
-  "dataset": "UD v2.14 German-GSD", "train_split": "<sha256 of split manifest>",
-  "labels": ["root", "nsubj", ...], "tokens_cap": 128}`.
+"dataset": "UD v2.14 German-GSD", "train_split": "<sha256 of split manifest>",
+"labels": ["root", "nsubj", ...], "tokens_cap": 128}`.
 - `verify_pack.py` (S1): when `syntax.bin` present — header parses, label table is a
   valid UD subset, `uas_dev` ≥ language threshold, file ≤ 1 MB, and a fixed
   reference sentence produces the recorded reference head/label vector
@@ -111,14 +111,14 @@ morph-core (pure Rust):
 - Inference path in `analyze_sentence`: after per-token morphology, if the pack has a
   syntax component, run the parser over the (≤ 128) tokens and attach results.
 - **Input features per token:** char n-gram bucket (3–5, lowercased where applicable)
-  + one-hot/feature bits from *our* morphology (POS, top UniMorph tags, lemma-hit flag).
-  OOV words degrade gracefully: morphology bits are absent, char n-grams carry the load.
+  - one-hot/feature bits from _our_ morphology (POS, top UniMorph tags, lemma-hit flag).
+    OOV words degrade gracefully: morphology bits are absent, char n-grams carry the load.
 - **Model:** LSTM encoder (hidden 96) over the token sequence + MLP arc classifier
   over the ±15-token candidate window — the AllenNLP fast-parser recipe; outputs
   head-offset class and relation class per token. Chosen POS = the POS of the parse
   consistent with the head assignment (ties broken by morphological score).
 - **Error handling:** syntax load/decode failures surface as a typed `MorphError`
-  variant for *pack loading* (a corrupt component fails the pack load, not a lookup);
+  variant for _pack loading_ (a corrupt component fails the pack load, not a lookup);
   a per-sentence inference failure returns `None` syntax for that sentence (explicit
   lookup-level degradation) — never a panic, never silent `catch`-style swallowing
   (AGENTS.md §6.3).
@@ -130,7 +130,7 @@ morph-core (pure Rust):
 ### 3.3 Schema & UniFFI
 
 - New type: `TokenSyntax { head: u32, relation: String, pos: PartOfSpeech,
-  pos_score: f32 }` (`head` = token index, 0-based; `relation` = UD label).
+pos_score: f32 }` (`head` = token index, 0-based; `relation` = UD label).
 - `TokenAnalysis` gains `syntax: Option<TokenSyntax>` (serde default `None`; old
   packs/clients unaffected).
 - UniFFI `analyze_sentence` signature unchanged (field added to the response type);
@@ -182,7 +182,7 @@ reported (also recorded in the per-directory `AGENTS.md` files):
 
 - **Rust check & test:** `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
 - **Golden oracle:** `./scripts/run-golden-tests.sh` (new `syntax-*` cases are
-  *additions only* — 2–3 hand-verified sentences per pilot language asserting
+  _additions only_ — 2–3 hand-verified sentences per pilot language asserting
   expected head/relation; the existing oracle is untouched)
 - **Core benchmarks:** `cargo bench -p morph-core` (p99 < 20 ms; new 128-token syntax case)
 - **Python ETL tests:** `pytest data_pipeline/tests` (new `test_syntax_export.py`:
@@ -196,29 +196,29 @@ reported (also recorded in the per-directory `AGENTS.md` files):
 The `poppy-pack-gate` skill (under-40 MB, SHA-256 manifest, license isolation, README
 sync) MUST be applied whenever `data_pipeline/` or `packs/` is touched in S1/S2/S3.
 
-**Size gate (40 MB, non-negotiable):** the pilot includes an explicit *de size
-management* work item — if `de.pack` breaches 40 MB with `syntax.bin`, trim
+**Size gate (40 MB, non-negotiable):** the pilot includes an explicit _de size
+management_ work item — if `de.pack` breaches 40 MB with `syntax.bin`, trim
 low-value lexicon rows (literary examples first), re-verify, and document the trim in
 SPEC.md §9. The gate itself is never touched.
 
 ## 7. Phases & Exit Criteria
 
-| Phase | Contents | Exit criteria |
-|---|---|---|
-| **S1 — de foundation** | ETL train/export for `de`; `syntax.bin` format + `pack_format.md`; Rust `syntax` module + inference; schema/UniFFI `TokenSyntax`; CLI `--sentence` syntax output; UAS + latency + size gates wired; de golden cases | `de` syntax works end-to-end via CLI; all gates green; pack ≤ 40 MB with trim documented if needed |
-| **S2 — en + ar + macOS UI** | Train/export `en`, `ar` (verify per-language tuning); ribbon role labels; popup Syntax section; Swift tests | App shows syntax for de/en/ar sentences; gates green; app reinstalled |
-| **S3 — rollout + parity** | Remaining 9 languages (`fa, ur, he, hi, bn, pa, tr, az` + `sd` decision: exclude or cross-lingual); Android + iOS UI parity; golden expansion | All decided packs ship syntax; parity verified on device/sim; gates green |
+| Phase                       | Contents                                                                                                                                                                                                            | Exit criteria                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **S1 — de foundation**      | ETL train/export for `de`; `syntax.bin` format + `pack_format.md`; Rust `syntax` module + inference; schema/UniFFI `TokenSyntax`; CLI `--sentence` syntax output; UAS + latency + size gates wired; de golden cases | `de` syntax works end-to-end via CLI; all gates green; pack ≤ 40 MB with trim documented if needed |
+| **S2 — en + ar + macOS UI** | Train/export `en`, `ar` (verify per-language tuning); ribbon role labels; popup Syntax section; Swift tests                                                                                                         | App shows syntax for de/en/ar sentences; gates green; app reinstalled                              |
+| **S3 — rollout + parity**   | Remaining 9 languages (`fa, ur, he, hi, bn, pa, tr, az` + `sd` decision: exclude or cross-lingual); Android + iOS UI parity; golden expansion                                                                       | All decided packs ship syntax; parity verified on device/sim; gates green                          |
 
 ## 8. Risks & Mitigations
 
-| Risk | Mitigation |
-|---|---|
-| `de.pack` at ~39.8 MB breaches 40 MB with the model | int8 ≤ 1 MB model; de size-management trim work item in S1; CI reports per-pack model size |
-| int8 quantization accuracy drop | pre/post-quant dev UAS measured at export; hard 0.5 pt ceiling |
-| Rust inference diverges from training reference | reference head/label vector for a fixed sentence in `pack_meta`, asserted by `verify_pack.py` and a Rust unit test |
-| Weak morphology for OOV words (parser input) | char n-gram fallback features; UAS gate measures the combined system on real dev data |
-| Arabic UAD is small (~4.5k train sentences) | ar threshold set lower (85); may merge additional permissive Arabic UD data in S2 if below threshold |
-| Schema growth across shells | additive `Option` field; shells rebuild in lockstep (all in-repo) |
+| Risk                                                | Mitigation                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `de.pack` at ~39.8 MB breaches 40 MB with the model | int8 ≤ 1 MB model; de size-management trim work item in S1; CI reports per-pack model size                         |
+| int8 quantization accuracy drop                     | pre/post-quant dev UAS measured at export; hard 0.5 pt ceiling                                                     |
+| Rust inference diverges from training reference     | reference head/label vector for a fixed sentence in `pack_meta`, asserted by `verify_pack.py` and a Rust unit test |
+| Weak morphology for OOV words (parser input)        | char n-gram fallback features; UAS gate measures the combined system on real dev data                              |
+| Arabic UAD is small (~4.5k train sentences)         | ar threshold set lower (85); may merge additional permissive Arabic UD data in S2 if below threshold               |
+| Schema growth across shells                         | additive `Option` field; shells rebuild in lockstep (all in-repo)                                                  |
 
 ## 9. SPEC.md Changes (to be made during S1/S2)
 
