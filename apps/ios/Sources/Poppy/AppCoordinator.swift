@@ -1,7 +1,7 @@
 import Foundation
-import SwiftUI
-import PoppyCore
 import PoppyBridge
+import PoppyCore
+import SwiftUI
 
 /// App-wide coordinator: owns the single `MorphEngineBridge` (opened against the packs directory),
 /// the pack manager, and re-opening logic. Keeping the engine here lets both the Lookup tab and the
@@ -13,8 +13,8 @@ final class AppCoordinator: ObservableObject {
     let packsManager: PacksManagerViewModel
 
     init(packsRoot: URL) {
-        self.packsManager = PacksManagerViewModel(packsRoot: packsRoot)
-        self.packsManager.refresh()
+        packsManager = PacksManagerViewModel(packsRoot: packsRoot)
+        packsManager.refresh()
         reopenEngine(at: packsRoot)
     }
 

@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / ".cache"
 
@@ -151,7 +150,9 @@ def download_dataset(
         )
 
     os.replace(part, dest)
-    print(f"[download] Cached {spec.id} -> {dest} ({total / (1024 * 1024):.2f} MB, sha256={digest[:12]}...)")
+    print(
+        f"[download] Cached {spec.id} -> {dest} ({total / (1024 * 1024):.2f} MB, sha256={digest[:12]}...)"
+    )
     return DownloadedDataset(
         spec=spec,
         path=dest,

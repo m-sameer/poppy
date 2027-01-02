@@ -146,8 +146,7 @@ class ModelDownloadManager(context: Context) {
         return internal
     }
 
-    fun isInstalled(bundle: AndroidModelBundle): Boolean =
-        bundle.assets.all { resolveFile(it.relativePath).exists() }
+    fun isInstalled(bundle: AndroidModelBundle): Boolean = bundle.assets.all { resolveFile(it.relativePath).exists() }
 
     suspend fun download(
         bundle: AndroidModelBundle,

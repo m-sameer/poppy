@@ -6,7 +6,7 @@ public final class MorphEngineBridge: @unchecked Sendable {
     private let engine: MorphEngine
 
     public init(packsDir: String) throws {
-        self.engine = try MorphEngine.open(packsDir: packsDir)
+        engine = try MorphEngine.open(packsDir: packsDir)
     }
 
     public func loadedPacks() -> [PackInfo] {

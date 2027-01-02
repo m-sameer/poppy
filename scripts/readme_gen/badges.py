@@ -6,7 +6,9 @@ REPO = "https://github.com/m-sameer/poppy"
 
 
 def _badge(label: str, value: str, color: str) -> str:
-    source = f"https://img.shields.io/badge/{label.replace(' ', '_')}-{value.replace(' ', '_')}-{color}"
+    source = (
+        f"https://img.shields.io/badge/{label.replace(' ', '_')}-{value.replace(' ', '_')}-{color}"
+    )
     return f'  <img src="{source}" alt="{label}: {value}" />'
 
 

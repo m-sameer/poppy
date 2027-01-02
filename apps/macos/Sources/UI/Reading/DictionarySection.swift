@@ -262,7 +262,7 @@ public struct DictionaryText: View {
 
     private static func scripts(_ text: String) -> [(text: String, arabic: Bool)] {
         var found: [(text: String, arabic: Bool)] = []
-        /// Spaces, digits and punctuation after Arabic: part of it only if more Arabic follows.
+        // Spaces, digits and punctuation after Arabic: part of it only if more Arabic follows.
         var pending = ""
         for character in text {
             let arabic = character.unicodeScalars.contains(where: isArabicLetter)

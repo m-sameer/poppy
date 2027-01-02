@@ -25,11 +25,17 @@ LETTER = "\u0621-\u063a\u0641-\u064a"
 _TITLE = re.compile(r"<span data-type=['\"]?title['\"]?[^>]*>(.*?)</span>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 # Footnote signs and manuscript page numbers added by editors.
-_EDITOR = re.compile(r"\s*(?:\(¬[^)]*\)|«[0-9٠-٩]+»|\([0-9٠-٩]{1,4}\)|\([0-9٠-٩]+ ?/ ?[أبab]\)|\*{3})")
+_EDITOR = re.compile(
+    r"\s*(?:\(¬[^)]*\)|«[0-9٠-٩]+»|\([0-9٠-٩]{1,4}\)|\([0-9٠-٩]+ ?/ ?[أبab]\)|\*{3})"
+)
 # A root spelled letter by letter: `ر ض ن`. Letters that do not join may stand together: `وب ر`.
-_APART = re.compile(f"(?:^|[^{LETTER}] *| )((?:[{LETTER}] ){{1,4}}[{LETTER}])(?![{LETTER}])(?! ?[{LETTER}])")
+_APART = re.compile(
+    f"(?:^|[^{LETTER}] *| )((?:[{LETTER}] ){{1,4}}[{LETTER}])(?![{LETTER}])(?! ?[{LETTER}])"
+)
 # A line that can open an entry, and so never continues the page before.
-_OPENS = re.compile(f"^(?:[{LETTER}]{{2,6}}\\s*:|[•(\\[]|[{LETTER}]{{1,2}}(?: [{LETTER}]{{1,2}}){{1,4}}$)")
+_OPENS = re.compile(
+    f"^(?:[{LETTER}]{{2,6}}\\s*:|[•(\\[]|[{LETTER}]{{1,2}}(?: [{LETTER}]{{1,2}}){{1,4}}$)"
+)
 # Headings that announce a part of the book, not a word.
 _CHAPTER = re.compile(
     r"^(?:و?من )?(?:باب|بَاب|أبواب|ابواب|فصل|فصول|حرف|كتاب|مقدمة|خطبة|خاتمة|ذكر|القسم|الجزء|المجلد|فهرس|تم|مدخل|سورة|تنبيه|فائدة|التعليق|صور|ما جاء)(?:\b|$)"
@@ -70,7 +76,9 @@ def uses(text: str, root: str, within: int = 260) -> bool:
     strong = [c for c in fold(root) if c not in "اويء"]
     if not strong:
         return True
-    pattern = re.compile(".*".join(strong if len(strong) < 2 or strong[-1] != strong[-2] else strong[:-1]))
+    pattern = re.compile(
+        ".*".join(strong if len(strong) < 2 or strong[-1] != strong[-2] else strong[:-1])
+    )
     return any(pattern.search(fold(word)) for word in text[:within].split())
 
 
@@ -97,25 +105,41 @@ def heading(text: str) -> tuple[str, bool] | None:
     if "مع" in words or len(words) > 4:
         return None
     joined = "".join(words)
-    if len(words) > 1 and max(map(len, words)) <= 2 and 2 <= len(joined) <= 6 and len(words) >= len(joined) - 1:
+    if (
+        len(words) > 1
+        and max(map(len, words)) <= 2
+        and 2 <= len(joined) <= 6
+        and len(words) >= len(joined) - 1
+    ):
         return joined, True
     if len(joined) < 2:
         return None
-    return " ".join(words), len(words) == 1 and 2 <= len(joined) <= 5 and not joined.startswith("ال")
+    return " ".join(words), len(words) == 1 and 2 <= len(joined) <= 5 and not joined.startswith(
+        "ال"
+    )
 
 
 def _opening(line: str, layout: str, after: str) -> tuple[str, bool, str] | None:
     """Headword, whether it is a root, and the rest, if `line` opens an entry. `after` is the
     line that follows, for books that give the root a line of its own."""
     if layout == "heading":
-        hit = re.match(rf"\s*[\[(]((?:[{LETTER}] ){{2,4}}[{LETTER}])[\])]\s*:?\s*", line.replace("هـ", "ه"))
-        return (hit[1].replace(" ", ""), True, line.replace("هـ", "ه")[hit.end() :]) if hit else None
+        hit = re.match(
+            rf"\s*[\[(]((?:[{LETTER}] ){{2,4}}[{LETTER}])[\])]\s*:?\s*", line.replace("هـ", "ه")
+        )
+        return (
+            (hit[1].replace(" ", ""), True, line.replace("هـ", "ه")[hit.end() :]) if hit else None
+        )
     if layout in ("line", "bare"):
         colon = r"\s*(?:-\s*)?:\s*" if layout == "line" else r"\s+"
         # Lisān al-ʿArab writes some roots with a fatha on every letter: `جَفَنَ:`.
         line = re.sub(rf"^((?:[{LETTER}]\u064e){{3,5}})(?=\s*:)", lambda m: bare(m[1]), line)
         hit = re.match(rf"([{LETTER}]{{2,6}}){colon}(?=\S|$)", line)
-        if not hit or hit[1] in _NOT_ROOTS or hit[1].startswith("ال") or not uses(f"{line[hit.end() :]} {after}", hit[1]):
+        if (
+            not hit
+            or hit[1] in _NOT_ROOTS
+            or hit[1].startswith("ال")
+            or not uses(f"{line[hit.end() :]} {after}", hit[1])
+        ):
             return None
         return hit[1], True, line[hit.end() :]
     if layout in ("bracket", "paren"):
@@ -128,7 +152,11 @@ def _opening(line: str, layout: str, after: str) -> tuple[str, bool, str] | None
     if layout == "letters":
         letters = line.replace("هـ", "ه").split()
         size = sum(map(len, letters))
-        if len(letters) > 1 and 2 <= size <= 5 and all(re.fullmatch(f"[{LETTER}]{{1,2}}", c) for c in letters):
+        if (
+            len(letters) > 1
+            and 2 <= size <= 5
+            and all(re.fullmatch(f"[{LETTER}]{{1,2}}", c) for c in letters)
+        ):
             return "".join(letters), True, ""
         return None
     line = re.sub(r"^[0-9٠-٩]+\s*[-–]\s*", "", line)
@@ -136,7 +164,11 @@ def _opening(line: str, layout: str, after: str) -> tuple[str, bool, str] | None
     words = bare(hit[1]).split() if hit else []
     if not words or len(words) > 4 or words[0] in _NOT_ROOTS or _CHAPTER.match(" ".join(words)):
         return None
-    if words[0].startswith(("و", "ف", "ك")) and words[0][1:3] in ("ال", "لل") or len("".join(words)) < 3:
+    if (
+        words[0].startswith(("و", "ف", "ك"))
+        and words[0][1:3] in ("ال", "لل")
+        or len("".join(words)) < 3
+    ):
         return None
     if not words[0].startswith("ال"):
         return None
@@ -152,7 +184,9 @@ def lines(pages: list[str]) -> list[tuple[str, bool]]:
         first = True
         for hit in [*_TITLE.finditer(page), None]:
             for part in re.split(r"[\r\n]+", page[cut : hit.start() if hit else len(page)]):
-                part = re.sub(r"[ \t\u00a0]+", " ", _EDITOR.sub("", html.unescape(_TAG.sub("", part)))).strip()
+                part = re.sub(
+                    r"[ \t\u00a0]+", " ", _EDITOR.sub("", html.unescape(_TAG.sub("", part)))
+                ).strip()
                 if not re.search(f"[{LETTER}]", part):
                     continue
                 ends = not out or out[-1][1] or re.search(r"[.:؟!»)\]]\s*$", out[-1][0])
@@ -180,8 +214,15 @@ def _qamus(rows: list[tuple[str, bool]], roots: set[str]) -> list[Entry]:
     first = last = ""
     for text, is_heading in rows:
         if is_heading:
-            words = [w.translate(str.maketrans("أإآ", "ااا")) for w in re.sub(f"[^{LETTER} ]", " ", bare(text)).split()]
-            names = [_LETTER_NAMES[w.removeprefix("و")] for w in words if w.removeprefix("و") in _LETTER_NAMES]
+            words = [
+                w.translate(str.maketrans("أإآ", "ااا"))
+                for w in re.sub(f"[^{LETTER} ]", " ", bare(text)).split()
+            ]
+            names = [
+                _LETTER_NAMES[w.removeprefix("و")]
+                for w in words
+                if w.removeprefix("و") in _LETTER_NAMES
+            ]
             if words and words[0] == "باب" and names:
                 last = names[-1]
             elif words and words[0] == "فصل" and names:
@@ -193,7 +234,9 @@ def _qamus(rows: list[tuple[str, bool]], roots: set[str]) -> list[Entry]:
             continue
         text = text.lstrip("• ")
         word = re.match(f"[^{LETTER}]*([{LETTER}\u064b-\u0652\u0670\u0640]+)", text)
-        entries.append(Entry(_qamus_root(fold(word[1]) if word else "", first, last, by_ends), True, [text]))
+        entries.append(
+            Entry(_qamus_root(fold(word[1]) if word else "", first, last, by_ends), True, [text])
+        )
     return [e for e in entries if e.head]
 
 
@@ -211,11 +254,15 @@ def _qamus_root(word: str, first: str, last: str, by_ends: dict[tuple[str, str],
                 # `غصة` is from غصص, not غوص: a weak root counts for less when the word shows none.
                 weak = len(root) - len(strong)
                 shown = sum(c in "اوي" for c in word[1:]) if weak else 0
-                fits.append((len(set(strong)), min(shown, weak) if shown else -weak, -len(root), root))
+                fits.append(
+                    (len(set(strong)), min(shown, weak) if shown else -weak, -len(root), root)
+                )
     return max(fits)[3] if fits else ""
 
 
-def segment(pages: list[str], layout: str, roots: set[str] = frozenset(), roots_only: bool = False) -> list[Entry]:
+def segment(
+    pages: list[str], layout: str, roots: set[str] = frozenset(), roots_only: bool = False
+) -> list[Entry]:
     rows = lines(pages)
     if layout == "qamus":
         return _qamus(rows, roots)
@@ -234,8 +281,14 @@ def segment(pages: list[str], layout: str, roots: set[str] = frozenset(), roots_
             continue
         # Under a bare `مقلوبه` the root opens the text. Elsewhere such letters are the signs by
         # which authors name their sources, as in `(هـ س)`.
-        turned = layout != "heading" or text.startswith("[") or (i and rows[i - 1][1] and "مقلوب" in bare(rows[i - 1][0]))
-        opening = _opening(text, layout, rows[i + 1][0] if i + 1 < len(rows) else "") if turned else None
+        turned = (
+            layout != "heading"
+            or text.startswith("[")
+            or (i and rows[i - 1][1] and "مقلوب" in bare(rows[i - 1][0]))
+        )
+        opening = (
+            _opening(text, layout, rows[i + 1][0] if i + 1 < len(rows) else "") if turned else None
+        )
         if opening and entries and opening[1] and entries[-1].head == opening[0]:
             # The same root again is its next section, not a new entry.
             entries[-1].text += [opening[2]] if opening[2] else []
@@ -248,7 +301,11 @@ def segment(pages: list[str], layout: str, roots: set[str] = frozenset(), roots_
     entries = [e for e in entries if sum(len(fold(t)) for t in e.text) >= 8]
     if roots_only:
         # Editors' introductions have headings too, but their text does not use them as roots.
-        entries = [e for i, e in enumerate(entries) if e.root and (i >= 60 or uses(" ".join(e.text), e.head, 900))]
+        entries = [
+            e
+            for i, e in enumerate(entries)
+            if e.root and (i >= 60 or uses(" ".join(e.text), e.head, 900))
+        ]
     return entries
 
 

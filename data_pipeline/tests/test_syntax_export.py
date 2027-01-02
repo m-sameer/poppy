@@ -299,7 +299,9 @@ def test_engine_masks_become_the_text_form_training_reads() -> None:
     for mask in (0, 1, 0b10000001):
         assert sum(1 << i for i in upos_indices(upos_text(mask))) == mask
     for mask in range(64):
-        assert sum(1 << i for i, b in enumerate(coarse_bits_from_feats(feats_text(mask))) if b) == mask
+        assert (
+            sum(1 << i for i, b in enumerate(coarse_bits_from_feats(feats_text(mask))) if b) == mask
+        )
 
 
 def test_verify_rejects_reference_structures(tmp_path: Path) -> None:
@@ -314,15 +316,21 @@ def test_verify_rejects_reference_structures(tmp_path: Path) -> None:
         # head out of range (4 > len(tokens)=1)
         {"sentence": "a", "tokens": [{"surface": "a", "head": 4, "relation": "root"}]},
         # zero roots
-        {"sentence": "a b", "tokens": [
-            {"surface": "a", "head": 2, "relation": "nsubj"},
-            {"surface": "b", "head": 1, "relation": "amod"},
-        ]},
+        {
+            "sentence": "a b",
+            "tokens": [
+                {"surface": "a", "head": 2, "relation": "nsubj"},
+                {"surface": "b", "head": 1, "relation": "amod"},
+            ],
+        },
         # two roots
-        {"sentence": "a b", "tokens": [
-            {"surface": "a", "head": 0, "relation": "root"},
-            {"surface": "b", "head": 0, "relation": "root"},
-        ]},
+        {
+            "sentence": "a b",
+            "tokens": [
+                {"surface": "a", "head": 0, "relation": "root"},
+                {"surface": "b", "head": 0, "relation": "root"},
+            ],
+        },
     ]
     for ref in bad_ref_cases:
         meta = _valid_meta()
@@ -399,7 +407,9 @@ def test_quranic_words_take_the_link_that_leaves_them() -> None:
 
 def test_hdt_possessives_get_the_gsd_label():
     def token(i, form, upos, feats, dep):
-        return ConlluToken(id=i, word_ids=(i,), form=form, lemma=form, upos=upos, feats=feats, head=0, dep=dep)
+        return ConlluToken(
+            id=i, word_ids=(i,), form=form, lemma=form, upos=upos, feats=feats, head=0, dep=dep
+        )
 
     sentence = ConlluSentence(
         tokens=[

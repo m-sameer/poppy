@@ -1,6 +1,6 @@
 import Foundation
-import SwiftUI
 import PoppyCore
+import SwiftUI
 
 /// Result of opening a packs directory for the engine.
 public struct PackDirOpenResult: Equatable {
@@ -12,6 +12,7 @@ public struct PackDirOpenResult: Equatable {
     public static func ok(_ directory: URL, _ count: Int) -> PackDirOpenResult {
         PackDirOpenResult(success: true, directory: directory, packCount: count, detail: nil)
     }
+
     public static func fail(_ directory: URL, _ detail: String) -> PackDirOpenResult {
         PackDirOpenResult(success: false, directory: directory, packCount: 0, detail: detail)
     }

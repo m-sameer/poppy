@@ -160,13 +160,13 @@ public final class DictionariesModel: ObservableObject {
                 }
             }.value
             guard let self else { return }
-            self.activeTaskTitle = nil
+            activeTaskTitle = nil
             switch result {
             case .success:
-                self.refresh()
+                refresh()
             case .failure(let err):
                 if !(err is CancellationError) {
-                    self.errorMessage = "\(title): \(err.localizedDescription)"
+                    errorMessage = "\(title): \(err.localizedDescription)"
                 }
             }
         }

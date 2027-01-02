@@ -187,8 +187,7 @@ def write_syntax_bin(
     for name, count in expected.items():
         if name not in tensors or len(tensors[name]) != count:
             raise ValueError(
-                f"tensor '{name}': expected {count} bytes, got "
-                f"{len(tensors.get(name, b''))}"
+                f"tensor '{name}': expected {count} bytes, got {len(tensors.get(name, b''))}"
             )
     if len(scales) != len(TENSOR_NAMES):
         raise ValueError(f"expected {len(TENSOR_NAMES)} scales, got {len(scales)}")
@@ -271,18 +270,20 @@ def parse_syntax_bin(data: bytes) -> SyntaxBin:
     scales = list(struct.unpack_from(f"<{n_tensors}f", data, off))
     off += 4 * n_tensors
 
-    counts = dict(tensor_counts(
-        {
-            "hidden": hidden,
-            "input_dim": input_dim,
-            "emb_dim": emb_dim,
-            "char_buckets": char_buckets,
-            "upos_dim": upos_dim,
-            "feats_dim": feats_dim,
-            "n_offsets": n_offsets,
-        },
-        n_labels,
-    ))
+    counts = dict(
+        tensor_counts(
+            {
+                "hidden": hidden,
+                "input_dim": input_dim,
+                "emb_dim": emb_dim,
+                "char_buckets": char_buckets,
+                "upos_dim": upos_dim,
+                "feats_dim": feats_dim,
+                "n_offsets": n_offsets,
+            },
+            n_labels,
+        )
+    )
     tensors: dict[str, bytes] = {}
     for name in TENSOR_NAMES:
         (count,) = struct.unpack_from("<I", data, off)

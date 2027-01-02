@@ -13,7 +13,7 @@ public final class DictionaryLibraryBridge: @unchecked Sendable {
 
     public init(directory: URL = DictionaryLibraryBridge.defaultDirectory) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        self.inner = try DictionaryLibrary.open(dir: directory.path)
+        inner = try DictionaryLibrary.open(dir: directory.path)
     }
 
     public func list() -> [DictionaryInfo] {
@@ -85,6 +85,7 @@ private final class ClosureProgress: ImportProgress, @unchecked Sendable {
     init(handler: @escaping @Sendable (UInt64) -> Bool) {
         self.handler = handler
     }
+
     func update(entriesDone: UInt64) -> Bool {
         handler(entriesDone)
     }

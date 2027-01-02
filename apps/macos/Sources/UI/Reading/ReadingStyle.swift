@@ -29,20 +29,20 @@ public enum ReadingColor {
     public static let warning = (ink: dynamic(0x7A4B00, 0xFFD48A), tint: dynamic(0xFFE8BD, 0x47340C))
 
     #if os(macOS)
-    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let (r, g, b) = parts(isDark ? dark : light)
-            return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
-        })
-    }
+        private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+            Color(nsColor: NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                let (r, g, b) = parts(isDark ? dark : light)
+                return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
+            })
+        }
     #else
-    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(uiColor: UIColor { traits in
-            let (r, g, b) = parts(traits.userInterfaceStyle == .dark ? dark : light)
-            return UIColor(red: r, green: g, blue: b, alpha: 1)
-        })
-    }
+        private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+            Color(uiColor: UIColor { traits in
+                let (r, g, b) = parts(traits.userInterfaceStyle == .dark ? dark : light)
+                return UIColor(red: r, green: g, blue: b, alpha: 1)
+            })
+        }
     #endif
 
     private static func parts(_ hex: UInt32) -> (CGFloat, CGFloat, CGFloat) {
@@ -64,9 +64,9 @@ private struct InterfaceFont: ViewModifier {
 
 enum ReadingType {
     #if os(macOS)
-    static let platformScale: CGFloat = 0.85
+        static let platformScale: CGFloat = 0.85
     #else
-    static let platformScale: CGFloat = 1
+        static let platformScale: CGFloat = 1
     #endif
 }
 

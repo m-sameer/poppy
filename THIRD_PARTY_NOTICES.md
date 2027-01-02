@@ -6,43 +6,43 @@ Compiled offline language packs (`packs/<lang>.pack/`) are standalone data artif
 
 ## Linguistic Datasets
 
-| Language | Dataset | License | Attribution |
-| :--- | :--- | :--- | :--- |
-| German (`de`) | Kaikki.org German Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
-| German (`de`) | UniMorph `deu` | CC BY-SA 3.0 | UniMorph Project (`unimorph/deu`) |
-| German (`de`) | DEMorphy / `german-morph-dictionaries` | MIT / CC BY-SA 4.0 | Duygu Altinok (`DuyguA/german-morph-dictionaries`) |
-| German (`de`) | CharSplit | MIT | Don Tuggener (`dtuggener/CharSplit`) |
-| English (`en`) | Kaikki.org English Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
-| English (`en`) | UniMorph `eng` | CC BY-SA 3.0 | UniMorph Project (`unimorph/eng`) |
-| English (`en`) | Universal Dependencies English-EWT r2.14 (trains the sentence links; attests everyday words) | CC BY-SA 4.0 | Universal Dependencies, `UD_English-EWT`; built on the English Web Treebank |
-| Arabic (`ar`) | CAMeL Morph open MSA database | CC BY 4.0 | CAMeL Lab, NYU Abu Dhabi (`CAMeL-Lab/camel_morph`) |
-| Arabic (`ar`) | Apertium `apertium-ara` | GPL-3.0 | Apertium Project (`apertium/apertium-ara`) |
-| Arabic (`ar`) | UniMorph `ara` | CC BY-SA 3.0 | UniMorph Project (`unimorph/ara`) |
-| Arabic (`ar`) | Kaikki.org Arabic Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
-| Arabic (`ar`) | Ichkil v0.3.0 (vowelling model, weights converted to int8) | MIT | Maaouia BenHamed (`ichkil/ichkil`) |
-| Arabic (`ar`) | Extended Quranic Treebank (trains the sentence links) | MIT / CC BY 4.0 as published; derived from the Quranic Arabic Corpus, GNU GPL | Treebank authors; Quranic Arabic Corpus by Kais Dukes (`corpus.quran.com`) |
-| Arabic (`ar`) | Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān | Public domain texts; digital copy GPL-3.0 | Ibn Fāris, al-Jawharī, al-Rāghib al-Iṣfahānī; copy from `wizsk/arabic_lexicons` |
-| Arabic (`ar`), optional downloads | 44 classical dictionaries from the Shamela library | Public domain texts; dataset MIT | Authors listed in `data_pipeline/lexica/books.py`; `AuthenticIlm/Shamela4_Full_DB`, `shamela.ws` |
-| Arabic (`ar`), optional download | Salmoné, *An Advanced Learner's Arabic-English Dictionary* | CC BY-SA 3.0 US | Perseus Digital Library, Tufts University; `alpheios-project/sal` |
-| Persian (`fa`) | Hazm (`verbs.dat`, `words.dat`) | MIT | Roshan Research / Sobhe (`roshan-research/hazm`) |
-| Persian (`fa`) | Apertium `apertium-pes` | GPL-3.0 | Apertium Project (`apertium/apertium-pes`) |
-| Persian (`fa`) | UniMorph `fas` | CC BY-SA 3.0 | UniMorph Project (`unimorph/fas`) |
-| Persian (`fa`) | Kaikki.org Persian Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
-| Persian (`fa`) | Universal Dependencies Persian-PerDT r2.14 (trains the sentence links) | CC BY-SA 4.0 | Universal Dependencies, `UD_Persian-PerDT`; built on the Persian Dependency Treebank (Dadegan) |
-| Urdu (`ur`) | Apertium `apertium-urd` | GPL-3.0 | Apertium Project (`apertium/apertium-urd`) |
-| Urdu (`ur`) | UniMorph `urd` | CC BY-SA 3.0 | UniMorph Project (`unimorph/urd`) |
-| Urdu (`ur`) | Kaikki.org Urdu Wiktionary (`wiktextract`) | CC BY-SA 4.0 / GFDL | Wiktionary contributors via Kaikki.org (Tatu Ylonen) |
+| Language                          | Dataset                                                                                      | License                                                                       | Attribution                                                                                      |
+| :-------------------------------- | :------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| German (`de`)                     | Kaikki.org German Wiktionary (`wiktextract`)                                                 | CC BY-SA 4.0 / GFDL                                                           | Wiktionary contributors via Kaikki.org (Tatu Ylonen)                                             |
+| German (`de`)                     | UniMorph `deu`                                                                               | CC BY-SA 3.0                                                                  | UniMorph Project (`unimorph/deu`)                                                                |
+| German (`de`)                     | DEMorphy / `german-morph-dictionaries`                                                       | MIT / CC BY-SA 4.0                                                            | Duygu Altinok (`DuyguA/german-morph-dictionaries`)                                               |
+| German (`de`)                     | CharSplit                                                                                    | MIT                                                                           | Don Tuggener (`dtuggener/CharSplit`)                                                             |
+| English (`en`)                    | Kaikki.org English Wiktionary (`wiktextract`)                                                | CC BY-SA 4.0 / GFDL                                                           | Wiktionary contributors via Kaikki.org (Tatu Ylonen)                                             |
+| English (`en`)                    | UniMorph `eng`                                                                               | CC BY-SA 3.0                                                                  | UniMorph Project (`unimorph/eng`)                                                                |
+| English (`en`)                    | Universal Dependencies English-EWT r2.14 (trains the sentence links; attests everyday words) | CC BY-SA 4.0                                                                  | Universal Dependencies, `UD_English-EWT`; built on the English Web Treebank                      |
+| Arabic (`ar`)                     | CAMeL Morph open MSA database                                                                | CC BY 4.0                                                                     | CAMeL Lab, NYU Abu Dhabi (`CAMeL-Lab/camel_morph`)                                               |
+| Arabic (`ar`)                     | Apertium `apertium-ara`                                                                      | GPL-3.0                                                                       | Apertium Project (`apertium/apertium-ara`)                                                       |
+| Arabic (`ar`)                     | UniMorph `ara`                                                                               | CC BY-SA 3.0                                                                  | UniMorph Project (`unimorph/ara`)                                                                |
+| Arabic (`ar`)                     | Kaikki.org Arabic Wiktionary (`wiktextract`)                                                 | CC BY-SA 4.0 / GFDL                                                           | Wiktionary contributors via Kaikki.org (Tatu Ylonen)                                             |
+| Arabic (`ar`)                     | Ichkil v0.3.0 (vowelling model, weights converted to int8)                                   | MIT                                                                           | Maaouia BenHamed (`ichkil/ichkil`)                                                               |
+| Arabic (`ar`)                     | Extended Quranic Treebank (trains the sentence links)                                        | MIT / CC BY 4.0 as published; derived from the Quranic Arabic Corpus, GNU GPL | Treebank authors; Quranic Arabic Corpus by Kais Dukes (`corpus.quran.com`)                       |
+| Arabic (`ar`)                     | Maqāyīs al-Lugha, al-Ṣiḥāḥ, Mufradāt Alfāẓ al-Qurʾān                                         | Public domain texts; digital copy GPL-3.0                                     | Ibn Fāris, al-Jawharī, al-Rāghib al-Iṣfahānī; copy from `wizsk/arabic_lexicons`                  |
+| Arabic (`ar`), optional downloads | 44 classical dictionaries from the Shamela library                                           | Public domain texts; dataset MIT                                              | Authors listed in `data_pipeline/lexica/books.py`; `AuthenticIlm/Shamela4_Full_DB`, `shamela.ws` |
+| Arabic (`ar`), optional download  | Salmoné, _An Advanced Learner's Arabic-English Dictionary_                                   | CC BY-SA 3.0 US                                                               | Perseus Digital Library, Tufts University; `alpheios-project/sal`                                |
+| Persian (`fa`)                    | Hazm (`verbs.dat`, `words.dat`)                                                              | MIT                                                                           | Roshan Research / Sobhe (`roshan-research/hazm`)                                                 |
+| Persian (`fa`)                    | Apertium `apertium-pes`                                                                      | GPL-3.0                                                                       | Apertium Project (`apertium/apertium-pes`)                                                       |
+| Persian (`fa`)                    | UniMorph `fas`                                                                               | CC BY-SA 3.0                                                                  | UniMorph Project (`unimorph/fas`)                                                                |
+| Persian (`fa`)                    | Kaikki.org Persian Wiktionary (`wiktextract`)                                                | CC BY-SA 4.0 / GFDL                                                           | Wiktionary contributors via Kaikki.org (Tatu Ylonen)                                             |
+| Persian (`fa`)                    | Universal Dependencies Persian-PerDT r2.14 (trains the sentence links)                       | CC BY-SA 4.0                                                                  | Universal Dependencies, `UD_Persian-PerDT`; built on the Persian Dependency Treebank (Dadegan)   |
+| Urdu (`ur`)                       | Apertium `apertium-urd`                                                                      | GPL-3.0                                                                       | Apertium Project (`apertium/apertium-urd`)                                                       |
+| Urdu (`ur`)                       | UniMorph `urd`                                                                               | CC BY-SA 3.0                                                                  | UniMorph Project (`unimorph/urd`)                                                                |
+| Urdu (`ur`)                       | Kaikki.org Urdu Wiktionary (`wiktextract`)                                                   | CC BY-SA 4.0 / GFDL                                                           | Wiktionary contributors via Kaikki.org (Tatu Ylonen)                                             |
 
 ## Fonts
 
 Bundled unmodified in the apps under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`):
 
-| Font | Used for | Copyright |
-| :--- | :--- | :--- |
-| Amiri 1.003 | Arabic | The Amiri Project Authors |
-| IranNastaliq 1.5 | Persian | Information Technology Organization of Iran |
-| Gulzar 1.002 | Urdu | The Gulzar Project Authors |
-| Noto Sans Arabic Medium | Arabic grammar terms at label size | The Noto Project Authors |
+| Font                    | Used for                           | Copyright                                   |
+| :---------------------- | :--------------------------------- | :------------------------------------------ |
+| Amiri 1.003             | Arabic                             | The Amiri Project Authors                   |
+| IranNastaliq 1.5        | Persian                            | Information Technology Organization of Iran |
+| Gulzar 1.002            | Urdu                               | The Gulzar Project Authors                  |
+| Noto Sans Arabic Medium | Arabic grammar terms at label size | The Noto Project Authors                    |
 
 ## Explicitly Excluded Datasets
 

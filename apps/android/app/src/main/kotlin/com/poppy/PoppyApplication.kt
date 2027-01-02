@@ -71,6 +71,7 @@ class PoppyApplication : Application() {
         private set
 
     private val engineMutex = Mutex()
+
     @Volatile
     private var cachedEngine: MorphEngineBridge? = null
 
@@ -117,16 +118,14 @@ class PoppyApplication : Application() {
     /**
      * Closes any cached engine and reopens it after new packs have been imported.
      */
-    suspend fun reloadEngine(): MorphEngineBridge {
-        return engineMutex.withLock {
-            withContext(Dispatchers.IO) {
-                cachedEngine?.close()
-                cachedEngine = null
-                packStorage.ensureBundledPacksExtracted()
-                val engine = MorphEngineBridge(packStorage.packsRootDir.absolutePath)
-                cachedEngine = engine
-                engine
-            }
+    suspend fun reloadEngine(): MorphEngineBridge = engineMutex.withLock {
+        withContext(Dispatchers.IO) {
+            cachedEngine?.close()
+            cachedEngine = null
+            packStorage.ensureBundledPacksExtracted()
+            val engine = MorphEngineBridge(packStorage.packsRootDir.absolutePath)
+            cachedEngine = engine
+            engine
         }
     }
 

@@ -36,9 +36,9 @@ if [[ -x "$RUSTUP_TC_BIN/cargo" ]]; then
 fi
 
 # Rust target  ->  xcframework slice identifier (the identifier is what SPM matches on).
-DARWIN_TARGETS=("aarch64-apple-darwin" "x86_64-apple-darwin")   # host darwin (universal)
-IOS_SIM_TARGET="aarch64-apple-ios-sim"                          # iOS simulator (arm64)
-IOS_DEVICE_TARGET="aarch64-apple-ios"                           # iOS device (arm64)
+DARWIN_TARGETS=("aarch64-apple-darwin" "x86_64-apple-darwin") # host darwin (universal)
+IOS_SIM_TARGET="aarch64-apple-ios-sim"                        # iOS simulator (arm64)
+IOS_DEVICE_TARGET="aarch64-apple-ios"                         # iOS device (arm64)
 
 OUT_SWIFT_DIR="$REPO_ROOT/apps/ios/Sources/Bridge/Generated"
 XCFRAMEWORK_DIR="$REPO_ROOT/apps/ios/Frameworks/MorphCore.xcframework"
@@ -122,13 +122,13 @@ else
       echo "			<key>LibraryIdentifier</key><string>$ident</string>"
       echo "			<key>LibraryPath</key><string>libmorph_uniffi.a</string>"
       echo "			<key>SupportedArchitectures</key><array>"
-      IFS=',' read -ra _archs <<< "$archs"
+      IFS=',' read -ra _archs <<<"$archs"
       for a in "${_archs[@]}"; do echo "				<string>$a</string>"; done
       echo "			</array>"
       echo "			<key>SupportedPlatform</key><string>$platform</string>"
       [[ -n "$variant" ]] && echo "			<key>SupportedPlatformVariant</key><string>$variant</string>"
       echo "		</dict>"
-    } >> "$XCFRAMEWORK_DIR/Info.plist"
+    } >>"$XCFRAMEWORK_DIR/Info.plist"
   }
   # Copy each input slice (static lib + headers) into the output xcframework, then emit its entry.
   _copy_and_emit() {
@@ -139,8 +139,8 @@ else
     cp "$src/Headers/module.modulemap" "$XCFRAMEWORK_DIR/$ident/Headers/module.modulemap"
     _emit_plist_entry "$ident" "$platform" "$variant" "$archs"
   }
-  : > "$XCFRAMEWORK_DIR/Info.plist"
-  cat >> "$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
+  : >"$XCFRAMEWORK_DIR/Info.plist"
+  cat >>"$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -151,7 +151,7 @@ PLIST
   _copy_and_emit "macos-arm64_x86_64" "macos" "" "arm64,x86_64" "$MACOS_SLICE"
   _copy_and_emit "ios-arm64-simulator" "ios" "simulator" "arm64" "$SIM_SLICE"
   _copy_and_emit "ios-arm64" "ios" "" "arm64" "$DEVICE_SLICE"
-  cat >> "$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
+  cat >>"$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
 	</array>
 	<key>CFBundlePackageType</key>
 	<string>XFWK</string>
@@ -198,7 +198,7 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR"
 cp "$SIM_BIN" "$APP_DIR/Poppy"
 cp "$REPO_ROOT/apps/ios/Resources/Info.plist" "$APP_DIR/Info.plist"
-printf 'APPL????' > "$APP_DIR/PkgInfo"
+printf 'APPL????' >"$APP_DIR/PkgInfo"
 cp -R "$REPO_ROOT/assets/fonts" "$APP_DIR/fonts"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$APP_DIR/"
 ibtool --compile "$APP_DIR/LaunchScreen.storyboardc" \
@@ -217,7 +217,7 @@ for ext in PoppyShareExtension PoppyActionExtension PoppyWidgetExtension; do
   mkdir -p "$EXT_DIR"
   cp "$EXT_BIN" "$EXT_DIR/$ext"
   cp "$REPO_ROOT/apps/ios/Resources/$ext-Info.plist" "$EXT_DIR/Info.plist"
-  printf 'APPL????' > "$EXT_DIR/PkgInfo"
+  printf 'APPL????' >"$EXT_DIR/PkgInfo"
   # An extension cannot use the app's fonts; the widget shows none of them.
   if [[ "$ext" != PoppyWidgetExtension ]]; then
     cp -R "$REPO_ROOT/assets/fonts" "$EXT_DIR/fonts"

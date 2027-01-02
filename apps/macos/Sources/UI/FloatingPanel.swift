@@ -20,18 +20,18 @@ public final class FloatingPanel: NSPanel {
             defer: false
         )
 
-        self.level = .floating
-        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        self.isFloatingPanel = true
-        self.becomesKeyOnlyIfNeeded = true
-        self.hidesOnDeactivate = false
-        self.isReleasedWhenClosed = false
-        self.titleVisibility = .hidden
-        self.titlebarAppearsTransparent = true
-        self.isMovableByWindowBackground = true
-        self.backgroundColor = .clear
-        self.isOpaque = false
-        self.hasShadow = true
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = true
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isMovableByWindowBackground = true
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
 
         standardWindowButton(.closeButton)?.isHidden = true
         standardWindowButton(.miniaturizeButton)?.isHidden = true
@@ -173,19 +173,16 @@ public final class FloatingPanel: NSPanel {
         // the hide via the token check.
         let token = UUID()
         pendingDismissToken = token
-        NSAnimationContext.runAnimationGroup(
-            { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                animator().alphaValue = 0
-            },
-            completionHandler: { [weak self] in
-                guard let self, self.pendingDismissToken == token else { return }
-                self.orderOut(nil)
-                self.alphaValue = 1
-                self.pendingDismissToken = nil
-            }
-        )
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.12
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            guard let self, pendingDismissToken == token else { return }
+            orderOut(nil)
+            alphaValue = 1
+            pendingDismissToken = nil
+        }
     }
 
     private static var prefersReducedMotion: Bool {
@@ -200,9 +197,9 @@ public final class FloatingPanel: NSPanel {
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
-            guard let self, self.isVisible, !self.isPinned else { return }
+            guard let self, isVisible, !self.isPinned else { return }
             let clickLocation = NSEvent.mouseLocation
-            if !self.frame.contains(clickLocation) {
+            if !frame.contains(clickLocation) {
                 DispatchQueue.main.async {
                     self.dismiss()
                 }
@@ -210,7 +207,7 @@ public final class FloatingPanel: NSPanel {
         }
 
         globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.isVisible else { return }
+            guard let self, isVisible else { return }
             if event.keyCode == UInt16(kVK_Escape) {
                 DispatchQueue.main.async {
                     self.dismiss()
@@ -219,9 +216,9 @@ public final class FloatingPanel: NSPanel {
         }
 
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.isVisible else { return event }
+            guard let self, isVisible else { return event }
             if event.keyCode == UInt16(kVK_Escape) {
-                self.dismiss()
+                dismiss()
                 return nil
             }
             return event

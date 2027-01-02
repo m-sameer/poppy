@@ -9,9 +9,7 @@ import re
 import sys
 
 UNIT_TO_MS = {"ns": 1e-6, "µs": 1e-3, "us": 1e-3, "ms": 1.0, "s": 1000.0}
-PATTERN = re.compile(
-    r"time:\s*\[\s*([\d.]+)\s*(\S+)\s+([\d.]+)\s*(\S+)\s+([\d.]+)\s*(\S+)\s*\]"
-)
+PATTERN = re.compile(r"time:\s*\[\s*([\d.]+)\s*(\S+)\s+([\d.]+)\s*(\S+)\s+([\d.]+)\s*(\S+)\s*\]")
 
 
 def main() -> int:
@@ -42,7 +40,10 @@ def main() -> int:
         return 1
     print(f"Worst bench upper estimate: {worst:.3f} ms ({worst_line})")
     if worst > threshold_ms:
-        print(f"ERROR: worst bench case {worst:.3f} ms exceeds {threshold_ms} ms guard", file=sys.stderr)
+        print(
+            f"ERROR: worst bench case {worst:.3f} ms exceeds {threshold_ms} ms guard",
+            file=sys.stderr,
+        )
         return 1
     print(f"Latency guard PASS (<= {threshold_ms} ms)")
     return 0

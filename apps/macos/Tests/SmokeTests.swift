@@ -1,9 +1,9 @@
 import AppKit
 import Foundation
-import SwiftUI
-import XCTest
 @testable import PoppyBridge
 @testable import PoppyMacOSCore
+import SwiftUI
+import XCTest
 
 final class SmokeTests: XCTestCase {
     private func packsDirectoryURL() -> URL {
@@ -276,7 +276,7 @@ final class SmokeTests: XCTestCase {
         // The first word resolves against the shared context.
         let first = try bridge.analyzeWithContext(
             surface: target.surface,
-            contextSentence: target.contextSentence!,
+            contextSentence: XCTUnwrap(target.contextSentence),
             cursorUtf16Offset: target.cursorUtf16Offset,
             languageHint: .de,
             maxParses: 5
@@ -285,7 +285,7 @@ final class SmokeTests: XCTestCase {
 
         // The ribbon response lists every selected word individually.
         let sentence = try bridge.analyzeSentence(
-            text: target.contextSentence!,
+            text: XCTUnwrap(target.contextSentence),
             languageHint: .de,
             maxParsesPerToken: 5
         )
@@ -370,9 +370,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(viewModel.sentenceTokens.isEmpty)
     }
 
-    func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() {
+    func testDebugModeDefaultsOffAndMigratesLegacyLatencyPreference() throws {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
@@ -446,8 +446,8 @@ final class SmokeTests: XCTestCase {
         // Optimal MST breaks 1->2 so 1 attaches to 0 (5) and 2 attaches to 1 (10) = total 15.
         let scores: [Float] = [
             -1e9, -1e9, -1e9,
-             5.0, -1e9, 10.0,
-             2.0, 10.0, -1e9,
+            5.0, -1e9, 10.0,
+            2.0, 10.0, -1e9,
         ]
         let mst = ArabicNeuroSymbolicPipeline.shared.decodeChuLiuEdmonds(scores: scores, n: 3)
         XCTAssertEqual(mst, [0, 0, 1])
@@ -525,9 +525,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(updatedTok.surface, reconciled[1].surface)
     }
 
-    func testTashkeelKitabSettingsPersistence() {
+    func testTashkeelKitabSettingsPersistence() throws {
         let suite = "org.poppy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 

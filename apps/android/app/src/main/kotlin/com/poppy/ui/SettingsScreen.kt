@@ -413,9 +413,11 @@ fun SettingsContent(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
+
                                     installed -> OutlinedButton(onClick = { session.deleteModel(bundle) }) {
                                         Text("Remove")
                                     }
+
                                     else -> Button(onClick = { session.downloadModel(bundle) }) {
                                         Text("Download")
                                     }

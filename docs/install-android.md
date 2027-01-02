@@ -7,10 +7,12 @@ Poppy on Android requires **zero runtime permissions** and works system-wide via
 ## 1. Install the App
 
 ### Option A: Download APK from GitHub Releases
+
 1. Download the latest APK from [GitHub Releases](https://github.com/m-sameer/poppy/releases) (or track updates automatically with [Obtainium](https://obtainium.imranr.dev/)).
 2. Install the APK on your Android device (ARM64 `arm64-v8a` or `x86_64` emulator).
 
 ### Option B: Build from Source
+
 ```bash
 # 1. Build offline packs
 for lang in de en ar fa ur; do

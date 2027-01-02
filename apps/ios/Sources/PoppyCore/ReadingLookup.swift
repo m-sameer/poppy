@@ -12,11 +12,11 @@ public extension Reading {
     ) throws -> Reading {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.contains(where: \.isWhitespace) else {
-            return Reading(response: try engine.analyze(surface: text, languageHint: languageHint))
+            return try Reading(response: engine.analyze(surface: text, languageHint: languageHint))
         }
         let sentence = try engine.analyzeSentence(text: text, languageHint: languageHint)
         guard let first = sentence.tokens.first else {
-            return Reading(response: try engine.analyze(surface: text, languageHint: languageHint))
+            return try Reading(response: engine.analyze(surface: text, languageHint: languageHint))
         }
         return Reading(
             response: DependencyArcs.responseForToken(

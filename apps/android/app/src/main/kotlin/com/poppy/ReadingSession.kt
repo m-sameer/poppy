@@ -108,10 +108,21 @@ class ReadingSession(
         app.preferences.save(cur.copy(useLeipzigLabels = next))
     }
 
-    fun dismissTranslationError() { translationError = null }
-    fun dismissBayanError() { bayanError = null }
-    fun dismissOnDeviceMeaningError() { onDeviceMeaningError = null }
-    fun dismissByokError() { byokError = null }
+    fun dismissTranslationError() {
+        translationError = null
+    }
+
+    fun dismissBayanError() {
+        bayanError = null
+    }
+
+    fun dismissOnDeviceMeaningError() {
+        onDeviceMeaningError = null
+    }
+
+    fun dismissByokError() {
+        byokError = null
+    }
 
     /** On-demand ONNX model download state (shared across Reading + Settings). */
     var modelDownloadStatus by mutableStateOf<Map<AndroidModelBundle, String>>(emptyMap())
@@ -321,7 +332,9 @@ class ReadingSession(
         val baseSentence = loaded.sentence?.text?.takeIf { it.isNotBlank() } ?: word
         val syntaxHint = loaded.sentence?.let {
             com.poppy.services.ArabicNeuroSymbolicPipeline.syntacticContextHint(
-                loaded.selectedTokenIndex, it.tokens, loaded.arcs,
+                loaded.selectedTokenIndex,
+                it.tokens,
+                loaded.arcs,
             )
         }
         val sentence = if (syntaxHint != null) "$baseSentence [$syntaxHint]" else baseSentence
@@ -353,7 +366,9 @@ class ReadingSession(
         val baseSentence = loaded.sentence?.text?.takeIf { it.isNotBlank() } ?: word
         val syntaxHint = loaded.sentence?.let {
             com.poppy.services.ArabicNeuroSymbolicPipeline.syntacticContextHint(
-                loaded.selectedTokenIndex, it.tokens, loaded.arcs,
+                loaded.selectedTokenIndex,
+                it.tokens,
+                loaded.arcs,
             )
         }
         val sentence = if (syntaxHint != null) "$baseSentence\n($syntaxHint)" else baseSentence
@@ -419,15 +434,13 @@ class ReadingSession(
         )
     }
 
-    private fun activeLanguage(loaded: ReadingState.Loaded): Language =
-        loaded.sentence?.dominantLanguage
-            ?: loaded.response.parses.getOrNull(loaded.selectedParseIndex)?.language
-            ?: loaded.response.languageCandidates.firstOrNull()?.language
-            ?: Language.DE
+    private fun activeLanguage(loaded: ReadingState.Loaded): Language = loaded.sentence?.dominantLanguage
+        ?: loaded.response.parses.getOrNull(loaded.selectedParseIndex)?.language
+        ?: loaded.response.languageCandidates.firstOrNull()?.language
+        ?: Language.DE
 
     /** What the medieval dictionaries say about an Arabic [root]. */
-    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> =
-        ask { it.classicalArticles(root) }
+    suspend fun classicalArticles(root: String): Result<List<ClassicalArticle>> = ask { it.classicalArticles(root) }
 
     /** Traditional morphology of an Arabic reading. */
     suspend fun sarf(parse: CandidateParse): Result<Sarf?> = ask { it.sarf(parse) }

@@ -1,6 +1,6 @@
 import Foundation
-import SwiftUI
 import PoppyBridge
+import SwiftUI
 
 /// Unicode BiDi isolation & script typography helpers (`SPEC.md §8.3`, `AGENTS.md §6.2`).
 ///
@@ -93,9 +93,9 @@ public enum BiDiFormatting {
     /// Cross-platform font-availability probe (UIFont on iOS, NSFont on macOS).
     static func fontIsAvailable(_ name: String) -> Bool {
         #if os(iOS)
-        return UIFont(name: name, size: 12) != nil
+            UIFont(name: name, size: 12) != nil
         #else
-        return NSFont(name: name, size: 12) != nil
+            NSFont(name: name, size: 12) != nil
         #endif
     }
 }

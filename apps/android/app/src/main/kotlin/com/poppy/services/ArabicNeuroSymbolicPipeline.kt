@@ -349,10 +349,14 @@ class ArabicNeuroSymbolicPipeline(
                 val arc = arcByDep[idx] ?: return null
                 return when (arc.label) {
                     "nsubj", "nsubj:pass", "csubj" -> "NOM"
+
                     "obj" -> "ACC"
+
                     "iobj" -> "DAT"
+
                     "det", "amod", "appos", "conj" ->
                         if (arc.isRoot) null else expectedCase(arc.headIndex, depth + 1)
+
                     else -> null
                 }
             }
@@ -439,8 +443,10 @@ class ArabicNeuroSymbolicPipeline(
             val matchedVoc = when {
                 bestIdx != null && bestScore >= 50 ->
                     token.parses[bestIdx!!].vocalized ?: if (countArabicMarks(reading) > 0) reading else null
+
                 countArabicMarks(reading) > 0 && stripArabicMarks(reading) == stripArabicMarks(token.surface) ->
                     reading
+
                 else -> null
             }
             var updated = token
@@ -471,8 +477,11 @@ class ArabicNeuroSymbolicPipeline(
             val sb = StringBuilder(s.length)
             for (ch in s) {
                 if (isArabicMark(ch)) continue
-                if (ch == '\u0671') sb.append('\u0627')
-                else if (ch.code in 0x0621..0x064A) sb.append(ch)
+                if (ch == '\u0671') {
+                    sb.append('\u0627')
+                } else if (ch.code in 0x0621..0x064A) {
+                    sb.append(ch)
+                }
             }
             return sb.toString()
         }
@@ -514,7 +523,6 @@ class ArabicNeuroSymbolicPipeline(
             }
             return sb.toString()
         }
-
     }
 }
 
@@ -541,10 +549,12 @@ private class SymbolicProfile(token: TokenAnalysis) {
         } ?: false
         val tags = top.flatMap { it.unimorphTags }.toHashSet()
         hasPronominalSuffix = tags.any { it.startsWith("PSS") } ||
-            (token.parses.firstOrNull()?.morphemes?.any {
-                it.morphemeType == MorphemeType.ENCLITIC ||
-                    (it.morphemeType == MorphemeType.SUFFIX && it.gloss.contains("POSS"))
-            } ?: false)
+            (
+                token.parses.firstOrNull()?.morphemes?.any {
+                    it.morphemeType == MorphemeType.ENCLITIC ||
+                        (it.morphemeType == MorphemeType.SUFFIX && it.gloss.contains("POSS"))
+                } ?: false
+                )
         hasMasc = "MASC" in tags
         hasFem = "FEM" in tags
         hasSg = "SG" in tags

@@ -18,7 +18,15 @@ def test_headings():
     assert heading("(ف ق هـ") == ("فقه", True)
     assert heading("بَابُ: عذر") == ("عذر", True)
     assert heading("(٢٣) السُّنَّة") == ("السنة", False)
-    for part in ("مقلوبه", "باب العين", "فصل الشين المعجمة", "بَابُ الهاء والكاف", "الذال مع النون", "٤", "ف"):
+    for part in (
+        "مقلوبه",
+        "باب العين",
+        "فصل الشين المعجمة",
+        "بَابُ الهاء والكاف",
+        "الذال مع النون",
+        "٤",
+        "ف",
+    ):
         assert heading(part) is None
 
 
@@ -52,7 +60,10 @@ def test_spellings_of_weak_and_doubled_roots():
 
 
 def test_a_root_on_its_own_line():
-    assert heads(["خزر:\rالخَزَرُ: جيل من الناس.\rزخر:\rزَخَرَ البحر: طما مده."], "line") == [("خزر", True), ("زخر", True)]
+    assert heads(["خزر:\rالخَزَرُ: جيل من الناس.\rزخر:\rزَخَرَ البحر: طما مده."], "line") == [
+        ("خزر", True),
+        ("زخر", True),
+    ]
     page = "وب ر\rوبر البعير: كثر وبره.\rوب ر\rالوبر: صوف الإبل.\rر ح ب\rرحب المكان: اتسع."
     assert heads([page], "letters") == [("وبر", True), ("رحب", True)]
 

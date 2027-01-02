@@ -24,8 +24,7 @@ data class RemotePackEntry(
     val archiveFileName: String
         get() = "$code.poppypack.zip"
 
-    fun downloadUrl(baseUrl: String = PackDownloader.DEFAULT_RELEASE_BASE_URL): String =
-        "${baseUrl.trimEnd('/')}/$archiveFileName"
+    fun downloadUrl(baseUrl: String = PackDownloader.DEFAULT_RELEASE_BASE_URL): String = "${baseUrl.trimEnd('/')}/$archiveFileName"
 }
 
 /**

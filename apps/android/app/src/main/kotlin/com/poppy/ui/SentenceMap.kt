@@ -231,13 +231,18 @@ private fun DrawScope.roleStroke(role: PhraseRole, color: Color) {
     )
     when (role) {
         PhraseRole.SUBJECT -> line(1.5f, 3f)
+
         PhraseRole.PREDICATE -> line(3f, 6f)
+
         PhraseRole.OBJECT -> {
             line(1f, 2f)
             line(5f, 2f)
         }
+
         PhraseRole.RECIPIENT -> line(1.5f, 3f, dash = 9f to 6f)
+
         PhraseRole.DETAIL -> line(2f, 3.5f, dash = 0.1f to 7f, round = true)
+
         PhraseRole.CONNECTOR -> line(0.5f, 1f)
     }
 }

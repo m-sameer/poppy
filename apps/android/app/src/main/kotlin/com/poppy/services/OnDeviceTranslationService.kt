@@ -57,14 +57,13 @@ class OnDeviceTranslationService {
         )
     }
 
-    private suspend fun <T> awaitTask(task: com.google.android.gms.tasks.Task<T>): T =
-        suspendCancellableCoroutine { cont ->
-            task
-                .addOnSuccessListener { result ->
-                    if (cont.isActive) cont.resume(result)
-                }
-                .addOnFailureListener { err ->
-                    if (cont.isActive) cont.resumeWithException(err)
-                }
-        }
+    private suspend fun <T> awaitTask(task: com.google.android.gms.tasks.Task<T>): T = suspendCancellableCoroutine { cont ->
+        task
+            .addOnSuccessListener { result ->
+                if (cont.isActive) cont.resume(result)
+            }
+            .addOnFailureListener { err ->
+                if (cont.isActive) cont.resumeWithException(err)
+            }
+    }
 }

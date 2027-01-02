@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterable
 
 from data_pipeline.common.download import (
     DownloadedDataset,
@@ -29,7 +29,7 @@ def write_pack_license_and_manifest(
     license_path = pack_dir / f"LICENSE-{lang}.txt"
     license_path.write_text(build_license_text(lang, ds_list), encoding="utf-8")
 
-    ts = built_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts = built_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     files_meta: dict[str, dict[str, object]] = {}
     total_bytes = 0
     for p in sorted(pack_dir.rglob("*")):

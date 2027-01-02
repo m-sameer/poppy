@@ -59,7 +59,7 @@ def read_conllu(path: str) -> list[ConlluSentence]:
     """Parse a CoNLL-U file (GSD fused layout) into token sequences."""
     sentences: list[ConlluSentence] = []
     cur: ConlluSentence | None = None
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         lines = [ln.rstrip("\n") for ln in fh]
     i = 0
     while i < len(lines):

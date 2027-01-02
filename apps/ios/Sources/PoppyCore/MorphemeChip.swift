@@ -1,6 +1,6 @@
 import Foundation
-import SwiftUI
 import PoppyBridge
+import SwiftUI
 
 /// Visual slot of a word part. Adjacent non-concatenative `Root` + `Pattern`
 /// morphemes are grouped into a single vertical stacked slot (`SPEC.md §8.3.4`).

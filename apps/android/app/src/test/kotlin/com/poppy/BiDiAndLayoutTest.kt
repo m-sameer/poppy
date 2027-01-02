@@ -8,11 +8,11 @@ import com.poppy.bridge.generated.MorphemeType
 import com.poppy.ui.BiDiFormatting
 import com.poppy.ui.MorphemeChipLayout
 import com.poppy.ui.MorphemeChipSlot
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class BiDiAndLayoutTest {
     private fun resolvePacksDir(): String {

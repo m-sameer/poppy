@@ -116,6 +116,7 @@ class BayanTtsService(
         ) {
             return Sessions(e, cattEo!!, cattEdEnc!!, cattEdDec!!, rawi!!, rawiVocabJson!!, tinyVoca!!)
         }
+
         fun open(rel: String, threads: Int): OrtSession {
             val f = models.resolveFile(rel)
             require(f.exists()) { "Missing Bayan model file: $rel" }
@@ -241,11 +242,15 @@ class BayanTtsService(
                 val trgTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(trg.toLongArray()), longArrayOf(1, step.toLong()))
                 val memTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(encData), encShape)
                 val trgMask = OnnxTensor.createTensor(
-                    env, ByteBuffer.wrap(causal), longArrayOf(1, 1, step.toLong(), step.toLong()),
+                    env,
+                    ByteBuffer.wrap(causal),
+                    longArrayOf(1, 1, step.toLong(), step.toLong()),
                     ai.onnxruntime.OnnxJavaType.BOOL,
                 )
                 val srcTrgMask = OnnxTensor.createTensor(
-                    env, ByteBuffer.wrap(ByteArray(step * size) { 1 }), longArrayOf(1, 1, step.toLong(), size.toLong()),
+                    env,
+                    ByteBuffer.wrap(ByteArray(step * size) { 1 }),
+                    longArrayOf(1, 1, step.toLong(), size.toLong()),
                     ai.onnxruntime.OnnxJavaType.BOOL,
                 )
                 trgTensor.use {

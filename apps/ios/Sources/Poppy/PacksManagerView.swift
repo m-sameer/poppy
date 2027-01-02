@@ -1,38 +1,38 @@
 import Foundation
+import PoppyBridge
+import PoppyCore
 import SwiftUI
 import UniformTypeIdentifiers
-import PoppyCore
-import PoppyBridge
 #if os(iOS)
-import UIKit
+    import UIKit
 #endif
 
-/// UIKit-only shim: a directory-only document picker (`AGENTS.md` — UI confined to `#if os(iOS)`).
+// UIKit-only shim: a directory-only document picker (`AGENTS.md` — UI confined to `#if os(iOS)`).
 #if os(iOS)
-struct DirectoryPicker: UIViewControllerRepresentable {
-    var onPick: (URL) -> Void
+    struct DirectoryPicker: UIViewControllerRepresentable {
+        var onPick: (URL) -> Void
 
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.directory])
-        picker.delegate = context.coordinator
-        picker.allowsMultipleSelection = false
-        return picker
-    }
+        func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.directory])
+            picker.delegate = context.coordinator
+            picker.allowsMultipleSelection = false
+            return picker
+        }
 
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+        func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+        func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        private let parent: DirectoryPicker
-        init(_ parent: DirectoryPicker) { self.parent = parent }
+        final class Coordinator: NSObject, UIDocumentPickerDelegate {
+            private let parent: DirectoryPicker
+            init(_ parent: DirectoryPicker) { self.parent = parent }
 
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            guard let url = urls.first else { return }
-            parent.onPick(url)
+            func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+                guard let url = urls.first else { return }
+                parent.onPick(url)
+            }
         }
     }
-}
 #endif
 
 /// The packs manager tab: shows the packs directory the engine is opened against, the engine's
@@ -45,9 +45,9 @@ struct DirectoryPicker: UIViewControllerRepresentable {
 struct PacksManagerView: View {
     @ObservedObject var coordinator: AppCoordinator
     #if os(iOS)
-    @State private var showDirectoryPicker = false
+        @State private var showDirectoryPicker = false
     #else
-    @State private var showDirectoryImporter = false
+        @State private var showDirectoryImporter = false
     #endif
 
     var body: some View {
@@ -64,18 +64,17 @@ struct PacksManagerView: View {
         .background(ReadingColor.page)
         .navigationTitle("Languages")
         #if !os(iOS)
-        .fileImporter(
-            isPresented: $showDirectoryImporter,
-            allowedContentTypes: [.directory],
-            allowsMultipleSelection: false
-        ) { result in
-            guard case .success(let urls) = result, let url = urls.first else { return }
-            coordinator.selectPacksDirectory(at: url)
-        }
+            .fileImporter(
+                isPresented: $showDirectoryImporter,
+                allowedContentTypes: [.directory],
+                allowsMultipleSelection: false
+            ) { result in
+                guard case .success(let urls) = result, let url = urls.first else { return }
+                coordinator.selectPacksDirectory(at: url)
+            }
         #endif
     }
 
-    @ViewBuilder
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Packs Directory")
@@ -137,26 +136,25 @@ struct PacksManagerView: View {
         }
     }
 
-    @ViewBuilder
     private var actions: some View {
         #if os(iOS)
-        Button {
-            showDirectoryPicker = true
-        } label: {
-            Label("Select packs folder", systemImage: "folder.fill")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .padding(.vertical, 4)
+            Button {
+                showDirectoryPicker = true
+            } label: {
+                Label("Select packs folder", systemImage: "folder.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.vertical, 4)
         #else
-        Button {
-            showDirectoryImporter = true
-        } label: {
-            Label("Select packs folder", systemImage: "folder.fill")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .padding(.vertical, 4)
+            Button {
+                showDirectoryImporter = true
+            } label: {
+                Label("Select packs folder", systemImage: "folder.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.vertical, 4)
         #endif
     }
 

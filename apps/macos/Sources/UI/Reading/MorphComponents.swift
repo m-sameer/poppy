@@ -58,7 +58,7 @@ public struct GlossTag: View {
     public var body: some View {
         Text(text)
             .font(compact ? .system(size: 11, weight: highlighted ? .bold : .medium, design: .monospaced)
-                          : .system(size: 12, weight: highlighted ? .semibold : .regular))
+                : .system(size: 12, weight: highlighted ? .semibold : .regular))
             .foregroundColor(highlighted ? ReadingColor.link : ReadingColor.quiet)
             .lineLimit(2)
             .multilineTextAlignment(.center)
@@ -113,13 +113,11 @@ public struct AmbiguityBadge: View {
     }
 
     public var body: some View {
-        Group {
-            if let action {
-                Button(action: action) { chip }
-                    .buttonStyle(.plain)
-            } else {
-                chip
-            }
+        if let action {
+            Button(action: action) { chip }
+                .buttonStyle(.plain)
+        } else {
+            chip
         }
     }
 

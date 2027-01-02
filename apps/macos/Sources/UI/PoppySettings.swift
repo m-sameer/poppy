@@ -141,41 +141,41 @@ public final class PoppySettings: ObservableObject {
         self.defaults = defaults
 
         let storedMax = defaults.object(forKey: Self.maxParsesKey) as? Int ?? 5
-        self.maxParses = min(max(storedMax, Self.minMaxParses), Self.maxMaxParses)
+        maxParses = min(max(storedMax, Self.minMaxParses), Self.maxMaxParses)
 
-        self.defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
-        self.showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
-        self.useLeipzigLabels = defaults.object(forKey: Self.useLeipzigKey) as? Bool ?? false
+        defaultLanguage = Self.decodeLanguage(defaults.string(forKey: Self.defaultLangKey))
+        showUniMorphTags = defaults.object(forKey: Self.showTagsKey) as? Bool ?? true
+        useLeipzigLabels = defaults.object(forKey: Self.useLeipzigKey) as? Bool ?? false
         if let storedDebug = defaults.object(forKey: Self.debugModeKey) as? Bool {
-            self.debugMode = storedDebug
+            debugMode = storedDebug
         } else if let legacyLatency = defaults.object(forKey: Self.showLatencyKey) as? Bool {
-            self.debugMode = legacyLatency
+            debugMode = legacyLatency
         } else {
-            self.debugMode = false
+            debugMode = false
         }
-        self.showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
+        showSentenceRibbon = defaults.object(forKey: Self.showRibbonKey) as? Bool ?? true
 
         let storedFont = ArabicFontChoice(rawValue: defaults.string(forKey: Self.arabicFontKey) ?? "") ?? .amiri
-        self.arabicFontChoice = storedFont
+        arabicFontChoice = storedFont
         BiDiFormatting.arabicFontChoice = storedFont
 
         let storedMode = TashkeelMode(rawValue: defaults.string(forKey: Self.tashkeelModeKey) ?? "") ?? .full
-        self.tashkeelMode = storedMode
+        tashkeelMode = storedMode
         BiDiFormatting.tashkeelMode = storedMode
 
         let storedPaletteRaw = defaults.object(forKey: Self.tashkeelPaletteKey) as? Int ?? 0
         let storedPalette = TashkeelPalette(rawValue: storedPaletteRaw) ?? .aidBlue
-        self.tashkeelPalette = storedPalette
+        tashkeelPalette = storedPalette
         BiDiFormatting.tashkeelPalette = storedPalette
 
-        self.bayanVoice = defaults.string(forKey: Self.bayanVoiceKey) ?? "pm2"
+        bayanVoice = defaults.string(forKey: Self.bayanVoiceKey) ?? "pm2"
 
         let provider = ByokProvider(rawValue: defaults.string(forKey: Self.byokProviderKey) ?? "") ?? .openai
-        self.byokProvider = provider
-        self.byokModel = defaults.string(forKey: Self.byokModelKey) ?? provider.defaultModel
-        self.byokCustomEndpoint = defaults.string(forKey: Self.byokEndpointKey) ?? ByokProvider.custom.defaultEndpoint
-        self.byokApiKey = ByokKeychain.loadKey(for: provider)
-        self.autoFetchByok = defaults.object(forKey: Self.autoByokKey) as? Bool ?? false
+        byokProvider = provider
+        byokModel = defaults.string(forKey: Self.byokModelKey) ?? provider.defaultModel
+        byokCustomEndpoint = defaults.string(forKey: Self.byokEndpointKey) ?? ByokProvider.custom.defaultEndpoint
+        byokApiKey = ByokKeychain.loadKey(for: provider)
+        autoFetchByok = defaults.object(forKey: Self.autoByokKey) as? Bool ?? false
     }
 
     public func resetToDefaults() {

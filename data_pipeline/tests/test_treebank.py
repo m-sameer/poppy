@@ -45,7 +45,16 @@ def test_a_treebank_word_cut_in_two_drops_the_sentence(tmp_path: Path) -> None:
 
 
 def test_the_persian_object_marker_is_not_a_preposition() -> None:
-    rows = [("در", 2, "case"), ("خانه", 5, "obl"), ("کتاب", 5, "obj"), ("را", 3, "case"), ("خواند", 0, "root")]
-    tokens = [ConlluToken(i, (i,), form, "_", "_", "_", head, dep) for i, (form, head, dep) in enumerate(rows, 1)]
+    rows = [
+        ("در", 2, "case"),
+        ("خانه", 5, "obl"),
+        ("کتاب", 5, "obj"),
+        ("را", 3, "case"),
+        ("خواند", 0, "root"),
+    ]
+    tokens = [
+        ConlluToken(i, (i,), form, "_", "_", "_", head, dep)
+        for i, (form, head, dep) in enumerate(rows, 1)
+    ]
     marked = with_object_marker(ConlluSentence(tokens=tokens, metadata={}))
     assert [t.dep for t in marked.tokens] == ["case", "obl", "obj", "case:acc", "root"]

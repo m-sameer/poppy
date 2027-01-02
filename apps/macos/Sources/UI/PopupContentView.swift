@@ -83,33 +83,33 @@ public final class PopupViewModel: ObservableObject {
     }
 
     public func present(_ response: AnalysisResponse) {
-        self.selectedParseIndex = 0
-        self.sentenceTokens = []
-        self.sentenceSplits = []
-        self.sentenceArcs = []
-        self.sentencePhrases = []
-        self.selectedTokenIndex = 0
-        self.sentenceText = ""
-        self.ribbonForced = false
-        self.sentenceLanguage = nil
-        self.sentenceError = nil
-        self.translationResult = nil
-        self.translationError = nil
-        self.isTranslating = false
-        self.byokResult = nil
-        self.byokError = nil
-        self.isFetchingByok = false
-        self.onDeviceMeaningResult = nil
-        self.onDeviceMeaningError = nil
-        self.isComputingLocalMeaning = false
-        self.bayanError = nil
-        self.bayanLastVowelled = nil
-        self.tab = .word
-        self.showSources = false
-        self.openArticle = nil
-        self.baseLanguageCandidates = response.languageCandidates
-        self.baseElapsedUs = response.elapsedUs
-        self.status = .loaded(response)
+        selectedParseIndex = 0
+        sentenceTokens = []
+        sentenceSplits = []
+        sentenceArcs = []
+        sentencePhrases = []
+        selectedTokenIndex = 0
+        sentenceText = ""
+        ribbonForced = false
+        sentenceLanguage = nil
+        sentenceError = nil
+        translationResult = nil
+        translationError = nil
+        isTranslating = false
+        byokResult = nil
+        byokError = nil
+        isFetchingByok = false
+        onDeviceMeaningResult = nil
+        onDeviceMeaningError = nil
+        isComputingLocalMeaning = false
+        bayanError = nil
+        bayanLastVowelled = nil
+        tab = .word
+        showSources = false
+        openArticle = nil
+        baseLanguageCandidates = response.languageCandidates
+        baseElapsedUs = response.elapsedUs
+        status = .loaded(response)
     }
 
     /// Attaches asynchronously fetched sentence tokens (ribbon) to the
@@ -172,13 +172,13 @@ public final class PopupViewModel: ObservableObject {
                     )
                 }.value
 
-                guard let self, self.sentenceText == text else { return }
-                self.sentenceTokens = output.tokens
-                self.sentenceArcs = output.arcs
-                if self.selectedParseIndex == 0, self.sentenceTokens.indices.contains(self.selectedTokenIndex) {
-                    self.selectToken(at: self.selectedTokenIndex)
+                guard let self, sentenceText == text else { return }
+                sentenceTokens = output.tokens
+                sentenceArcs = output.arcs
+                if selectedParseIndex == 0, sentenceTokens.indices.contains(selectedTokenIndex) {
+                    selectToken(at: selectedTokenIndex)
                 } else {
-                    self.onResize?()
+                    onResize?()
                 }
             }
         }
@@ -250,13 +250,13 @@ public final class PopupViewModel: ObservableObject {
             guard let self else { return }
             switch result {
             case .success(let vowelled):
-                self.bayanLastVowelled = vowelled
-                self.bayanSpeaking = false
-                self.onResize?()
+                bayanLastVowelled = vowelled
+                bayanSpeaking = false
+                onResize?()
             case .failure(let error):
-                self.bayanError = error.localizedDescription
-                self.bayanSpeaking = false
-                self.onResize?()
+                bayanError = error.localizedDescription
+                bayanSpeaking = false
+                onResize?()
             }
         }
     }
@@ -302,14 +302,14 @@ public final class PopupViewModel: ObservableObject {
                     modelsRoot: modelsRoot
                 )
                 guard let self else { return }
-                self.translationResult = result
-                self.isTranslating = false
-                self.onResize?()
+                translationResult = result
+                isTranslating = false
+                onResize?()
             } catch {
                 guard let self else { return }
-                self.translationError = error.localizedDescription
-                self.isTranslating = false
-                self.onResize?()
+                translationError = error.localizedDescription
+                isTranslating = false
+                onResize?()
             }
         }
     }
@@ -360,17 +360,17 @@ public final class PopupViewModel: ObservableObject {
                     )
                 }
                 guard let self else { return }
-                self.byokResult = result
+                byokResult = result
                 if let rec = result.recommendedReading, !rec.isEmpty {
-                    self.applySemanticReadingFeedback(rec)
+                    applySemanticReadingFeedback(rec)
                 }
-                self.isFetchingByok = false
-                self.onResize?()
+                isFetchingByok = false
+                onResize?()
             } catch {
                 guard let self else { return }
-                self.byokError = error.localizedDescription
-                self.isFetchingByok = false
-                self.onResize?()
+                byokError = error.localizedDescription
+                isFetchingByok = false
+                onResize?()
             }
         }
     }
@@ -405,16 +405,16 @@ public final class PopupViewModel: ObservableObject {
             guard let self else { return }
             switch res {
             case .success(let value):
-                self.onDeviceMeaningResult = value
+                onDeviceMeaningResult = value
                 if !value.recommendedReading.isEmpty {
-                    self.applySemanticReadingFeedback(value.recommendedReading)
+                    applySemanticReadingFeedback(value.recommendedReading)
                 }
-                self.isComputingLocalMeaning = false
-                self.onResize?()
+                isComputingLocalMeaning = false
+                onResize?()
             case .failure(let error):
-                self.onDeviceMeaningError = error.localizedDescription
-                self.isComputingLocalMeaning = false
-                self.onResize?()
+                onDeviceMeaningError = error.localizedDescription
+                isComputingLocalMeaning = false
+                onResize?()
             }
         }
     }
@@ -464,7 +464,7 @@ public final class PopupViewModel: ObservableObject {
         onDeviceMeaningError = nil
         bayanError = nil
         bayanLastVowelled = nil
-        self.status = .error(
+        status = .error(
             title: title,
             detail: detail,
             showAccessibilityAction: showAccessibilityAction
@@ -511,15 +511,15 @@ public final class PopupViewModel: ObservableObject {
         Task { @MainActor [weak self] in
             do {
                 let results = try await lookup(parse, surface)
-                guard let self, self.dictionaryLookupSeq == seq else { return }
-                self.dictionaryResults = results
-                self.dictionaryError = nil
-                self.onResize?()
+                guard let self, dictionaryLookupSeq == seq else { return }
+                dictionaryResults = results
+                dictionaryError = nil
+                onResize?()
             } catch {
-                guard let self, self.dictionaryLookupSeq == seq else { return }
-                self.dictionaryResults = []
-                self.dictionaryError = error.localizedDescription
-                self.onResize?()
+                guard let self, dictionaryLookupSeq == seq else { return }
+                dictionaryResults = []
+                dictionaryError = error.localizedDescription
+                onResize?()
             }
         }
     }

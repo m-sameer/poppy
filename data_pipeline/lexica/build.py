@@ -72,7 +72,9 @@ def download(numbers: set[int]) -> None:
         for folder in _folder(category):
             number = int(folder.rsplit("/", 1)[1].split("__")[0])
             if number in missing:
-                body, _ = _get(f"{SITE}/datasets/{DATASET}/resolve/{REVISION}/{urllib.parse.quote(folder)}/pages.jsonl")
+                body, _ = _get(
+                    f"{SITE}/datasets/{DATASET}/resolve/{REVISION}/{urllib.parse.quote(folder)}/pages.jsonl"
+                )
                 target = CACHE / str(number) / "pages.jsonl"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 part = target.with_suffix(".part")
@@ -97,7 +99,9 @@ def stardict(book: Book, entries: list[Entry], target: Path) -> None:
         index += entry.head.encode() + b"\0" + struct.pack(">II", len(text), len(body))
         text += body
         synonyms += [(word, number) for word in spellings(entry)]
-    extra = b"".join(word.encode() + b"\0" + struct.pack(">I", number) for word, number in sorted(synonyms))
+    extra = b"".join(
+        word.encode() + b"\0" + struct.pack(">I", number) for word, number in sorted(synonyms)
+    )
     info = (
         "StarDict's dict ifo file\nversion=2.4.2\n"
         f"bookname={book.title}\nwordcount={len(entries)}\nsynwordcount={len(synonyms)}\n"
@@ -105,7 +109,12 @@ def stardict(book: Book, entries: list[Entry], target: Path) -> None:
     )
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for suffix, data in (("ifo", info.encode()), ("idx", index), ("syn", extra), ("dict", text)):
+        for suffix, data in (
+            ("ifo", info.encode()),
+            ("idx", index),
+            ("syn", extra),
+            ("dict", text),
+        ):
             # A fixed date keeps the checksum the same from build to build.
             item = zipfile.ZipInfo(f"{target.stem}.{suffix}", (2027, 1, 1, 0, 0, 0))
             item.compress_type = zipfile.ZIP_DEFLATED
@@ -114,12 +123,19 @@ def stardict(book: Book, entries: list[Entry], target: Path) -> None:
 
 def pack_roots() -> set[str]:
     with sqlite3.connect(f"file:{REPO}/packs/ar.pack/lexicon.db?mode=ro", uri=True) as conn:
-        return {r.replace("-", "") for (r,) in conn.execute("SELECT DISTINCT root FROM lemmas WHERE root IS NOT NULL")}
+        return {
+            r.replace("-", "")
+            for (r,) in conn.execute("SELECT DISTINCT root FROM lemmas WHERE root IS NOT NULL")
+        }
 
 
 def catalogue_item(name: str, target: Path, meta: dict[str, str], summary: str) -> dict:
     data = target.read_bytes()
-    file = {"url": f"{RELEASE}/{target.name}", "sha512": hashlib.sha512(data).hexdigest(), "size_bytes": len(data)}
+    file = {
+        "url": f"{RELEASE}/{target.name}",
+        "sha512": hashlib.sha512(data).hexdigest(),
+        "size_bytes": len(data),
+    }
     return {"id": name, "meta": {**meta, "format": "stardict"}, "summary": summary, "files": [file]}
 
 
@@ -144,7 +160,11 @@ def main() -> None:
             "license": "Public domain",
             "url": f"https://shamela.ws/book/{number}",
         }
-        items.append(catalogue_item(name, target, info, f"{book.kind}, in Arabic ({len(entries):,} entries)."))
+        items.append(
+            catalogue_item(
+                name, target, info, f"{book.kind}, in Arabic ({len(entries):,} entries)."
+            )
+        )
         heads = {fold(form) for e in entries for form in (e.head, *spellings(e))}
         sizes = sorted(sum(map(len, e.text)) for e in entries)
         print(
@@ -154,8 +174,12 @@ def main() -> None:
         )
 
     ours = {item["id"] for item in items}
-    kept = [item for item in json.loads(CATALOGUE.read_text(encoding="utf-8")) if item["id"] not in ours]
-    CATALOGUE.write_text(json.dumps(kept + items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    kept = [
+        item for item in json.loads(CATALOGUE.read_text(encoding="utf-8")) if item["id"] not in ours
+    ]
+    CATALOGUE.write_text(
+        json.dumps(kept + items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

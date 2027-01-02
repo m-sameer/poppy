@@ -38,7 +38,11 @@ def test_pack_gate_needs_a_good_recorded_score(tmp_path):
     (tmp_path / "vocalize.bin").write_bytes(b"POPVOC2\0")
     good = json.loads((MODEL_DIR / "vocalize_meta.json").read_text())["pack_meta"]
     verify_vocalize_component(tmp_path, {"vocalize": json.dumps(good)})
-    for bad in ({**good, "test_engine": {**good["test_engine"], "wer": 20.0}}, {**good, "test_engine": None}, {**good, "wikinews_engine": None}):
+    for bad in (
+        {**good, "test_engine": {**good["test_engine"], "wer": 20.0}},
+        {**good, "test_engine": None},
+        {**good, "wikinews_engine": None},
+    ):
         with pytest.raises(ValueError):
             verify_vocalize_component(tmp_path, {"vocalize": json.dumps(bad)})
     with pytest.raises(ValueError):

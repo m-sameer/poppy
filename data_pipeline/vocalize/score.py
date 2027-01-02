@@ -29,13 +29,30 @@ MAX_WORDS = 96
 
 def vowelled(line: list[Token]) -> list[dict | None]:
     text = "".join(t.gap + bare(t.marked) for t in line)
-    run = subprocess.run([str(CLI), "sentence", "--packs", str(REPO / "packs"), "--lang", "ar", "--max", "1", "--json", text],
-                         capture_output=True, text=True, check=True)
+    run = subprocess.run(
+        [
+            str(CLI),
+            "sentence",
+            "--packs",
+            str(REPO / "packs"),
+            "--lang",
+            "ar",
+            "--max",
+            "1",
+            "--json",
+            text,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     tokens = json.loads(run.stdout)["tokens"]
     out, at = [], 0
     for token in line:
         word = bare(token.marked)
-        hit = next((k for k in range(at, min(at + 4, len(tokens))) if tokens[k]["surface"] == word), None)
+        hit = next(
+            (k for k in range(at, min(at + 4, len(tokens))) if tokens[k]["surface"] == word), None
+        )
         at = at if hit is None else hit + 1
         out.append(None if hit is None else tokens[hit].get("vocalization"))
     return out
@@ -51,7 +68,11 @@ def agrees(got: str, gold: str, following: str) -> bool:
 
 
 def score(split: str, limit: int | None = None) -> dict[str, float]:
-    lines = [line[i : i + MAX_WORDS] for line in read(split_text(split))[:limit] for i in range(0, len(line), MAX_WORDS)]
+    lines = [
+        line[i : i + MAX_WORDS]
+        for line in read(split_text(split))[:limit]
+        for i in range(0, len(line), MAX_WORDS)
+    ]
     words = wrong = wrong_stem = missing = flagged = flagged_wrong = 0
     confidences: list[tuple[float, bool]] = []
     with ThreadPoolExecutor(8) as pool:
@@ -67,7 +88,9 @@ def score(split: str, limit: int | None = None) -> dict[str, float]:
                     wrong += 1
                     wrong_stem += 1
                     continue
-                assert MARKS.sub("", answer["text"]) == bare(token.marked), "vowelling changed the spelling"
+                assert MARKS.sub("", answer["text"]) == bare(token.marked), (
+                    "vowelling changed the spelling"
+                )
                 got = heard(answer["text"])
                 ok = agrees(answer["text"], token.marked, following)
                 confidences.append((answer["confidence"], ok))
@@ -78,7 +101,9 @@ def score(split: str, limit: int | None = None) -> dict[str, float]:
     for limit_at in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
         low = [ok for c, ok in confidences if c < limit_at]
         bad = low.count(False)
-        print(f"below {limit_at}: {len(low) / words:.1%} of words, {bad / max(1, len(low)):.0%} wrong, {bad / wrong:.0%} of errors")
+        print(
+            f"below {limit_at}: {len(low) / words:.1%} of words, {bad / max(1, len(low)):.0%} wrong, {bad / wrong:.0%} of errors"
+        )
     return {
         "words": words,
         "wer": round(100 * wrong / words, 2),

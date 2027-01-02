@@ -80,8 +80,8 @@ public final class BayanTtsService: NSObject, @unchecked Sendable {
         let audioPlayer = try AVAudioPlayer(data: wavData)
         audioPlayer.prepareToPlay()
         lock.lock()
-        self.player?.stop()
-        self.player = audioPlayer
+        player?.stop()
+        player = audioPlayer
         lock.unlock()
         audioPlayer.play()
 
@@ -113,12 +113,12 @@ public final class BayanTtsService: NSObject, @unchecked Sendable {
         let rv = try String(contentsOf: dir.appendingPathComponent("rawi_vocab.json"), encoding: .utf8)
         let tv = try OnnxSession(modelPath: dir.appendingPathComponent("tiny-voca.onnx").path, intraOpThreads: 4)
 
-        self.cattEo = eo
-        self.cattEdEnc = edE
-        self.cattEdDec = edD
-        self.rawi = rw
-        self.rawiVocabJson = rv
-        self.tinyVoca = tv
+        cattEo = eo
+        cattEdEnc = edE
+        cattEdDec = edD
+        rawi = rw
+        rawiVocabJson = rv
+        tinyVoca = tv
         return Sessions(cattEo: eo, cattEdEnc: edE, cattEdDec: edD, rawi: rw, rawiVocab: rv, tinyVoca: tv)
     }
 

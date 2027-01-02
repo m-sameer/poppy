@@ -1,8 +1,8 @@
 import Foundation
+import PoppyBridge
+import PoppyCore
 import SwiftUI
 import WidgetKit
-import PoppyCore
-import PoppyBridge
 
 /// Observable state driving the reading screen (`SPEC.md §8.3`). Contains **no** morphological logic —
 /// it only shells out to the UniFFI bridge and maps typed `MorphError` variants to readable text.
@@ -47,11 +47,11 @@ public final class AnalysisViewModel: ObservableObject {
         queue.async {
             let result = Result { try Reading.lookUp(text, in: bridge, languageHint: languageHint) }
             Task { @MainActor [weak self] in
-                guard let self, self.lookupID == lookup else { return }
+                guard let self, lookupID == lookup else { return }
                 switch result {
-                case .success(let reading): self.present(reading)
+                case .success(let reading): present(reading)
                 case .failure(let error):
-                    self.status = .error(title: "The lookup failed", detail: Self.describe(error))
+                    status = .error(title: "The lookup failed", detail: Self.describe(error))
                 }
             }
         }
@@ -94,17 +94,17 @@ public final class AnalysisViewModel: ObservableObject {
     public static func describe(_ error: Error) -> String {
         if let morphError = error as? MorphError {
             switch morphError {
-            case let .PackNotFound(path):
+            case .PackNotFound(let path):
                 return "Pack directory not found: \(path)"
-            case let .InvalidPack(lang, reason):
+            case .InvalidPack(let lang, let reason):
                 return "Invalid pack (\(lang)): \(reason)"
-            case let .SchemaMismatch(expected, found):
+            case .SchemaMismatch(let expected, let found):
                 return "Incompatible pack schema: expected \(expected), found \(found)"
-            case let .DictionaryFormat(file, reason):
+            case .DictionaryFormat(let file, let reason):
                 return "Can’t read dictionary \(file): \(reason)"
             case .Cancelled:
                 return "Cancelled"
-            case let .Internal(detail):
+            case .Internal(let detail):
                 return "Internal engine error: \(detail)"
             }
         }

@@ -84,14 +84,14 @@ public struct ReadingGuide: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func topic<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func topic(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).readingFont(22).accessibilityAddTraits(.isHeader)
             content()
         }
     }
 
-    private func example<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func example(@ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

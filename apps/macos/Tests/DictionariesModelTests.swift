@@ -5,7 +5,7 @@ import XCTest
 
 private final class FakeDictionaryStore: DictionaryLibraryStore, @unchecked Sendable {
     var items: [DictionaryInfo] = []
-    var inspectPreview: DictPreview = DictPreview(format: .yomitan, title: "NoLang", language: nil, license: nil)
+    var inspectPreview: DictPreview = .init(format: .yomitan, title: "NoLang", language: nil, license: nil)
     var importedLanguages: [Language?] = []
 
     func list() -> [DictionaryInfo] { items }
@@ -15,9 +15,11 @@ private final class FakeDictionaryStore: DictionaryLibraryStore, @unchecked Send
             items[idx].enabled = on
         }
     }
+
     func setOrder(ids: [String]) throws {
         items.sort { (ids.firstIndex(of: $0.id) ?? 99) < (ids.firstIndex(of: $1.id) ?? 99) }
     }
+
     func remove(id: String) throws { items.removeAll { $0.id == id } }
     func inspect(path: URL) throws -> DictPreview { inspectPreview }
     func importFile(path: URL, language: Language?, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
@@ -32,6 +34,7 @@ private final class FakeDictionaryStore: DictionaryLibraryStore, @unchecked Send
         items.append(info)
         return info
     }
+
     func importCatalogueItem(itemId: String, downloadedDir: URL, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
         let info = DictionaryInfo(
             id: itemId,

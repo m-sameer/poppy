@@ -159,12 +159,14 @@ private final class SelectionStore: DictionaryLibraryStore, @unchecked Sendable 
             return item
         }
     }
+
     func setOrder(ids: [String]) throws {}
     func remove(id: String) throws {}
     func inspect(path: URL) throws -> DictPreview { throw CancellationError() }
     func importFile(path: URL, language: Language?, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
         throw CancellationError()
     }
+
     func importCatalogueItem(itemId: String, downloadedDir: URL, onProgress: @escaping @Sendable (UInt64) -> Bool) throws -> DictionaryInfo {
         throw CancellationError()
     }

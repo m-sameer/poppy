@@ -1,6 +1,6 @@
-import SwiftUI
-import PoppyCore
 import PoppyBridge
+import PoppyCore
+import SwiftUI
 
 /// iOS / iPadOS application entry point.
 ///

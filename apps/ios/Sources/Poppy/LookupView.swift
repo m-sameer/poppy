@@ -1,6 +1,6 @@
-import SwiftUI
-import PoppyCore
 import PoppyBridge
+import PoppyCore
+import SwiftUI
 
 /// The Read page: one search field, then the shared reading view (`SPEC.md §8.3`).
 struct LookupView: View {
@@ -17,9 +17,9 @@ struct LookupView: View {
         VStack(spacing: 0) {
             searchBar
             ScrollView { content }
-                #if os(iOS)
+            #if os(iOS)
                 .scrollDismissesKeyboard(.interactively)
-                #endif
+            #endif
             if case .loaded(let reading) = viewModel.status {
                 SentenceDetails(reading: reading, tab: viewModel.tab, onSelectToken: viewModel.selectToken)
             }
@@ -34,9 +34,9 @@ struct LookupView: View {
                 .submitLabel(.search)
                 .onSubmit(lookUp)
                 .autocorrectionDisabled()
-                #if os(iOS)
+            #if os(iOS)
                 .textInputAutocapitalization(.never)
-                #endif
+            #endif
                 .frame(minHeight: 48)
                 .padding(.leading, 18)
             Menu {

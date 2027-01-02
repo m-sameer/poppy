@@ -5,12 +5,12 @@ import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.MorphException
 import com.poppy.bridge.generated.MorphemeType
 import com.poppy.bridge.generated.Script
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
 
 class SmokeTest {
     private fun resolvePacksDir(): String {

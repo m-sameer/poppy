@@ -78,10 +78,10 @@ mkdir -p "$JNI_LIBS_DIR"
 echo "==> Building Android .so libraries (arm64-v8a, x86_64) via cargo-ndk (16 KB page-aligned)"
 RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384" \
   cargo ndk \
-    -t arm64-v8a \
-    -t x86_64 \
-    -o "$JNI_LIBS_DIR" \
-    build -p morph-uniffi --release
+  -t arm64-v8a \
+  -t x86_64 \
+  -o "$JNI_LIBS_DIR" \
+  build -p morph-uniffi --release
 
 echo "==> Done: Android .so libraries built in $JNI_LIBS_DIR"
 ls -lh "$JNI_LIBS_DIR/arm64-v8a/libmorph_uniffi.so" "$JNI_LIBS_DIR/x86_64/libmorph_uniffi.so"

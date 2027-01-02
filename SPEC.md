@@ -12,14 +12,15 @@
 **Poppy** is a system-wide, offline-first morphological popup dictionary. When a user selects a word in any application (along with its surrounding sentence when available), Poppy decomposes the word into its constituent morphemes, extracts lemmas, glosses, and **UniMorph** morphological features, and displays ranked candidate parses in a lightweight floating overlay.
 
 ### Non-Negotiable Constraints
-| Constraint | Requirement |
-| :--- | :--- |
-| **Offline-First** | Zero network calls at query time. All lexicons, FSTs, and scoring tables live locally on disk. |
-| **Latency Budget** | `< 20 ms` p99 end-to-end query latency inside `morph-core` (target `< 5 ms` median on M-series macOS and mid-range Android ARM64). |
-| **Pack Size** | No hard limit since 2026-12-26 (formerly `< 40 MB`). `verify_pack.py` reports each pack's size. |
-| **Shared Core** | Single Rust library (`morph-core`) exposed to Swift (macOS `.xcframework`) and Kotlin (Android `.so` via `cargo-ndk`) through **UniFFI**. |
-| **Linguistic Fidelity** | Genuine morphological analysis across concatenative (DE/EN), non-concatenative root-and-pattern (AR), and Perso-Arabic clitic/ZWNJ/case-inflected (FA/UR) families. No toy stemmers, regex hacks, or hardcoded test-word dictionaries. |
-| **Open-Source Licensing** | Only permissive or copyleft open-source code and linguistic datasets; every dataset license is explicitly documented and embedded in compiled pack metadata. |
+
+| Constraint                | Requirement                                                                                                                                                                                                                            |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Offline-First**         | Zero network calls at query time. All lexicons, FSTs, and scoring tables live locally on disk.                                                                                                                                         |
+| **Latency Budget**        | `< 20 ms` p99 end-to-end query latency inside `morph-core` (target `< 5 ms` median on M-series macOS and mid-range Android ARM64).                                                                                                     |
+| **Pack Size**             | No hard limit since 2026-12-26 (formerly `< 40 MB`). `verify_pack.py` reports each pack's size.                                                                                                                                        |
+| **Shared Core**           | Single Rust library (`morph-core`) exposed to Swift (macOS `.xcframework`) and Kotlin (Android `.so` via `cargo-ndk`) through **UniFFI**.                                                                                              |
+| **Linguistic Fidelity**   | Genuine morphological analysis across concatenative (DE/EN), non-concatenative root-and-pattern (AR), and Perso-Arabic clitic/ZWNJ/case-inflected (FA/UR) families. No toy stemmers, regex hacks, or hardcoded test-word dictionaries. |
+| **Open-Source Licensing** | Only permissive or copyleft open-source code and linguistic datasets; every dataset license is explicitly documented and embedded in compiled pack metadata.                                                                           |
 
 ### High-Level Architecture
 
@@ -192,7 +193,7 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
     - `Root` (e.g., Arabic `ك-ت-ب` — non-concatenative, `span` covers the host stem)
     - `Pattern` (e.g., Arabic `فِعَال` — non-concatenative template, `span` covers the host stem)
     - `Stem` (lexical stem or compound constituent, e.g., `Arbeit`, `Vertrag`, `Recht`, `كتاب`)
-    - `LinkingElement` (German *Fugenlaut*, e.g., `-s-`, `-es-`, `-n-`, `-en-`, `-er-`)
+    - `LinkingElement` (German _Fugenlaut_, e.g., `-s-`, `-es-`, `-n-`, `-en-`, `-er-`)
     - `Suffix` (inflectional/derivational suffix, e.g., `-ung`, `-lich`, `-keit`, `-ين`, `-ها`, `-وں`)
     - `Enclitic` (e.g., Arabic `ـهم`, `ـها`; Persian `ـش`, `ـمان`, `ـام`, ezafe `ـِ`)
     - `ZeroMorpheme` (covert inflectional marker when structurally required, `span: None`)
@@ -217,7 +218,8 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 
 ### 3.2 Concrete JSON Examples
 
-#### Example A: German Compound with *Fugenlaute* (`Arbeitsvertragsrecht`)
+#### Example A: German Compound with _Fugenlaute_ (`Arbeitsvertragsrecht`)
+
 ```json
 {
   "query_surface": "Arbeitsvertragsrecht",
@@ -237,11 +239,51 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
       "pattern": null,
       "unimorph_tags": ["N", "NEUT", "SG", "NOM"],
       "morphemes": [
-        { "morpheme_type": "Stem", "surface": "Arbeit", "citation": "Arbeit", "gloss": "work", "span": { "byte_start": 0, "byte_end": 6, "utf16_start": 0, "utf16_end": 6 }, "is_non_concatenative": false, "features": ["N"] },
-        { "morpheme_type": "LinkingElement", "surface": "s", "citation": "-s-", "gloss": "Fugenlaut", "span": { "byte_start": 6, "byte_end": 7, "utf16_start": 6, "utf16_end": 7 }, "is_non_concatenative": false, "features": ["LNK"] },
-        { "morpheme_type": "Stem", "surface": "vertrag", "citation": "Vertrag", "gloss": "contract", "span": { "byte_start": 7, "byte_end": 14, "utf16_start": 7, "utf16_end": 14 }, "is_non_concatenative": false, "features": ["N"] },
-        { "morpheme_type": "LinkingElement", "surface": "s", "citation": "-s-", "gloss": "Fugenlaut", "span": { "byte_start": 14, "byte_end": 15, "utf16_start": 14, "utf16_end": 15 }, "is_non_concatenative": false, "features": ["LNK"] },
-        { "morpheme_type": "Stem", "surface": "recht", "citation": "Recht", "gloss": "law", "span": { "byte_start": 15, "byte_end": 20, "utf16_start": 15, "utf16_end": 20 }, "is_non_concatenative": false, "features": ["N", "NEUT", "SG"] }
+        {
+          "morpheme_type": "Stem",
+          "surface": "Arbeit",
+          "citation": "Arbeit",
+          "gloss": "work",
+          "span": { "byte_start": 0, "byte_end": 6, "utf16_start": 0, "utf16_end": 6 },
+          "is_non_concatenative": false,
+          "features": ["N"]
+        },
+        {
+          "morpheme_type": "LinkingElement",
+          "surface": "s",
+          "citation": "-s-",
+          "gloss": "Fugenlaut",
+          "span": { "byte_start": 6, "byte_end": 7, "utf16_start": 6, "utf16_end": 7 },
+          "is_non_concatenative": false,
+          "features": ["LNK"]
+        },
+        {
+          "morpheme_type": "Stem",
+          "surface": "vertrag",
+          "citation": "Vertrag",
+          "gloss": "contract",
+          "span": { "byte_start": 7, "byte_end": 14, "utf16_start": 7, "utf16_end": 14 },
+          "is_non_concatenative": false,
+          "features": ["N"]
+        },
+        {
+          "morpheme_type": "LinkingElement",
+          "surface": "s",
+          "citation": "-s-",
+          "gloss": "Fugenlaut",
+          "span": { "byte_start": 14, "byte_end": 15, "utf16_start": 14, "utf16_end": 15 },
+          "is_non_concatenative": false,
+          "features": ["LNK"]
+        },
+        {
+          "morpheme_type": "Stem",
+          "surface": "recht",
+          "citation": "Recht",
+          "gloss": "law",
+          "span": { "byte_start": 15, "byte_end": 20, "utf16_start": 15, "utf16_end": 20 },
+          "is_non_concatenative": false,
+          "features": ["N", "NEUT", "SG"]
+        }
       ],
       "notes": "Recursive compound (Arbeit + -s- + Vertrag + -s- + Recht)"
     }
@@ -251,6 +293,7 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 ```
 
 #### Example B: Unvocalized Arabic Stacked Clitics + Root & Pattern (`وبكتابهم`)
+
 ```json
 {
   "query_surface": "وبكتابهم",
@@ -274,11 +317,51 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
       "pattern": "فِعَال",
       "unimorph_tags": ["N", "MASC", "SG", "GEN", "PSS3MP"],
       "morphemes": [
-        { "morpheme_type": "Proclitic", "surface": "و", "citation": "وَ", "gloss": "and", "span": { "byte_start": 0, "byte_end": 2, "utf16_start": 0, "utf16_end": 1 }, "is_non_concatenative": false, "features": ["CONJ"] },
-        { "morpheme_type": "Proclitic", "surface": "ب", "citation": "بِ", "gloss": "with/in", "span": { "byte_start": 2, "byte_end": 4, "utf16_start": 1, "utf16_end": 2 }, "is_non_concatenative": false, "features": ["ADP"] },
-        { "morpheme_type": "Root", "surface": "ك-ت-ب", "citation": "ك-ت-ب", "gloss": "writing", "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 }, "is_non_concatenative": true, "features": [] },
-        { "morpheme_type": "Pattern", "surface": "فِعَال", "citation": "فِعَال", "gloss": "nominal pattern", "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 }, "is_non_concatenative": true, "features": ["SG"] },
-        { "morpheme_type": "Enclitic", "surface": "هم", "citation": "هُم", "gloss": "their (m.pl)", "span": { "byte_start": 12, "byte_end": 16, "utf16_start": 6, "utf16_end": 8 }, "is_non_concatenative": false, "features": ["PSS3MP"] }
+        {
+          "morpheme_type": "Proclitic",
+          "surface": "و",
+          "citation": "وَ",
+          "gloss": "and",
+          "span": { "byte_start": 0, "byte_end": 2, "utf16_start": 0, "utf16_end": 1 },
+          "is_non_concatenative": false,
+          "features": ["CONJ"]
+        },
+        {
+          "morpheme_type": "Proclitic",
+          "surface": "ب",
+          "citation": "بِ",
+          "gloss": "with/in",
+          "span": { "byte_start": 2, "byte_end": 4, "utf16_start": 1, "utf16_end": 2 },
+          "is_non_concatenative": false,
+          "features": ["ADP"]
+        },
+        {
+          "morpheme_type": "Root",
+          "surface": "ك-ت-ب",
+          "citation": "ك-ت-ب",
+          "gloss": "writing",
+          "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 },
+          "is_non_concatenative": true,
+          "features": []
+        },
+        {
+          "morpheme_type": "Pattern",
+          "surface": "فِعَال",
+          "citation": "فِعَال",
+          "gloss": "nominal pattern",
+          "span": { "byte_start": 4, "byte_end": 12, "utf16_start": 2, "utf16_end": 6 },
+          "is_non_concatenative": true,
+          "features": ["SG"]
+        },
+        {
+          "morpheme_type": "Enclitic",
+          "surface": "هم",
+          "citation": "هُم",
+          "gloss": "their (m.pl)",
+          "span": { "byte_start": 12, "byte_end": 16, "utf16_start": 6, "utf16_end": 8 },
+          "is_non_concatenative": false,
+          "features": ["PSS3MP"]
+        }
       ],
       "notes": null
     }
@@ -293,10 +376,10 @@ The schema models both **concatenative** (linear surface-span morphemes) and **n
 
 Readers who cite a reading need to know how it was reached. Every `CandidateParse` carries one label:
 
-| `Evidence` | Meaning | Examples |
-| :--- | :--- | :--- |
-| `Attested` | A dataset lists this surface under this lemma | `morph_forms` rows; Arabic stems without affixes |
-| `Derived` | Regular rules applied to a listed lemma | Arabic stem + clitics or endings; Persian suffixes; separable verbs; ezafe between two listed words |
+| `Evidence`    | Meaning                                                         | Examples                                                                                                                    |
+| :------------ | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| `Attested`    | A dataset lists this surface under this lemma                   | `morph_forms` rows; Arabic stems without affixes                                                                            |
+| `Derived`     | Regular rules applied to a listed lemma                         | Arabic stem + clitics or endings; Persian suffixes; separable verbs; ezafe between two listed words                         |
 | `Conjectured` | The word is not listed; the analysis is inferred from its parts | Unlisted German compounds; unlisted English derivations; Nastaliq splits; stacked classical and colloquial Arabic fallbacks |
 
 - When one parse of a surface is `Attested`, other parses of the same surface with the same language, lemma and POS take that label too, since they only add a finer segmentation. Arabic is excluded.
@@ -308,10 +391,11 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
 ## 4. Linguistic Analysis Architecture by Family
 
 ### 4.1 German (`de`) & English (`en`)
+
 - **German (`analyzers/german.rs`)**:
   1. **Direct Inflection Lookup**: Exact surface lookup in `surface.fst` → `morph_forms` table (built from DEMorphy + UniMorph `deu` + Kaikki `de`). Handles umlaut alternations (`Haus→Häuser`, `groß→größeren`) and strong verb ablaut (`schreiben→geschrieben`) directly without lossy stemming.
   2. **Separable Verb Prefix Resolution**: Detects `ge-` and `-zu-` infixation after known separable prefixes (`ab-`, `an-`, `auf-`, `aus-`, `ein-`, `mit-`, `nach-`, `vor-`, `weg-`, `zu-`, `zurück-`, `zusammen-`, etc.), reconstructing `<prefix> + <base_verb>` (e.g., `aufgemacht → auf- + ge- + mach + -t`, lemma `aufmachen`; `zurückzukommen → zurück- + zu- + komm + -en`, lemma `zurückkommen`).
-  3. **Recursive Compound Splitting with *Fugenlaute***: Uses a Rust port of **CharSplit**'s character n-gram boundary probability scorer (`charsplit.fst`) combined with `stems.fst` lexical validation. Tests split points with candidate linking elements (`∅`, `s`, `es`, `n`, `en`, `er`, `e`) recursively down to minimum stem length 3, validating that the right-most head determines POS, gender, and inflectional case/number.
+  3. **Recursive Compound Splitting with _Fugenlaute_**: Uses a Rust port of **CharSplit**'s character n-gram boundary probability scorer (`charsplit.fst`) combined with `stems.fst` lexical validation. Tests split points with candidate linking elements (`∅`, `s`, `es`, `n`, `en`, `er`, `e`) recursively down to minimum stem length 3, validating that the right-most head determines POS, gender, and inflectional case/number.
      - Derivational endings (`-schaft`, `-heit`, `-ung`) are suffixes, never compound heads: `Sprachwissenschaft` is Sprach + wissen + schaft.
      - A first part that lost its final `-e` (`Sprach-` from `Sprache`) is accepted only when no other split exists, and only at the outermost level. Applied more widely it over-splits (`Mitt+elb+ein`).
      - Verb forms are never split as noun compounds.
@@ -322,6 +406,7 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
   2. **Multi-Affix Derivational Peel**: Iterative prefix/suffix transducer (`morph.rfst` / affix rules) validated against `stems.fst` with orthographic restoration rules (silent-`e` restoration, `i↔y`, consonant doubling) so words like `unbelievably` (`un- + believe + -able + -ly`) and `misunderstandings` (`mis- + under- + stand + -ing + -s`) decompose accurately into their full morpheme chain.
 
 ### 4.2 Arabic (`ar`)
+
 - **Normalization (`normalize.rs`)**:
   - Strips tashkil/harakat (`U+064B..U+065F`, `U+0670`) and tatweel (`U+0640`) for lookup while preserving original character offsets for span mapping.
   - Normalizes alif variants (`أ إ آ ٱ → ا`) and alif maqsura/ya (`ى → ي`) for relaxed index lookup, while scoring exact orthographic matches higher during ranking (so `أكتب` prefers Form I/IV over unhamzated forms).
@@ -333,10 +418,10 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
     4. **Compatibility Bitset Check (`AB`, `BC`, `AC`)**: Verify in O(1) using precompiled bitsets loaded into RAM (~150 KB) that `(prefix_cat, stem_cat) ∈ AB`, `(stem_cat, suffix_cat) ∈ BC`, and `(prefix_cat, suffix_cat) ∈ AC`.
        CAMeL keys fold `ة` to `ه`. Lookup uses the folded key, and a typed `ة` then accepts only rows whose vocalized ending has `ة`. A typed `ه` accepts both, because the dots are often left out.
     5. **Root, Pattern & Broken Plural Extraction**: Join each valid stem entry with its pre-extracted `root` (e.g., `ك-ت-ب`, `د-ر-س`, `خ-ر-ج`), `pattern` (e.g., `فِعَال`, `مَفَاعِل`, `اِسْتِفْعَال`), and `is_broken_plural` flag from `arabic_stems` + `lemmas`.
-  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → *books* [broken plural] vs. *he wrote* [Form I past] vs. *was written*). All valid parses are retained and ranked by `log P(lemma, class)` minus three costs, all in natural-log units:
-    - *Frequency:* CAMeL's own `pos_lex_logprob` corpus counts, stored in `lemmas.log_freq`. CAMeL classes that share one UPOS are summed. Lemmas without counts get −14.0 if Wiktionary or Apertium lists them, else −15.0 (one occurrence is −13.13).
-    - *Spelling:* a letter that contradicts the reading costs 6; a left-off hamza 1; undotted `ة`/`ي` 2.
-    - *Affixes and rare forms:* each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`). A ة that belongs to the dictionary form (`مُقَدِّمَة`) costs half as much as one added to another word (`مُقَدَّم` + ة).
+  - **Ranking**: Unvocalized Arabic is inherently ambiguous (e.g., `كتب` → _books_ [broken plural] vs. _he wrote_ [Form I past] vs. _was written_). All valid parses are retained and ranked by `log P(lemma, class)` minus three costs, all in natural-log units:
+    - _Frequency:_ CAMeL's own `pos_lex_logprob` corpus counts, stored in `lemmas.log_freq`. CAMeL classes that share one UPOS are summed. Lemmas without counts get −14.0 if Wiktionary or Apertium lists them, else −15.0 (one occurrence is −13.13).
+    - _Spelling:_ a letter that contradicts the reading costs 6; a left-off hamza 1; undotted `ة`/`ي` 2.
+    - _Affixes and rare forms:_ each clitic or affix, imperative, passive, first/second person and dual have a fixed cost (`affix_cost`, `feature_cost` in `arabic.rs`). A ة that belongs to the dictionary form (`مُقَدِّمَة`) costs half as much as one added to another word (`مُقَدَّم` + ة).
     - Context is not used yet. Tried on the tuning half and rejected because they rank worse: favouring verbs at the start of a sentence, a cost for broken plurals, and sharing one count between numbered homographs.
   - **Order of meanings**: CAMeL lists a lemma's English meanings alphabetically, and a pack keeps three. `data_pipeline/common/gloss_order.py` first sorts them by how many senses of that English word Wiktionary translates with this Arabic word, then by the sense order of the Arabic Wiktionary entry. It never adds a meaning. Without evidence the source order stays.
   - **Measured** with `data_pipeline/common/score_readings.py` on the held-out half of UD PUD (the same sentences in both languages; names, numerals and symbols not scored): first reading right in lemma and word class `ar` 80.3 %, `de` 71.1 %; lemma alone 93.0 % and 84.9 %. Before this ranking `ar` scored 52.8 %. Much of the remaining `ar` gap is labelling: CAMeL calls `مع`, `بعد`, `خلال` nouns, UD prepositions.
@@ -352,20 +437,23 @@ Readers who cite a reading need to know how it was reached. Every `CandidatePars
 - **Measured** against Wiktionary's conjugation tables, for the 5,453 verbs found in both: 139,791 of 140,119 forms agree (99.8 %). Most differences are verbs with two accepted spellings or vowels.
 
 ### 4.3 Persian (`fa`) & Urdu (`ur`)
+
 - **Character Normalization (`normalize.rs`)**:
   - Canonicalizes Arabic presentation forms to Perso-Arabic standard: `ك (U+0643) → ک (U+06A9)`, `ي (U+064A) / ى (U+0649) → ی (U+06CC)`, `ؤ → و` (fallback), strips Arabic diacritics except Urdu/Persian ezafe kasra (`U+0650`) which is captured as a morphological feature before stripping.
 - **Persian (`analyzers/persian.rs`)**:
   1. **`ZWNJ` (`U+200C`) Tolerance & Restoration**: Queries both the original form and a ZWNJ-stripped/restored lattice. Recognizes `می` / `نمی` verb prefixes, plural `ها` / `های`, comparative `تر` / `ترین`, and present perfect enclitics `ام` / `ای` / `است` / `ایم` / `اید` / `اند` regardless of whether the writer typed a `ZWNJ`, a regular space, or concatenated them (`میروم` ↔ `می‌روم`, `کتابها` ↔ `کتاب‌ها`).
-  2. **Clitics & *Ezafe***: Strips enclitic pronouns (`م/ت/ش/مان/تان/شان`), indefinite/ezafe `ی` (`دانشگاه‌های`), and copula clitics, validating the remaining stem via `morph.rfst` (compiled from `apertium-pes`) + `stems.fst` (Hazm + Kaikki `fa`).
+  2. **Clitics & _Ezafe_**: Strips enclitic pronouns (`م/ت/ش/مان/تان/شان`), indefinite/ezafe `ی` (`دانشگاه‌های`), and copula clitics, validating the remaining stem via `morph.rfst` (compiled from `apertium-pes`) + `stems.fst` (Hazm + Kaikki `fa`).
      The past has no ending for "he/she" (`گفت`, `می‌کرد`). When nothing else explains a word, `ی` is read as ezafe after `ا`/`و` (`جای`) and otherwise as "a, some" (`مدتی`, `کسانی`, `کتابهایی`).
   3. **Light Verb / Compound Recognition**: Uses the optional surrounding context window to detect Persian compound/light verbs (e.g., `انجام دادن`, `شروع کردن`, `استفاده کردن`) when the selected token is the nominal preverb or light verb.
 - **Urdu (`analyzers/urdu.rs`)**:
   1. **Direct / Oblique / Vocative Inflections**: Uses `morph.rfst` (compiled from `apertium-urd`) + UniMorph `urd` + Kaikki `ur` to distinguish direct vs. oblique singular/plural (`لڑکا / لڑکے / لڑکوں`, `کتاب / کتابیں / کتابوں`, `شہر / شہروں`).
-  2. ***Ezafe* Constructions**: Detects both explicit kasra (`وزیرِاعظم`, `قابلِتوجہ`) and unmarked/space-separated ezafe bigrams in context, tagging the ezafe linker (`Enclitic`, gloss `"of (ezafe)"`, feature `EZ`).
+  2. **_Ezafe_ Constructions**: Detects both explicit kasra (`وزیرِاعظم`, `قابلِتوجہ`) and unmarked/space-separated ezafe bigrams in context, tagging the ezafe linker (`Enclitic`, gloss `"of (ezafe)"`, feature `EZ`).
   3. **Nastaliq Space-Omission Handling**: In Urdu digital text, non-joining final characters (`ا د ڈ ذ ر ڑ ز ژ و ے`) visually separate words in Nastaliq without an ASCII space, causing writers to omit spaces (`اسنے` for `اس نے`, `پڑھتاہے` for `پڑھتا ہے`, `ہوجاتا` for `ہو جاتا`). When direct lookup fails or has low confidence, the analyzer runs a constrained 2-way/3-way split at non-joining character boundaries validated by `stems.fst` + closed-class postposition/auxiliary set (`نے، کو، سے، میں، پر، کا، کی، کے، ہے، ہیں، تھا، تھی، تھے، گا، گی، گے`).
 
 ### 4.4 Typed Vowel Marks (`vowels.rs`)
+
 Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same candidates. Marks the reader typed are then compared with each candidate, letter by letter:
+
 - **Evidence:** short vowels, sukun, tanwin (by vowel quality), shadda, and in Arabic a written `أ`/`إ`/`آ`. A mark missing on either side is neutral. So is shadda on a sun letter after the article.
 - **Scoring:** each contradiction multiplies the score by 0.55 (at most three times). A reading that confirms no mark keeps 94 % of its score. Contradicted readings rank lower but are never removed.
 - **Comparison form:** the vocalized form when the pack has one, otherwise the romanization (`fa`, some `ur`). Romanized comparison stops at the first letter it cannot place, so an uncertain alignment never counts against a reading.
@@ -375,7 +463,9 @@ Lookup ignores short vowels, so `عِلْم` and `عَلَم` fetch the same can
 With no marks typed, scores are unchanged.
 
 ### 4.5 Vowels for Whole Sentences (`vocalize/`, `ar`)
+
 `analyze_sentence_with_vowels` writes out every vowel of an Arabic sentence, case and mood endings (iʿrāb) included, as `TokenAnalysis.vocalization`. The letters stay as typed.
+
 - **Model:** Ichkil v0.3.0 (maintainer choice, 2027-01-01; it replaced a BiLSTM trained by this project). It reads the sentence letter by letter, punctuation included, and gives each letter a probability for each of 16 marks. `vocalize/network.rs` runs it in plain Rust; `vocalize.bin` holds its weights as int8, which costs no accuracy. Tests compare the output with ONNX Runtime's.
 - **Shown form:** the model's own choice, in the spelling conventions of printed vowelled text. A dictionary form (§4.2) within 1 nat of it is shown instead. Allowing only dictionary forms was worse: 12.3 % of words wrong on news instead of 10.9 %. Names and other words the dictionary lacks are vowelled too. Marks the reader typed are kept.
 - **Readings:** the dictionary form that fits the model's probabilities best moves its reading to the front. Spellings of one sound count as equal (`فِي` and `في`, `كتابًا` and `كتاباً`). Among words written alike with the same vowels (`طَالِب` "student", "requesting") the commoner one wins. When the shown form is not in the dictionary, the reading keeps its own vowels.
@@ -385,12 +475,13 @@ With no marks typed, scores are unchanged.
 - **The apps never change these vowels.** They used to correct them from the sentence tree and CATT; measured on news after this change, that raised the share of wrong words from 9.2 % to over 20 %.
 - **Measured** (share of words with any wrong vowel; `data_pipeline/vocalize/score.py`, through the engine):
 
-  | Texts | Ichkil | Previous model |
-  | :--- | ---: | ---: |
-  | Classical (Tashkeela benchmark test split) | **4.6 %** (2.5 % ignoring the ending) | 7.8 % |
-  | Modern news (WikiNews) | **10.6 %** (5.7 %) | 26.9 % |
+  | Texts                                      |                                Ichkil | Previous model |
+  | :----------------------------------------- | ------------------------------------: | -------------: |
+  | Classical (Tashkeela benchmark test split) | **4.6 %** (2.5 % ignoring the ending) |          7.8 % |
+  | Modern news (WikiNews)                     |                    **10.6 %** (5.7 %) |         26.9 % |
 
   Ichkil's authors report that both tests were removed from its training texts; this was not checked. 6.6 % of classical and 12.2 % of news words are flagged as uncertain, which catches 58 % of all errors. On the held-out half of PUD the first reading is right for 81.0 % of words (80.1 % before). Links on PUD went from 77.5 % to 77.1 % right, because the parser was trained with the previous model's choices.
+
 - **Time:** about 14 ms for 24 words and 68 ms for 128 on an M1 Pro, lookup included (`benches/vowels_bench.rs`). That is over the limit for lookups (§1), so vowels are a call of their own: `analyze_sentence` leaves them out and stays within the limit. The UniFFI `analyze_sentence` includes them; the apps call it in the background, after the word itself is shown.
 - **Failure:** a pack without `vocalize.bin` gives `None`; a damaged file fails the pack load.
 
@@ -402,17 +493,17 @@ Each language pack is a self-contained directory `<lang>.pack/` (distributable a
 
 ### 5.1 Pack Contents & Size
 
-| File | Purpose | Typical Size | Loading Strategy |
-| :--- | :--- | :--- | :--- |
-| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses, row counts | `< 4 KB` | Read once on open |
-| `lexicon.db` | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables) | `8 – 59 MB` | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
-| `surface.fst` | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset) | `1 – 6 MB` | `memmap2::Mmap` (zero-copy) |
-| `stems.fst` | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits) | `0.5 – 3 MB` | `memmap2::Mmap` (zero-copy) |
-| `charsplit.fst` | *(German only)* BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`) | `0.5 – 2 MB` | `memmap2::Mmap` (zero-copy) |
-| `morph.rfst` | *(Optional per lang)* Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium | `1 – 5 MB` | Loaded behind `TransducerBackend` trait |
-| `syntax.bin` | *(Optional per lang; required for `de` since S1)* int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM |
-| `vocalize.bin` | *(Required for `ar`)* int8 vowelling model, format v2 (`POPVOC2\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar) | `~6 MB` | Read once on pack open |
-| **Total** | | **`10 – 61 MB`** | No hard limit; reported by `verify_pack.py` |
+| File            | Purpose                                                                                                                                                  | Typical Size           | Loading Strategy                                                            |
+| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------- | :-------------------------------------------------------------------------- |
+| `manifest.json` | Pack version, language, schema version, SHA-256 checksums, dataset licenses, row counts                                                                  | `< 4 KB`               | Read once on open                                                           |
+| `lexicon.db`    | Read-only SQLite DB (lemmas, glosses, UniMorph tags, roots/patterns, compatibility tables)                                                               | `8 – 59 MB`            | `rusqlite` (`OPEN_READ_ONLY`, `PRAGMA mmap_size = 67108864`, `immutable=1`) |
+| `surface.fst`   | BurntSushi `fst::Map` mapping `normalized_surface -> u64` (row ID or offset)                                                                             | `1 – 6 MB`             | `memmap2::Mmap` (zero-copy)                                                 |
+| `stems.fst`     | BurntSushi `fst::Map` mapping `stem -> u64` (stem ID + packed frequency/POS bits)                                                                        | `0.5 – 3 MB`           | `memmap2::Mmap` (zero-copy)                                                 |
+| `charsplit.fst` | _(German only)_ BurntSushi `fst::Map` of n-gram split scores (fixed-point `u64`)                                                                         | `0.5 – 2 MB`           | `memmap2::Mmap` (zero-copy)                                                 |
+| `morph.rfst`    | _(Optional per lang)_ Pure-Rust weighted FST (`rustfst`) or `.hfstol` (`hfst-rs`) from Apertium                                                          | `1 – 5 MB`             | Loaded behind `TransducerBackend` trait                                     |
+| `syntax.bin`    | _(Optional per lang; required for `de` since S1)_ int8 dependency-parser weights, format v1 (`POPSYN1\0`) — see [§10.4](#104-syntaxbin-binary-layout-v1) | `≤ 1 MB` (de: ~330 KB) | Read once on pack open; dequantized to f32 in RAM                           |
+| `vocalize.bin`  | _(Required for `ar`)_ int8 vowelling model, format v2 (`POPVOC2\0`) — see [§4.5](#45-vowels-for-whole-sentences-vocalize-ar)                             | `~6 MB`                | Read once on pack open                                                      |
+| **Total**       |                                                                                                                                                          | **`10 – 61 MB`**       | No hard limit; reported by `verify_pack.py`                                 |
 
 ### 5.2 Canonical SQLite Schema (`lexicon.db`)
 
@@ -532,12 +623,14 @@ CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
 ```
 
 **Schema 1.2.0** (the engine still loads 1.0.0 and 1.1.0 packs, without sources or vowel data):
+
 - `source_mask` lets every reading name its datasets. `verify_pack.py` rejects rows without a valid mask.
 - `classical_roots` is computed when the pack is built. The dictionaries spell doubled, hollow and weak roots their own way (`عد`, `دار`, `علا`); where such a spelling could belong to another root, the link is made only if the article itself uses the root's letters (`data_pipeline/common/classical.py`).
 - `morph_forms.morphemes_json` holds arrays, `[code, surface]` or `[code, surface, gloss]`, with `S` = Stem, `P` = Prefix, `X` = Suffix and any other type spelled out. A stem gloss is left out when it equals the lemma's short gloss (its first clause, at most 32 characters). An empty string means no stored segmentation. This is lossless and makes room for etymologies in the `de` and `en` packs. `arabic_affixes.morphemes_json` keeps the object form.
-- In `fa` and `ur`, words that share a spelling and POS but not an etymology (`گل` *gol* "flower", *gel* "clay") have separate `lemmas` rows. Only their citation forms are listed for each; inflected forms stay with the first.
+- In `fa` and `ur`, words that share a spelling and POS but not an etymology (`گل` _gol_ "flower", _gel_ "clay") have separate `lemmas` rows. Only their citation forms are listed for each; inflected forms stay with the first.
 
 ### 5.3 Binary FST Loading Strategy
+
 1. **Zero-Copy Index (`fst` crate)**: `surface.fst`, `stems.fst`, and `charsplit.fst` are opened with `memmap2::Mmap` and wrapped in `fst::Map<Mmap>`. Lookups take `< 5 µs` with zero heap allocation and OS-managed page caching.
 2. **Transducer Abstraction (`TransducerBackend` trait)**:
    ```rust
@@ -555,7 +648,9 @@ CREATE INDEX idx_mwe_head ON mwe_patterns(head_norm);
 When the user selects a word without specifying a language, `morph-core` determines candidate languages in `< 0.2 ms`:
 
 ### 6.1 Stage 1: Unicode Script Segmentation
+
 Scan codepoints of `query_surface` (ignoring punctuation and whitespace):
+
 - **Latin (`U+0041..U+024F`)**: Candidate set `{de, en}`.
   - Disambiguation signals:
     - German-exclusive characters (`ä ö ü ß Ä Ö Ü`) → `+0.80` to `de`.
@@ -564,19 +659,21 @@ Scan codepoints of `query_surface` (ignoring punctuation and whitespace):
 - **Arabic Script (`U+0600..U+06FF`, `U+0750..U+077F`, `U+FB50..U+FDFF`, `U+FE70..U+FEFF`)**: Candidate set `{ar, fa, ur}`.
 
 ### 6.2 Stage 2: Arabic vs. Persian vs. Urdu Disambiguation
+
 Because Arabic, Persian, and Urdu share thousands of loanwords (e.g., `کتاب`, `سلام`, `علم`, `مدرسه`), disambiguation uses a deterministic weighted scoring model:
 
-| Signal | Arabic (`ar`) | Persian (`fa`) | Urdu (`ur`) |
-| :--- | :---: | :---: | :---: |
-| Urdu-exclusive codepoints: `ٹ ڈ ڑ ں ے ہ ھ ۂ ۓ` (`U+0679, 0688, 0691, 06BA, 06D2, 06C1, 06BE, 06C2, 06D3`) | `0.0` (eliminated) | `0.0` (eliminated) | `+1.00` |
-| Perso-Urdu codepoints: `پ چ ژ گ` (`U+067E, 0686, 0698, 06AF`) | `0.0` (eliminated) | `+0.50` | `+0.50` |
-| Persian-standard `ک` (`U+06A9`) or `ی` (`U+06CC`) | `-0.30` | `+0.35` | `+0.35` |
-| Arabic-standard `ك` (`U+0643`), `ي` (`U+064A`), `ة` (`U+0629`), `أ/إ/آ` with tanwin/tashkil | `+0.45` | `-0.15` | `-0.20` |
-| `ZWNJ` (`U+200C`) present in token or context | `-0.20` | `+0.60` | `+0.10` |
-| Arabic definite article `الـ` at token start | `+0.35` | `+0.05` | `+0.05` |
-| **Context Window Voting** (up to ±5 tokens around selection) | Score all context tokens with the table above + function-word sets (`في، من، على، هذا` vs `است، در، به، را، که` vs `ہے، میں، کا، کی، کے، نے، سے`) | | |
+| Signal                                                                                                    |                                                                   Arabic (`ar`)                                                                   |   Persian (`fa`)   | Urdu (`ur`) |
+| :-------------------------------------------------------------------------------------------------------- | :-----------------------------------------------------------------------------------------------------------------------------------------------: | :----------------: | :---------: |
+| Urdu-exclusive codepoints: `ٹ ڈ ڑ ں ے ہ ھ ۂ ۓ` (`U+0679, 0688, 0691, 06BA, 06D2, 06C1, 06BE, 06C2, 06D3`) |                                                                `0.0` (eliminated)                                                                 | `0.0` (eliminated) |   `+1.00`   |
+| Perso-Urdu codepoints: `پ چ ژ گ` (`U+067E, 0686, 0698, 06AF`)                                             |                                                                `0.0` (eliminated)                                                                 |      `+0.50`       |   `+0.50`   |
+| Persian-standard `ک` (`U+06A9`) or `ی` (`U+06CC`)                                                         |                                                                      `-0.30`                                                                      |      `+0.35`       |   `+0.35`   |
+| Arabic-standard `ك` (`U+0643`), `ي` (`U+064A`), `ة` (`U+0629`), `أ/إ/آ` with tanwin/tashkil               |                                                                      `+0.45`                                                                      |      `-0.15`       |   `-0.20`   |
+| `ZWNJ` (`U+200C`) present in token or context                                                             |                                                                      `-0.20`                                                                      |      `+0.60`       |   `+0.10`   |
+| Arabic definite article `الـ` at token start                                                              |                                                                      `+0.35`                                                                      |      `+0.05`       |   `+0.05`   |
+| **Context Window Voting** (up to ±5 tokens around selection)                                              | Score all context tokens with the table above + function-word sets (`في، من، على، هذا` vs `است، در، به، را، که` vs `ہے، میں، کا، کی، کے، نے، سے`) |                    |             |
 
 ### 6.3 Multi-Language Ambiguity Fallback
+
 - If the top language score exceeds the runner-up by `>= 0.25`, `morph-core` runs only the top language (for speed).
 - If scores are within `0.25` (e.g., isolated single word `کتاب` with no context), `morph-core` analyzes the top-2 (or all 3) loaded candidate languages, interleaves parses by combined `language_prior * parse_score`, and tags each `CandidateParse` with its `language` so the UI displays a language badge (`AR` / `FA` / `UR`).
 - Users may also pin an explicit `language_hint: Option<Language>` to bypass auto-detection.
@@ -718,6 +815,7 @@ impl MorphEngine {
 ```
 
 ### 7.2 Swift & Kotlin Consumption
+
 - **Swift (macOS)**: `let engine = try MorphEngine(packsDir: packsURL.path)` → `let res = try engine.analyzeWithContext(surface: word, contextSentence: sentence, cursorUtf16Offset: offset, languageHint: nil, maxParses: 5)`. Called on a background `Task.detached` so the main UI thread never blocks (even though `< 5 ms`).
 - **Kotlin (Android)**: `val engine = MorphEngine(packsDir)` (singleton in `Application`) → `engine.analyze(surface = selectedText, languageHint = null, maxParses = 5u)` called on `Dispatchers.Default`.
 
@@ -725,12 +823,12 @@ impl MorphEngine {
 
 Interface wording lives once, in `morph-core/src/labels.rs`, so every shell says the same thing. UniFFI exports it as free functions:
 
-| Function | Example |
-| :--- | :--- |
-| `word_class(pos)` | `Noun` → "noun" |
-| `form_label(language, pos, tags)` | `N MASC SG` → "noun, masculine singular" |
-| `part_label(gloss)` | a long dictionary gloss → the short label under a word part |
-| `relation_label(relation)` | `nsubj` → "Subject of" (the shell appends the head word) |
+| Function                          | Example                                                     |
+| :-------------------------------- | :---------------------------------------------------------- |
+| `word_class(pos)`                 | `Noun` → "noun"                                             |
+| `form_label(language, pos, tags)` | `N MASC SG` → "noun, masculine singular"                    |
+| `part_label(gloss)`               | a long dictionary gloss → the short label under a word part |
+| `relation_label(relation)`        | `nsubj` → "Subject of" (the shell appends the head word)    |
 
 These are wording only. They never change a parse; raw codes stay available under "Source and codes".
 
@@ -739,6 +837,7 @@ These are wording only. They never change a parse; raw codes stay available unde
 ## 8. Native OS Capture & Popup UI Specification
 
 ### 8.1 macOS Shell (`apps/macos/`)
+
 - **Lifecycle**: Menu-bar-only app (`LSUIElement = true`, `NSStatusItem` with pack manager, hotkey config, and Accessibility permission status).
 - **Global Hotkey**: Default `⌘ + ⇧ + D` (configurable) registered via Carbon `RegisterEventHotKey` (requires no Input Monitoring permission).
 - **Text & Context Capture Pipeline (`AccessibilityCapture.swift`)**:
@@ -755,6 +854,7 @@ These are wording only. They never change a parse; raw codes stay available unde
   - "Show lookup details" (off by default) adds rank, score and lookup time under Source; they appear nowhere else.
 
 ### 8.2 Android Shell (`apps/android/`)
+
 - **Zero-Permission Entry Point (`ProcessTextActivity.kt`)**:
   - Registers `<intent-filter>` for `android.intent.action.PROCESS_TEXT` with `mimeType="text/plain"`.
   - Uses `@style/Theme.Poppy.Translucent` (`windowIsTranslucent = true`, no title bar) so the underlying app remains visible behind the scrim.
@@ -811,35 +911,36 @@ The outline replaced the arc band (2026-12-24). Arcs over wrapped lines crossed 
 
 ### 9.1 Linguistic Datasets
 
-| Language | Dataset / Resource | Role in ETL | Exact License | Distribution Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **German (`de`)** | **DEMorphy** (`DuyguA/DEMorphy` + `german-morph-dictionaries`) | Inflectional lexicon & morphological tags | Code: **MIT**; Dict data: **CC BY-SA 4.0** | Attribution + ShareAlike applies to compiled `de.pack` |
-| **German (`de`)** | **CharSplit** (`dtuggener/CharSplit`) | Compound splitting n-gram model | **MIT** | Permissive |
-| **German (`de`)** | **UniMorph `deu`** (`unimorph/deu`) | Standardized UniMorph 4.0 inflectional paradigms | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `de.pack` |
-| **German (`de`)** | **Kaikki.org / Wiktionary `de`** (`wiktextract`) | English glosses, lemmas, compound/separable verb metadata | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `de.pack` |
-| **German (`de`)** | **Universal Dependencies `German-GSD` r2.14** (`UniversalDependencies/UD_German-GSD`) | Dependency-syntax training/dev (word-only) for `syntax.bin` — train + frozen dev split | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `de.pack`; split SHA-256s pinned in `pack_meta.syntax` |
-| **German (`de`)** | **Universal Dependencies `German-HDT` r2.14** (`UniversalDependencies/UD_German-HDT`) | Additional dependency-syntax training data (4 train files, 153,035 sentences; dev/test not used) | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `de.pack`; file SHA-256s pinned in `pack_meta.syntax` |
-| **English (`en`)** | **UniMorph `eng`** (`unimorph/eng`) | Inflectional paradigms & irregulars | **CC BY-SA 3.0** | Attribution + ShareAlike applies to `en.pack` |
-| **English (`en`)** | **Kaikki.org / Wiktionary `en`** (`wiktextract`) | Glosses, lemmas, derivational affixes, etymology | **CC BY-SA 4.0** / **GFDL** | Attribution + ShareAlike applies to `en.pack` |
-| **English (`en`)** | **Universal Dependencies `English-EWT` r2.14** (`UniversalDependencies/UD_English-EWT`) | Trains and tests `syntax.bin`; its training words are never cut from the lexicon | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `en.pack`. **Other English treebanks (GUM, LinES, ParTUT) are non-commercial and must never be ingested** |
-| **Arabic (`ar`)** | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB) | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**) | **Strictly exclude LDC SAMA–backed `calima-msa-s31`** |
-| **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`) | **Measurement only** (`score_readings.py`); never compiled into a pack | **CC BY-SA 3.0** | Not distributed |
-| **Arabic (`ar`)** | **Ichkil v0.3.0** (`ichkil/ichkil` on Hugging Face, Maaouia BenHamed) | The weights in `vocalize.bin` | **MIT** | Approved by the maintainer 2027-01-01. Trained by its author on Tashkeela, Shamela, Hadith, Wikipedia and other vowelled texts, some made by machine; Poppy distributes only the weights |
-| **Arabic (`ar`)** | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019); **WikiNews** (Darwish et al. 2017, copy in `abjadai/catt`) | **Measurement only** (`vocalize/score.py`); never compiled into a pack | Benchmark: **MIT**, Tashkeela corpus: **GPL-2.0**; `abjadai/catt`: **Apache-2.0** | Not distributed |
-| **Arabic (`ar`)** | **Extended Quranic Treebank** (pinned commit `e791af7`) | Trains and tests the Arabic `syntax.bin` | Repository: **MIT**, data **CC BY 4.0**; built on the **Quranic Arabic Corpus** (Kais Dukes): **GNU GPL** | Approved by the maintainer 2026-12-25. **Open question:** the corpus file says it may not be changed, so it is unclear whether the treebank's authors could relicense it. Only model weights and a filter of hashed word pairs are distributed |
-| **Arabic (`ar`)** | **Apertium `apertium-ara`** | Cross-check & fallback MSA morphological rules | **GPL-3.0** | Copyleft; isolated inside `ar.pack` data artifact |
-| **Arabic (`ar`)** | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`** | English glosses, broken plurals, UniMorph tags | **CC BY-SA 4.0** / **CC BY-SA 3.0** | Attribution + ShareAlike applies to `ar.pack` |
-| **Arabic (`ar`)** | **Maqāyīs al-Lugha** (Ibn Fāris, d. 1004), **al-Ṣiḥāḥ** (al-Jawharī, d. c. 1003), **Mufradāt Alfāẓ al-Qurʾān** (al-Rāghib al-Iṣfahānī, d. c. 1108), read from `wizsk/arabic_lexicons` (offline since December 2026; fetched from forks at the same commit, checked by SHA-256) | Articles by root, shown as "Classical dictionaries" | Texts: **public domain**; digital copy: **GPL-3.0** | Approved by the maintainer 2026-12-24. Modern editors' notes are removed. **The same file also holds modern, copyrighted dictionaries (Hans Wehr, al-Muʿāṣira, al-Ghanī, al-Wasīṭ, "al-Muḥīṭ"): these must never be ingested**; `verify_pack.py` rejects any other title |
-| **Arabic (`ar`), downloads** | **44 dictionaries from the Shamela library** (`AuthenticIlm/Shamela4_Full_DB` at commit `07554be`; list in `data_pipeline/lexica/books.py`) | Optional dictionaries, §12.7; not part of `ar.pack` | Texts: **public domain**; dataset: **MIT** | Requested by the maintainer 2027-01-02. Only authors who died more than 70 years ago. Editors' footnotes are not used. **Modern works (al-Wasīṭ, Aḥmad Mukhtār ʿUmar, al-Barakatī, the Arabic translation of Dozy) need written permission of the rights holder** |
-| **Arabic (`ar`), downloads** | **Salmoné**, *An Advanced Learner's Arabic-English Dictionary* (1889), Perseus text in `alpheios-project/sal` | Optional dictionary, §12.7 | **CC BY-SA 3.0 US** | Downloaded from its source |
-| **Persian (`fa`)** | **Hazm** (`roshan-research/hazm`) | Persian verb/noun lexicons & ZWNJ normalization lists | **MIT** | Permissive |
-| **Persian (`fa`)** | **Apertium `apertium-pes`** | Persian inflectional/clitic FST | **GPL-3.0** | Copyleft; isolated inside `fa.pack` |
-| **Persian (`fa`)** | **UniMorph `fas`** + **Kaikki.org `fa`** | UniMorph tags, English glosses, light verb MWEs | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack` |
-| **Persian (`fa`)** | **Universal Dependencies `Persian-PerDT` r2.14** (`UniversalDependencies/UD_Persian-PerDT`) | Trains and tests `syntax.bin` | **CC BY-SA 4.0** | Attribution + ShareAlike applies to `fa.pack`. `Persian-Seraji` labels links differently and is not mixed in |
-| **Urdu (`ur`)** | **Apertium `apertium-urd`** | Urdu direct/oblique/verb FST | **GPL-3.0** | Copyleft; isolated inside `ur.pack` |
-| **Urdu (`ur`)** | **UniMorph `urd`** + **Kaikki.org `ur`** | UniMorph tags, English glosses, ezafe/compound entries | **CC BY-SA 3.0** / **CC BY-SA 4.0** | Attribution + ShareAlike applies to `ur.pack` |
+| Language                         | Dataset / Resource                                                                                                                                                                                                                                                             | Role in ETL                                                                                      | Exact License                                                                                             | Distribution Notes                                                                                                                                                                                                                                                       |
+| :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **German (`de`)**                | **DEMorphy** (`DuyguA/DEMorphy` + `german-morph-dictionaries`)                                                                                                                                                                                                                 | Inflectional lexicon & morphological tags                                                        | Code: **MIT**; Dict data: **CC BY-SA 4.0**                                                                | Attribution + ShareAlike applies to compiled `de.pack`                                                                                                                                                                                                                   |
+| **German (`de`)**                | **CharSplit** (`dtuggener/CharSplit`)                                                                                                                                                                                                                                          | Compound splitting n-gram model                                                                  | **MIT**                                                                                                   | Permissive                                                                                                                                                                                                                                                               |
+| **German (`de`)**                | **UniMorph `deu`** (`unimorph/deu`)                                                                                                                                                                                                                                            | Standardized UniMorph 4.0 inflectional paradigms                                                 | **CC BY-SA 3.0**                                                                                          | Attribution + ShareAlike applies to `de.pack`                                                                                                                                                                                                                            |
+| **German (`de`)**                | **Kaikki.org / Wiktionary `de`** (`wiktextract`)                                                                                                                                                                                                                               | English glosses, lemmas, compound/separable verb metadata                                        | **CC BY-SA 4.0** / **GFDL**                                                                               | Attribution + ShareAlike applies to `de.pack`                                                                                                                                                                                                                            |
+| **German (`de`)**                | **Universal Dependencies `German-GSD` r2.14** (`UniversalDependencies/UD_German-GSD`)                                                                                                                                                                                          | Dependency-syntax training/dev (word-only) for `syntax.bin` — train + frozen dev split           | **CC BY-SA 4.0**                                                                                          | Attribution + ShareAlike applies to `de.pack`; split SHA-256s pinned in `pack_meta.syntax`                                                                                                                                                                               |
+| **German (`de`)**                | **Universal Dependencies `German-HDT` r2.14** (`UniversalDependencies/UD_German-HDT`)                                                                                                                                                                                          | Additional dependency-syntax training data (4 train files, 153,035 sentences; dev/test not used) | **CC BY-SA 4.0**                                                                                          | Attribution + ShareAlike applies to `de.pack`; file SHA-256s pinned in `pack_meta.syntax`                                                                                                                                                                                |
+| **English (`en`)**               | **UniMorph `eng`** (`unimorph/eng`)                                                                                                                                                                                                                                            | Inflectional paradigms & irregulars                                                              | **CC BY-SA 3.0**                                                                                          | Attribution + ShareAlike applies to `en.pack`                                                                                                                                                                                                                            |
+| **English (`en`)**               | **Kaikki.org / Wiktionary `en`** (`wiktextract`)                                                                                                                                                                                                                               | Glosses, lemmas, derivational affixes, etymology                                                 | **CC BY-SA 4.0** / **GFDL**                                                                               | Attribution + ShareAlike applies to `en.pack`                                                                                                                                                                                                                            |
+| **English (`en`)**               | **Universal Dependencies `English-EWT` r2.14** (`UniversalDependencies/UD_English-EWT`)                                                                                                                                                                                        | Trains and tests `syntax.bin`; its training words are never cut from the lexicon                 | **CC BY-SA 4.0**                                                                                          | Attribution + ShareAlike applies to `en.pack`. **Other English treebanks (GUM, LinES, ParTUT) are non-commercial and must never be ingested**                                                                                                                            |
+| **Arabic (`ar`)**                | **CAMeL Morph MSA** (`CAMeL-Lab/camel_morph` open MSA DB)                                                                                                                                                                                                                      | 3-part prefix/stem/suffix lexicon, AB/BC/AC compatibility, roots, patterns                       | Code: **MIT**; Modern MSA DB: **CC BY 4.0** (legacy `r13`: **GPL-2.0**)                                   | **Strictly exclude LDC SAMA–backed `calima-msa-s31`**                                                                                                                                                                                                                    |
+| **Arabic (`ar`), German (`de`)** | **Universal Dependencies PUD r2.14** (`UD_Arabic-PUD`, `UD_German-PUD`)                                                                                                                                                                                                        | **Measurement only** (`score_readings.py`); never compiled into a pack                           | **CC BY-SA 3.0**                                                                                          | Not distributed                                                                                                                                                                                                                                                          |
+| **Arabic (`ar`)**                | **Ichkil v0.3.0** (`ichkil/ichkil` on Hugging Face, Maaouia BenHamed)                                                                                                                                                                                                          | The weights in `vocalize.bin`                                                                    | **MIT**                                                                                                   | Approved by the maintainer 2027-01-01. Trained by its author on Tashkeela, Shamela, Hadith, Wikipedia and other vowelled texts, some made by machine; Poppy distributes only the weights                                                                                 |
+| **Arabic (`ar`)**                | **Tashkeela diacritization benchmark** (`AliOsm/arabic-text-diacritization`, Fadel et al. 2019); **WikiNews** (Darwish et al. 2017, copy in `abjadai/catt`)                                                                                                                    | **Measurement only** (`vocalize/score.py`); never compiled into a pack                           | Benchmark: **MIT**, Tashkeela corpus: **GPL-2.0**; `abjadai/catt`: **Apache-2.0**                         | Not distributed                                                                                                                                                                                                                                                          |
+| **Arabic (`ar`)**                | **Extended Quranic Treebank** (pinned commit `e791af7`)                                                                                                                                                                                                                        | Trains and tests the Arabic `syntax.bin`                                                         | Repository: **MIT**, data **CC BY 4.0**; built on the **Quranic Arabic Corpus** (Kais Dukes): **GNU GPL** | Approved by the maintainer 2026-12-25. **Open question:** the corpus file says it may not be changed, so it is unclear whether the treebank's authors could relicense it. Only model weights and a filter of hashed word pairs are distributed                           |
+| **Arabic (`ar`)**                | **Apertium `apertium-ara`**                                                                                                                                                                                                                                                    | Cross-check & fallback MSA morphological rules                                                   | **GPL-3.0**                                                                                               | Copyleft; isolated inside `ar.pack` data artifact                                                                                                                                                                                                                        |
+| **Arabic (`ar`)**                | **Kaikki.org / Wiktionary `ar`** + **UniMorph `ara`**                                                                                                                                                                                                                          | English glosses, broken plurals, UniMorph tags                                                   | **CC BY-SA 4.0** / **CC BY-SA 3.0**                                                                       | Attribution + ShareAlike applies to `ar.pack`                                                                                                                                                                                                                            |
+| **Arabic (`ar`)**                | **Maqāyīs al-Lugha** (Ibn Fāris, d. 1004), **al-Ṣiḥāḥ** (al-Jawharī, d. c. 1003), **Mufradāt Alfāẓ al-Qurʾān** (al-Rāghib al-Iṣfahānī, d. c. 1108), read from `wizsk/arabic_lexicons` (offline since December 2026; fetched from forks at the same commit, checked by SHA-256) | Articles by root, shown as "Classical dictionaries"                                              | Texts: **public domain**; digital copy: **GPL-3.0**                                                       | Approved by the maintainer 2026-12-24. Modern editors' notes are removed. **The same file also holds modern, copyrighted dictionaries (Hans Wehr, al-Muʿāṣira, al-Ghanī, al-Wasīṭ, "al-Muḥīṭ"): these must never be ingested**; `verify_pack.py` rejects any other title |
+| **Arabic (`ar`), downloads**     | **44 dictionaries from the Shamela library** (`AuthenticIlm/Shamela4_Full_DB` at commit `07554be`; list in `data_pipeline/lexica/books.py`)                                                                                                                                    | Optional dictionaries, §12.7; not part of `ar.pack`                                              | Texts: **public domain**; dataset: **MIT**                                                                | Requested by the maintainer 2027-01-02. Only authors who died more than 70 years ago. Editors' footnotes are not used. **Modern works (al-Wasīṭ, Aḥmad Mukhtār ʿUmar, al-Barakatī, the Arabic translation of Dozy) need written permission of the rights holder**        |
+| **Arabic (`ar`), downloads**     | **Salmoné**, _An Advanced Learner's Arabic-English Dictionary_ (1889), Perseus text in `alpheios-project/sal`                                                                                                                                                                  | Optional dictionary, §12.7                                                                       | **CC BY-SA 3.0 US**                                                                                       | Downloaded from its source                                                                                                                                                                                                                                               |
+| **Persian (`fa`)**               | **Hazm** (`roshan-research/hazm`)                                                                                                                                                                                                                                              | Persian verb/noun lexicons & ZWNJ normalization lists                                            | **MIT**                                                                                                   | Permissive                                                                                                                                                                                                                                                               |
+| **Persian (`fa`)**               | **Apertium `apertium-pes`**                                                                                                                                                                                                                                                    | Persian inflectional/clitic FST                                                                  | **GPL-3.0**                                                                                               | Copyleft; isolated inside `fa.pack`                                                                                                                                                                                                                                      |
+| **Persian (`fa`)**               | **UniMorph `fas`** + **Kaikki.org `fa`**                                                                                                                                                                                                                                       | UniMorph tags, English glosses, light verb MWEs                                                  | **CC BY-SA 3.0** / **CC BY-SA 4.0**                                                                       | Attribution + ShareAlike applies to `fa.pack`                                                                                                                                                                                                                            |
+| **Persian (`fa`)**               | **Universal Dependencies `Persian-PerDT` r2.14** (`UniversalDependencies/UD_Persian-PerDT`)                                                                                                                                                                                    | Trains and tests `syntax.bin`                                                                    | **CC BY-SA 4.0**                                                                                          | Attribution + ShareAlike applies to `fa.pack`. `Persian-Seraji` labels links differently and is not mixed in                                                                                                                                                             |
+| **Urdu (`ur`)**                  | **Apertium `apertium-urd`**                                                                                                                                                                                                                                                    | Urdu direct/oblique/verb FST                                                                     | **GPL-3.0**                                                                                               | Copyleft; isolated inside `ur.pack`                                                                                                                                                                                                                                      |
+| **Urdu (`ur`)**                  | **UniMorph `urd`** + **Kaikki.org `ur`**                                                                                                                                                                                                                                       | UniMorph tags, English glosses, ezafe/compound entries                                           | **CC BY-SA 3.0** / **CC BY-SA 4.0**                                                                       | Attribution + ShareAlike applies to `ur.pack`                                                                                                                                                                                                                            |
 
 ### 9.2 Core Software Libraries
+
 - **Poppy itself** (`crates/`, `data_pipeline/`, `apps/`, `scripts/`): **GPL-3.0-or-later** since 0.4.0; earlier releases were MIT OR Apache-2.0. Rationale: the packs already contain GPL-3.0 and CC BY-SA data, so copyleft code gives readers of the whole app one consistent promise, that every version stays free. CC BY-SA 4.0 may be adapted into GPL-3.0 works, and all libraries below are compatible with it. The packs stay separate files under their own licences.
 - **Rust Crates**: `uniffi` (MPL-2.0), `rusqlite` with `bundled` SQLite (MIT / Public Domain), `fst` (Unlicense / MIT), `memmap2` (MIT / Apache-2.0), `rustfst` (Apache-2.0 / MIT), `unicode-normalization` (MIT / Apache-2.0), `serde` / `serde_json` (MIT / Apache-2.0), `criterion` (Apache-2.0 / MIT).
 
@@ -893,48 +994,48 @@ Little-endian; canonical source of truth is `data_pipeline/syntax/format.py` (mi
 
 `build_pack` injects the committed `syntax_meta.json` → `pack_meta["syntax"]` (JSON string) and copies `syntax.bin` into the pack dir. Keys:
 
-| Key | Meaning |
-| :--- | :--- |
-| `format` | `syntax.bin` format version (`1`) |
-| `language` | ISO-639-1 code (`de`) |
-| `uas_dev` | int8 model UAS on the frozen dev split with engine inputs (the gate value) |
-| `las_dev` | int8 model LAS (head and relation both right), same conditions |
-| `features` | `engine`: inputs came from the engine, not the treebank. `verify_pack` rejects anything else |
-| `uas_dev_fp32` | pre-quantization UAS (quantization-drop audit) |
-| `quantization` | `int8-symmetric` |
-| `dataset` | Human-readable training-data description |
-| `dataset_license` | `CC BY-SA 4.0` |
-| `train_split_sha256` | SHA-256 per train file (`gsd_train`, `hdt_train_a_1`, `hdt_train_a_2`, `hdt_train_b_1`, `hdt_train_b_2`) |
-| `dev_split_sha256` | SHA-256 of the frozen GSD dev file |
-| `tokens_cap` | `seq_len_cap` (128) |
-| `window` | arc candidate radius (15) |
-| `train_seed` | training RNG seed |
-| `n_params` | total parameter count of the model |
-| `reference` | reference sentence: `sentence` + per-token `{surface, upos, feats, head, relation}` — see [§10.6](#106-hard-gates) |
+| Key                  | Meaning                                                                                                            |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `format`             | `syntax.bin` format version (`1`)                                                                                  |
+| `language`           | ISO-639-1 code (`de`)                                                                                              |
+| `uas_dev`            | int8 model UAS on the frozen dev split with engine inputs (the gate value)                                         |
+| `las_dev`            | int8 model LAS (head and relation both right), same conditions                                                     |
+| `features`           | `engine`: inputs came from the engine, not the treebank. `verify_pack` rejects anything else                       |
+| `uas_dev_fp32`       | pre-quantization UAS (quantization-drop audit)                                                                     |
+| `quantization`       | `int8-symmetric`                                                                                                   |
+| `dataset`            | Human-readable training-data description                                                                           |
+| `dataset_license`    | `CC BY-SA 4.0`                                                                                                     |
+| `train_split_sha256` | SHA-256 per train file (`gsd_train`, `hdt_train_a_1`, `hdt_train_a_2`, `hdt_train_b_1`, `hdt_train_b_2`)           |
+| `dev_split_sha256`   | SHA-256 of the frozen GSD dev file                                                                                 |
+| `tokens_cap`         | `seq_len_cap` (128)                                                                                                |
+| `window`             | arc candidate radius (15)                                                                                          |
+| `train_seed`         | training RNG seed                                                                                                  |
+| `n_params`           | total parameter count of the model                                                                                 |
+| `reference`          | reference sentence: `sentence` + per-token `{surface, upos, feats, head, relation}` — see [§10.6](#106-hard-gates) |
 
 ### 10.6 Hard Gates
 
 Enforced twice: `data_pipeline/syntax/export.py` **refuses to emit** a violating `syntax.bin`, and `data_pipeline/common/verify_pack.py::verify_syntax_component` re-asserts every gate against the shipped component so a regressed rebuild fails the build (AGENTS.md §5).
 
-| Gate | Requirement | Where |
-| :--- | :--- | :--- |
-| **Dev UAS floor** | `de` ≥ 82.0, `en` ≥ 82.0, `ar` ≥ 85.0, `fa` ≥ 85.0 on the frozen dev split **with engine inputs** (`data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). `de` history: 92.0 (design), 85.0 (2026-12-22, on treebank inputs), 82.0 (maintainer-approved 2026-12-23, engine inputs). `en` was 94.0 in the design, a figure for treebank inputs that was never measured. The `en` and `fa` floors are maintainer-approved (2026-12-25). See §11 item 7. | export + verify |
-| **File size** | `syntax.bin` ≤ 1 MB (de ships ~750 KB) | export + verify |
-| **Quantization** | int8 dev-UAS drop vs fp32 ≤ 0.5 pt | export |
-| **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact | export (selection) + Rust unit test (re-run) + verify (structure) |
-| **Syntax latency** | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with links, without the vowels of §4.5) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails) | bench |
+| Gate                 | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Where                                                             |
+| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
+| **Dev UAS floor**    | `de` ≥ 82.0, `en` ≥ 82.0, `ar` ≥ 85.0, `fa` ≥ 85.0 on the frozen dev split **with engine inputs** (`data_pipeline/syntax/gates.py`, asserted from `pack_meta.syntax.uas_dev`). `de` history: 92.0 (design), 85.0 (2026-12-22, on treebank inputs), 82.0 (maintainer-approved 2026-12-23, engine inputs). `en` was 94.0 in the design, a figure for treebank inputs that was never measured. The `en` and `fa` floors are maintainer-approved (2026-12-25). See §11 item 7. | export + verify                                                   |
+| **File size**        | `syntax.bin` ≤ 1 MB (de ships ~750 KB)                                                                                                                                                                                                                                                                                                                                                                                                                                     | export + verify                                                   |
+| **Quantization**     | int8 dev-UAS drop vs fp32 ≤ 0.5 pt                                                                                                                                                                                                                                                                                                                                                                                                                                         | export                                                            |
+| **Reference vector** | the deterministic reference sentence (first frozen-dev sentence with 6–12 tokens, ≥ 4 distinct relations, all offset **and** relation logit margins ≥ 0.1) must parse to its recorded head/relation on the committed artifact                                                                                                                                                                                                                                              | export (selection) + Rust unit test (re-run) + verify (structure) |
+| **Syntax latency**   | 128-token sentence, syntax-only ≤ 5 ms (spec budget); `analyze_sentence` total (the longest verse, 128 tokens with links, without the vowels of §4.5) ≤ 10 ms as enforced by `scripts/check_latency.py` on `cargo bench -p morph-core` (CI guard: any bench case criterion upper estimate > 10 ms fails)                                                                                                                                                                   | bench                                                             |
 
 **Gate status (`de`, S1):** recorded here with the shipped artifact's measured numbers — see §11 item 7.
 
 **Doubtful links.** `confidence` is the softmax probability of the chosen head. Below 0.7 a link is `uncertain`. Measured through the app:
 
-| Test set | Links marked | Of these wrong | Share of all wrong links caught |
-| :--- | ---: | ---: | ---: |
-| `de` GSD test | 11.2 % | 55.4 % | 37 % |
-| `de` GSD dev | 10.4 % | 57.8 % | 38 % |
-| `ar` held-out chapters | 13.4 % | 51.6 % | 52 % |
-| `en` EWT test | 15.4 % | 52.9 % | 51 % |
-| `fa` PerDT test | 9.1 % | 54.4 % | 42 % |
+| Test set               | Links marked | Of these wrong | Share of all wrong links caught |
+| :--------------------- | -----------: | -------------: | ------------------------------: |
+| `de` GSD test          |       11.2 % |         55.4 % |                            37 % |
+| `de` GSD dev           |       10.4 % |         57.8 % |                            38 % |
+| `ar` held-out chapters |       13.4 % |         51.6 % |                            52 % |
+| `en` EWT test          |       15.4 % |         52.9 % |                            51 % |
+| `fa` PerDT test        |        9.1 % |         54.4 % |                            42 % |
 
 The notice "more than half of the links marked like this were wrong" depends on this; measure again after retraining. Most wrong `de` links are not marked, hence the general caution.
 
@@ -962,38 +1063,40 @@ The notice "more than half of the links marked like this were wrong" depends on 
 - **Measured** (int8, engine inputs): dev split `en` UAS **83.24** / LAS 78.98, `fa` UAS **86.77** / LAS 82.07. Through the full app path on the test split (`data_pipeline/syntax/score_links.py`) `en` 84.08 / 80.13 and `fa` 88.25 / 83.62; the app path leaves out 62 of 1,717 and 3 of 1,451 test sentences that Poppy splits differently, on top of the ones dropped above.
 
 ---
+
 ## 11. Design Decisions & Open Risks
 
 1. **CLE Urdu & LDC SAMA Arabic Exclusions (Licensing Risk)**
-   - *Decision*: **CLE Urdu lexical data** is restricted to academic/non-commercial use and charges distribution fees; **CAMeL `calima-msa-s31`** requires a paid LDC SAMA license. Both are **strictly excluded** from Poppy.
-   - *Mitigation*: Urdu relies on `apertium-urd` (GPL-3.0), UniMorph `urd` (CC BY-SA 3.0), and Kaikki.org Urdu Wiktionary (CC BY-SA 4.0). Arabic uses the open CC BY 4.0 / GPL-2.0 CAMeL Morph MSA databases supplemented by `apertium-ara` and Kaikki.org.
+   - _Decision_: **CLE Urdu lexical data** is restricted to academic/non-commercial use and charges distribution fees; **CAMeL `calima-msa-s31`** requires a paid LDC SAMA license. Both are **strictly excluded** from Poppy.
+   - _Mitigation_: Urdu relies on `apertium-urd` (GPL-3.0), UniMorph `urd` (CC BY-SA 3.0), and Kaikki.org Urdu Wiktionary (CC BY-SA 4.0). Arabic uses the open CC BY 4.0 / GPL-2.0 CAMeL Morph MSA databases supplemented by `apertium-ara` and Kaikki.org.
 2. **Copyleft / ShareAlike Data Isolation (GPL-3.0 & CC BY-SA)**
-   - *Risk*: Bundling GPL-3.0 (`apertium-*`) or CC BY-SA data directly into the compiled Rust binary could impose copyleft obligations on the application binaries.
-   - *Status*: Poppy itself is GPL-3.0-or-later (§9.2), so this no longer threatens its licence. The separation still keeps each dataset's terms and attribution clear.
-   - *Mitigation*: Compiled language packs (`packs/<lang>.pack/`) are **standalone data files** loaded dynamically at runtime via file path—never compiled into `morph-core` via `include_bytes!`. Each pack embeds its exact license list in `pack_meta` and is accompanied by a `LICENSE-<lang>.txt` attribution file.
+   - _Risk_: Bundling GPL-3.0 (`apertium-*`) or CC BY-SA data directly into the compiled Rust binary could impose copyleft obligations on the application binaries.
+   - _Status_: Poppy itself is GPL-3.0-or-later (§9.2), so this no longer threatens its licence. The separation still keeps each dataset's terms and attribution clear.
+   - _Mitigation_: Compiled language packs (`packs/<lang>.pack/`) are **standalone data files** loaded dynamically at runtime via file path—never compiled into `morph-core` via `include_bytes!`. Each pack embeds its exact license list in `pack_meta` and is accompanied by a `LICENSE-<lang>.txt` attribution file.
 3. **Rust FST Crate Trade-Offs (`fst` vs. `rustfst` vs. `divvun/hfst-rs` vs. `libhfst`)**
-   - *Trade-off*:
+   - _Trade-off_:
      - C++ `libhfst` FFI is **rejected** due to heavy C++/ICU cross-compilation across macOS universal `.xcframework` and Android NDK ABIs.
      - BurntSushi `fst` is ultra-fast (`mmap`, `< 5 µs`) but is an acceptor/map (`&str -> u64`), not a string-to-string morphological transducer.
      - `rustfst` is mature pure Rust and handles full weighted OpenFST transduction, but loads transducers into heap RAM (higher memory usage than mmap).
      - `divvun/hfst-rs` reads memory-mapped `.hfstol`/`.thfst` in pure Rust with low RAM, but has a smaller ecosystem.
-   - *Mitigation*: Use `fst` for all lexicon/stem/n-gram indices, a table-driven Rust analyzer for Arabic (fastest & smallest), and hide Apertium FST execution behind a `TransducerBackend` trait so we can start with `rustfst` and swap to `divvun/hfst-rs` if RSS exceeds `25 MB` per pack on Android.
+   - _Mitigation_: Use `fst` for all lexicon/stem/n-gram indices, a table-driven Rust analyzer for Arabic (fastest & smallest), and hide Apertium FST execution behind a `TransducerBackend` trait so we can start with `rustfst` and swap to `divvun/hfst-rs` if RSS exceeds `25 MB` per pack on Android.
 4. **Dataset Download Stability & Reproducibility**
-   - *Risk*: Kaikki.org dumps and GitHub raw URLs change frequently; large Wiktionary dumps (`en` is multi-GB raw) take time to download and filter.
-   - *Mitigation*: `data_pipeline/common/download.py` pins exact commit hashes/release dates, caches downloads locally under `data_pipeline/.cache/`, verifies SHA-256 checksums, and streams Kaikki JSONL line-by-line without loading full dumps into RAM.
+   - _Risk_: Kaikki.org dumps and GitHub raw URLs change frequently; large Wiktionary dumps (`en` is multi-GB raw) take time to download and filter.
+   - _Mitigation_: `data_pipeline/common/download.py` pins exact commit hashes/release dates, caches downloads locally under `data_pipeline/.cache/`, verifies SHA-256 checksums, and streams Kaikki JSONL line-by-line without loading full dumps into RAM.
 5. **Urdu Nastaliq Space-Omission Ambiguity**
-   - *Risk*: Aggressively splitting concatenated Urdu words at non-joining characters can produce false-positive splits for valid single words.
-   - *Mitigation*: Space-omission splitting runs **only** as a lower-priority fallback when exact/inflected lookup fails (or with a strict penalty score), and requires the right-hand segment to belong to a curated closed class of Urdu postpositions/auxiliaries or verified high-frequency stems.
+   - _Risk_: Aggressively splitting concatenated Urdu words at non-joining characters can produce false-positive splits for valid single words.
+   - _Mitigation_: Space-omission splitting runs **only** as a lower-priority fallback when exact/inflected lookup fails (or with a strict penalty score), and requires the right-hand segment to belong to a curated closed class of Urdu postpositions/auxiliaries or verified high-frequency stems.
 6. **macOS Accessibility Permissions & Non-Standard Text Views**
-   - *Risk*: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
-   - *Mitigation*: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
+   - _Risk_: Users must manually grant macOS Accessibility permission for `AXUIElement`, and some apps (Electron/Chromium PDF viewers, games, terminal emulators) do not expose `kAXSelectedTextAttribute` or `kAXBoundsForRangeParameterizedAttribute`.
+   - _Mitigation_: Graceful `NSPasteboard` `⌘C` fallback (with full clipboard save/restore) and cursor-position fallback (`NSEvent.mouseLocation`), plus explicit bypass on `kAXSecureTextFieldSubrole` password fields.
 7. **Syntactic Analysis: accuracy of the `de` parser**
-   - *Risk*: readers may trust or cite arcs that are wrong. About one link in six is.
-   - *Measured* (int8, engine inputs, frozen GSD dev): UAS 83.31, LAS 77.05. Through the full app path, GSD test: 83.02 / 75.55 (83.07 / 75.26 in 0.3.0, before 0.3.1 aligned the possessive labels; 82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
-   - *Decision*: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
-   - *Mitigation*: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.
+   - _Risk_: readers may trust or cite arcs that are wrong. About one link in six is.
+   - _Measured_ (int8, engine inputs, frozen GSD dev): UAS 83.31, LAS 77.05. Through the full app path, GSD test: 83.02 / 75.55 (83.07 / 75.26 in 0.3.0, before 0.3.1 aligned the possessive labels; 82.37 / 74.60 before 0.3.0, when Rust cut character n-grams by bytes and so missed words with umlauts). The app path skips 129 of 799 dev and 171 of 966 test sentences that Poppy tokenizes or splits differently from the treebank.
+   - _Decision_: the `de` floor is 82.0 (maintainer-approved, 2026-12-23). The earlier 85.0 floor was met only on hand-corrected inputs the app never has.
+   - _Mitigation_: a permanent caution line under the arcs (§8.4); accuracy, inputs, dataset hashes, seed and reference vector pinned in `pack_meta.syntax`. New languages must be scored with engine inputs before release.
 
 ---
+
 ## 12. Extended Arabic & Native-Shell Capabilities (v0.5.0)
 
 1. **Language Scope (`de`, `ar`, `fa`)**
@@ -1005,7 +1108,7 @@ The notice "more than half of the links marked like this were wrong" depends on 
    - Pure-Rust preprocessing, consensus voting, MSA grammar/pausal/linking fusion, Tiny-Voca phonemizer, and 24 kHz WAV renderer live in `crates/morph-core/src/bayan.rs` and are exported via `morph-uniffi`.
    - Native shells run the full 4-ONNX ensemble (`catt_eo.onnx`, `catt_ed_encoder.onnx`, `catt_ed_decoder.onnx`, `rawi_ensemble.onnx` + `rawi_vocab.json`, `tiny-voca.onnx`, ~212 MB downloaded on demand with SHA-256 verification) using ONNX Runtime (`libonnxruntime.dylib` on macOS, `onnxruntime-android` on Android).
 4. **Neuro-Symbolic Arabic DP Syntactic Ambiguity Resolution (`arXiv:2610.02529`)**
-   - Symbolic generative DP candidate generator (`Merge` / `Agree` / Minimalist Feature Sharing) in `crates/morph-core/src/syntax/arabic_dp.rs` detects `ConstructState` (*iḍāfa*), `CoordinatedDp`, and `VpNpAttachment` ambiguities and produces exact WordPiece input tensors (`encode_arabert_dp`).
+   - Symbolic generative DP candidate generator (`Merge` / `Agree` / Minimalist Feature Sharing) in `crates/morph-core/src/syntax/arabic_dp.rs` detects `ConstructState` (_iḍāfa_), `CoordinatedDp`, and `VpNpAttachment` ambiguities and produces exact WordPiece input tensors (`encode_arabert_dp`).
    - Native shells score candidates with the fine-tuned int8 quantized `aubmindlab/bert-base-arabertv02` ONNX model (`arabert_dp_int8.onnx`, ~130 MB, trained exclusively on commercial-friendly open corpora: Shormani et al. CC BY 4.0, `UD_Arabic-PUD` CC BY-SA 3.0, and Extended Quranic Treebank MIT/CC BY 4.0/GPL — excluding `UD_Arabic-PADT`), with symbolic-prior fallback when the model is not yet downloaded. The result only improves the sentence links; the apps do not list the ambiguities (maintainer choice, 2027-01-01).
 5. **Context-Aware Word Meaning — On-Device & BYOK (Shell-Only)**
    - **On-Device (`multilingual-e5-small` int8 ONNX, ~129 MB, MIT):** Bi-encoder word-sense disambiguation (`OnDeviceMeaningService`) embeds the marked sentence (`"query: ..."`) against Poppy's own offline `morph-core` candidate parses/glosses (`"passage: ..."`) using ONNX Runtime, ranking senses with L2-normalized cosine similarity + temperature softmax (`T = 0.05`) across `ar`, `de`, and `fa` with zero hallucination.
@@ -1015,7 +1118,7 @@ The notice "more than half of the links marked like this were wrong" depends on 
    - **Android:** Google ML Kit On-Device Translation (`com.google.mlkit:translate`) for `ar`, `de`, and `fa` → `en`.
 7. **Dictionary Downloads (macOS)**
    - `crates/morph-core/src/dictionaries/catalogue.json` lists 48 dictionaries with pinned SHA-512 checksums: Lane, Salmoné and FreeDict from their sources, and 44 classical Arabic works built by `data_pipeline/lexica/` and published as files of the GitHub release `dictionaries-1`.
-   - Most classical dictionaries are arranged by root, so the lookup falls back from the word to its root. `segment.py` splits their running text into entries. Checked against the headword lists of arabiclexicon.hawramani.com, it finds 99.5 % of the roots in *Asās al-Balāgha*, 98.8 % in *al-Nihāya*, 97.4 % in *Tāj al-ʿArūs*, 96.8 % in *Lisān al-ʿArab* and 90.5 % in *al-Muḥkam*. Dictionaries of technical terms are less complete (about 80 %).
+   - Most classical dictionaries are arranged by root, so the lookup falls back from the word to its root. `segment.py` splits their running text into entries. Checked against the headword lists of arabiclexicon.hawramani.com, it finds 99.5 % of the roots in _Asās al-Balāgha_, 98.8 % in _al-Nihāya_, 97.4 % in _Tāj al-ʿArūs_, 96.8 % in _Lisān al-ʿArab_ and 90.5 % in _al-Muḥkam_. Dictionaries of technical terms are less complete (about 80 %).
    - **Choosing** (maintainer request, 2027-01-02): Settings lists the installed dictionaries by language with a tick for each, and All and None. Unticked ones stay installed but are not searched.
    - **Typography** (maintainer choice, 2027-01-02): Arabic in entries is always set in Amiri, also when sentences use Tashkeel Kitab, because these texts bring their own vowels. Arabic paragraphs run from the right and carry no numbers of ours. Long articles open with their first 2,500 letters and "Show the rest".
    - Not offered: Steingass and Platts (Chicago's texts are CC BY-NC-ND; the Alpheios copy of Steingass states no licence), Hans Wehr (in copyright), and Freytag, Kazimirski, Hava, Wahrmund and the French Dozy (no clean digital text found).

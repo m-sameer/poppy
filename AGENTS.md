@@ -18,12 +18,12 @@ All coding agents (and human contributors) working in the **Poppy** repository M
 
 ## 2. Strict Layer Decoupling
 
-| Layer | Directory | Allowed Dependencies | Strictly Forbidden |
-| :--- | :--- | :--- | :--- |
-| **Python ETL** | `data_pipeline/` | Python 3.11+, SQLite, FST/HFST build tools, dataset downloaders | Importing or invoking Swift/Kotlin; shipping Python inside macOS/Android apps |
-| **Rust Core** | `crates/morph-core/` | Pure Rust crates + bundled SQLite + mmap FSTs | Network I/O, Python FFI, AppKit/UIKit/Android JNI calls, `include_bytes!` of language pack data |
-| **UniFFI Bridge** | `crates/morph-uniffi/` | `morph-core`, `uniffi` | Business logic or morphological rules (thin API delegation only) |
-| **Native Shells** | `apps/macos/`, `apps/android/` | OS UI/capture APIs + UniFFI-generated bindings | Any morphological parsing, regex stripping, stem lookup, or SQLite queries |
+| Layer             | Directory                      | Allowed Dependencies                                            | Strictly Forbidden                                                                              |
+| :---------------- | :----------------------------- | :-------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| **Python ETL**    | `data_pipeline/`               | Python 3.11+, SQLite, FST/HFST build tools, dataset downloaders | Importing or invoking Swift/Kotlin; shipping Python inside macOS/Android apps                   |
+| **Rust Core**     | `crates/morph-core/`           | Pure Rust crates + bundled SQLite + mmap FSTs                   | Network I/O, Python FFI, AppKit/UIKit/Android JNI calls, `include_bytes!` of language pack data |
+| **UniFFI Bridge** | `crates/morph-uniffi/`         | `morph-core`, `uniffi`                                          | Business logic or morphological rules (thin API delegation only)                                |
+| **Native Shells** | `apps/macos/`, `apps/android/` | OS UI/capture APIs + UniFFI-generated bindings                  | Any morphological parsing, regex stripping, stem lookup, or SQLite queries                      |
 
 - **Data-Code Separation for Licensing:** Never embed compiled language pack files (`packs/<lang>.pack/`) into Rust binaries via `include_bytes!`. Language packs MUST be loaded from disk at runtime to preserve copyleft/ShareAlike data isolation.
 

@@ -25,8 +25,7 @@ object BiDiFormatting {
         Language.DE -> LayoutDirection.Ltr
     }
 
-    fun isRtl(language: Language, surface: String? = null): Boolean =
-        layoutDirectionFor(language, surface) == LayoutDirection.Rtl
+    fun isRtl(language: Language, surface: String? = null): Boolean = layoutDirectionFor(language, surface) == LayoutDirection.Rtl
 
     /** Line height the script's font is drawn for (`SPEC.md §8.3`); less makes Nastaliq lines collide. */
     fun lineHeightMultiplierFor(language: Language, surface: String? = null): Float = when (language) {
@@ -54,6 +53,7 @@ object BiDiFormatting {
  */
 sealed class MorphemeChipSlot {
     data class Single(val morpheme: Morpheme) : MorphemeChipSlot()
+
     data class StackedRootPattern(
         val root: Morpheme,
         val pattern: Morpheme,

@@ -45,9 +45,7 @@ class AndroidAssetPackSource(
         return entries.toList()
     }
 
-    override fun openPackFile(packDirName: String, fileName: String): InputStream {
-        return assetManager.open("$assetRoot/$packDirName/$fileName")
-    }
+    override fun openPackFile(packDirName: String, fileName: String): InputStream = assetManager.open("$assetRoot/$packDirName/$fileName")
 }
 
 /**
@@ -175,14 +173,14 @@ class PackStorageManager(
             } else if (isValidPackDir(stagingDir)) {
                 val packName = fallbackPackName?.takeIf { it.endsWith(".pack") }
                     ?: throw PackStorageException(
-                        "Flat pack archive requires a <lang>.pack name (e.g. de.pack)"
+                        "Flat pack archive requires a <lang>.pack name (e.g. de.pack)",
                     )
                 val dest = File(packsRootDir, packName)
                 replaceDirectoryAtomically(stagingDir, dest)
                 installedNames.add(packName)
             } else {
                 throw PackStorageException(
-                    "Archive does not contain a valid Poppy language pack (missing manifest.json or lexicon.db)"
+                    "Archive does not contain a valid Poppy language pack (missing manifest.json or lexicon.db)",
                 )
             }
 
@@ -275,6 +273,7 @@ class PackStorageManager(
 
     private fun findPackDirectories(root: File): List<File> {
         val result = mutableListOf<File>()
+
         fun visit(dir: File) {
             if (dir != root && dir.name.endsWith(".pack") && isValidPackDir(dir)) {
                 result.add(dir)
@@ -286,9 +285,7 @@ class PackStorageManager(
         return result.sortedBy { it.name }
     }
 
-    private fun isValidPackDir(dir: File): Boolean {
-        return File(dir, MANIFEST_FILE).isFile && File(dir, LEXICON_FILE).isFile
-    }
+    private fun isValidPackDir(dir: File): Boolean = File(dir, MANIFEST_FILE).isFile && File(dir, LEXICON_FILE).isFile
 
     companion object {
         const val MANIFEST_FILE = "manifest.json"

@@ -38,11 +38,24 @@ def main() -> int:
 
         def links(text: str) -> list[dict | None]:
             text = f" {text}"  # so that a sentence starting with dashes is not read as an option
-            command = [str(CLI), "sentence", "--packs", packs, "--lang", lang, "--max", "1", "--json", text]
+            command = [
+                str(CLI),
+                "sentence",
+                "--packs",
+                packs,
+                "--lang",
+                lang,
+                "--max",
+                "1",
+                "--json",
+                text,
+            ]
             run = subprocess.run(command, capture_output=True, text=True, check=True)
             answer = json.loads(run.stdout)
             # Links are counted from the start of each sentence, so a text Poppy splits is not scored.
-            return [t.get("syntax") for t in answer["tokens"]] if len(answer["sentences"]) == 1 else []
+            return (
+                [t.get("syntax") for t in answer["tokens"]] if len(answer["sentences"]) == 1 else []
+            )
 
         with ThreadPoolExecutor(8) as pool:
             answers = list(pool.map(links, [s.metadata["text"] for s in sentences]))

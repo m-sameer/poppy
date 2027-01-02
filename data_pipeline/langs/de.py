@@ -24,7 +24,7 @@ import re
 import shutil
 import zipfile
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from data_pipeline.common.download import (
@@ -356,7 +356,11 @@ def _segment_de_inflection(
         low_s = surface.lower()
         low_l = lemma.lower()
         for pref in SEPARABLE_PREFIXES:
-            if low_l.startswith(pref) and low_s.startswith(pref + "ge") and len(low_s) > len(pref) + 4:
+            if (
+                low_l.startswith(pref)
+                and low_s.startswith(pref + "ge")
+                and len(low_s) > len(pref) + 4
+            ):
                 rest = surface[len(pref) + 2 :]
                 if rest.endswith("en") and len(rest) > 3:
                     return [
@@ -495,7 +499,7 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     """Download datasets and compile packs/de.pack/."""
     pack_dir = packs_root / "de.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
-    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     downloaded: dict[str, DownloadedDataset] = {}
     for spec in DE_DATASETS:
@@ -576,7 +580,21 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             next_lemma_id += 1
             lemma_map[key] = (lid, gloss, gender)
             lemma_by_word.setdefault(word, []).append((lid, upos, gloss, gender))
-            lemma_batch.append((lid, word, None, upos, gloss, None, None, round(log_freq, 3), None, None, bits["kaikki-de"]))
+            lemma_batch.append(
+                (
+                    lid,
+                    word,
+                    None,
+                    upos,
+                    gloss,
+                    None,
+                    None,
+                    round(log_freq, 3),
+                    None,
+                    None,
+                    bits["kaikki-de"],
+                )
+            )
 
             # Record citation form itself in morph_forms (empty morphemes_json "[]" for trivial 1-stem form;
             # morph-core constructs the single Stem morpheme from lemma+gloss at query time)
@@ -678,7 +696,15 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
             tags = normalize_unimorph_tags(raw_tags)
             if not tags:
                 continue
-            target_upos = "NOUN" if "N" in tags else ("VERB" if "V" in tags or "V.PTCP" in tags else ("ADJ" if "ADJ" in tags else None))
+            target_upos = (
+                "NOUN"
+                if "N" in tags
+                else (
+                    "VERB"
+                    if "V" in tags or "V.PTCP" in tags
+                    else ("ADJ" if "ADJ" in tags else None)
+                )
+            )
 
             matched = None
             for cand in candidates:
@@ -713,7 +739,7 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     )
     word_of_lid: dict[int, str] = {}
     for word, cands in lemma_by_word.items():
-        for (lid, *_rest) in cands:
+        for lid, *_rest in cands:
             word_of_lid[lid] = word
     inflected_lids = {lid for (surface, lid) in best_form if surface != word_of_lid.get(lid)}
     uncovered_verb_lids = {
@@ -814,7 +840,15 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                 )
                 if not is_high_value:
                     continue
-                target_upos = "NOUN" if "N" in tag_set else ("VERB" if "V" in tag_set or "V.PTCP" in tag_set else ("ADJ" if "ADJ" in tag_set else None))
+                target_upos = (
+                    "NOUN"
+                    if "N" in tag_set
+                    else (
+                        "VERB"
+                        if "V" in tag_set or "V.PTCP" in tag_set
+                        else ("ADJ" if "ADJ" in tag_set else None)
+                    )
+                )
                 matched = None
                 for cand in candidates:
                     if target_upos is None or cand[1] == target_upos:
@@ -848,7 +882,9 @@ def build_de_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         )
         for (surface, lid), (tags_str, morph_json, prior, _rk) in best_form.items()
     ]
-    print(f"[de] Added {demorphy_added} supplementary DEMorphy forms (total morph_forms={len(form_batch)}).")
+    print(
+        f"[de] Added {demorphy_added} supplementary DEMorphy forms (total morph_forms={len(form_batch)})."
+    )
 
     conn.executemany(
         "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "

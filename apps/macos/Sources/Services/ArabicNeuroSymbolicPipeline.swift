@@ -13,7 +13,6 @@ public struct ArabicPipelineOutput: Sendable {
     public let dpResolutions: [ArabertDpResolution]
     public let usedCamelBert: Bool
     public let dpAppliedCount: Int
-
 }
 
 public final class ArabicNeuroSymbolicPipeline: Sendable {
@@ -71,9 +70,7 @@ public final class ArabicNeuroSymbolicPipeline: Sendable {
                 let t = Int(updatedTokens[i].span.utf16Start)
                 return t >= sStart && t < sEnd
             }
-            guard idxs.count >= 2 else { continue }
-
-            guard let raw = CamelBertSyntaxService.shared.scoreSentence(
+            guard idxs.count >= 2, let raw = CamelBertSyntaxService.shared.scoreSentence(
                 tokens: updatedTokens,
                 sentenceTokenIndices: idxs,
                 modelPath: cbModel,
@@ -587,22 +584,22 @@ private struct SymbolicProfile {
 
     init(_ token: TokenAnalysis) {
         let top = token.parses.prefix(3)
-        self.canBeNoun = top.contains { $0.pos == .noun || $0.pos == .propn }
-        self.isLikelyAdj = token.parses.first?.pos == .adj || (top.contains { $0.pos == .adj } && !top.contains { $0.pos == .verb })
-        self.isPrep = token.parses.first?.pos == .adp
-        self.isDefinite = token.parses.first?.morphemes.contains(where: {
+        canBeNoun = top.contains { $0.pos == .noun || $0.pos == .propn }
+        isLikelyAdj = token.parses.first?.pos == .adj || (top.contains { $0.pos == .adj } && !top.contains { $0.pos == .verb })
+        isPrep = token.parses.first?.pos == .adp
+        isDefinite = token.parses.first?.morphemes.contains(where: {
             $0.morphemeType == .proclitic && ($0.surface == "ال" || $0.gloss.contains("DEF"))
         }) ?? false
         let tags = Set(top.flatMap(\.unimorphTags))
-        self.hasPronominalSuffix = tags.contains { $0.hasPrefix("PSS") }
+        hasPronominalSuffix = tags.contains { $0.hasPrefix("PSS") }
             || (token.parses.first?.morphemes.contains(where: {
                 $0.morphemeType == .enclitic || ($0.morphemeType == .suffix && $0.gloss.contains("POSS"))
             }) ?? false)
-        self.hasMasc = tags.contains("MASC")
-        self.hasFem = tags.contains("FEM")
-        self.hasSg = tags.contains("SG")
-        self.hasDu = tags.contains("DU")
-        self.hasPl = tags.contains("PL")
+        hasMasc = tags.contains("MASC")
+        hasFem = tags.contains("FEM")
+        hasSg = tags.contains("SG")
+        hasDu = tags.contains("DU")
+        hasPl = tags.contains("PL")
     }
 
     func phiAgrees(with adj: SymbolicProfile) -> Bool {

@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from data_pipeline.common.download import DatasetSpec, assert_allowed_dataset, download_dataset, sha256_file
+from data_pipeline.common.download import (
+    DatasetSpec,
+    assert_allowed_dataset,
+    download_dataset,
+    sha256_file,
+)
 from data_pipeline.common.fst_compile import compile_fst_map, validate_att_fst
 from data_pipeline.common.schema_sql import SCHEMA_VERSION, finalize_db, init_db, write_pack_meta
 from data_pipeline.common.verify_pack import verify_fst_header_footer, verify_pack
@@ -135,9 +140,27 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
                     "reference": {
                         "sentence": "a b c",
                         "tokens": [
-                            {"surface": "a", "upos": "NOUN", "feats": "", "head": 0, "relation": "root"},
-                            {"surface": "b", "upos": "ADJ", "feats": "", "head": 1, "relation": "amod"},
-                            {"surface": "c", "upos": "NOUN", "feats": "", "head": 1, "relation": "nsubj"},
+                            {
+                                "surface": "a",
+                                "upos": "NOUN",
+                                "feats": "",
+                                "head": 0,
+                                "relation": "root",
+                            },
+                            {
+                                "surface": "b",
+                                "upos": "ADJ",
+                                "feats": "",
+                                "head": 1,
+                                "relation": "amod",
+                            },
+                            {
+                                "surface": "c",
+                                "upos": "NOUN",
+                                "feats": "",
+                                "head": 1,
+                                "relation": "nsubj",
+                            },
                         ],
                     },
                 }
@@ -156,8 +179,14 @@ def test_verify_pack_detects_tampering_and_prohibited_meta(tmp_path: Path):
     from data_pipeline.syntax import format as sfmt
 
     arch = {
-        "seq_len_cap": 128, "window": 2, "hidden": 2, "emb_dim": 2,
-        "char_buckets": 8, "upos_dim": 3, "feats_dim": 2, "input_dim": 7,
+        "seq_len_cap": 128,
+        "window": 2,
+        "hidden": 2,
+        "emb_dim": 2,
+        "char_buckets": 8,
+        "upos_dim": 3,
+        "feats_dim": 2,
+        "input_dim": 7,
         "n_offsets": 5,
     }
     labels = ["root", "nsubj", "amod"]

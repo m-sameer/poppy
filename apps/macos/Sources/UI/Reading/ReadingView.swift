@@ -55,7 +55,7 @@ public struct ReadingView: View {
         _openArticle = openArticle
         self.showCodes = showCodes
         self.showDiagnostics = showDiagnostics
-        self.externalLeipzig = useLeipzigLabels
+        externalLeipzig = useLeipzigLabels
         self.classicalArticles = classicalArticles
         self.sarf = sarf
         self.dictionaryResults = dictionaryResults
@@ -346,11 +346,11 @@ public struct ReadingView: View {
 
 enum ReadingLayout {
     #if os(macOS)
-    static let margin: CGFloat = 18
-    static let target: CGFloat = 32
+        static let margin: CGFloat = 18
+        static let target: CGFloat = 32
     #else
-    static let margin: CGFloat = 20
-    static let target: CGFloat = 44
+        static let margin: CGFloat = 20
+        static let target: CGFloat = 44
     #endif
 }
 
@@ -589,24 +589,24 @@ struct SentenceWord: View {
             if doubtful { Text("?").readingFont(14, .bold) }
         }
         .environment(\.layoutDirection, BiDiFormatting.layoutDirection(for: language))
-            .foregroundColor(selected ? ReadingColor.onCurrent : uncertain ? ReadingColor.quiet : ReadingColor.text)
-            .accessibilityHint(uncertain ? ReadingRules.uncertainVowels : "")
-            .padding(.horizontal, 6)
-            .frame(minHeight: ReadingLayout.target)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? ReadingColor.current : .clear))
-            .overlay(alignment: .bottom) {
-                if let link {
-                    Underline()
-                        .stroke(
-                            ReadingColor.link,
-                            style: StrokeStyle(lineWidth: 2, dash: link == .dependent ? [2, 3] : [])
-                        )
-                        .frame(height: 2)
-                        .padding(.horizontal, 6)
-                        .padding(.bottom, 3)
-                }
+        .foregroundColor(selected ? ReadingColor.onCurrent : uncertain ? ReadingColor.quiet : ReadingColor.text)
+        .accessibilityHint(uncertain ? ReadingRules.uncertainVowels : "")
+        .padding(.horizontal, 6)
+        .frame(minHeight: ReadingLayout.target)
+        .background(RoundedRectangle(cornerRadius: 6).fill(selected ? ReadingColor.current : .clear))
+        .overlay(alignment: .bottom) {
+            if let link {
+                Underline()
+                    .stroke(
+                        ReadingColor.link,
+                        style: StrokeStyle(lineWidth: 2, dash: link == .dependent ? [2, 3] : [])
+                    )
+                    .frame(height: 2)
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 3)
             }
-            .contentShape(Rectangle())
+        }
+        .contentShape(Rectangle())
     }
 }
 

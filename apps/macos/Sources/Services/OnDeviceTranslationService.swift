@@ -1,7 +1,7 @@
 import Foundation
 import PoppyBridge
 #if canImport(Translation)
-import Translation
+    import Translation
 #endif
 
 public struct SentenceTranslationResult: Equatable, Sendable {
@@ -27,19 +27,19 @@ public final class OnDeviceTranslationService: @unchecked Sendable {
     private init() {}
 
     #if canImport(Translation)
-    @available(macOS 26.0, *)
-    private func cachedAppleSession(for language: Language) -> TranslationSession? {
-        lock.lock()
-        defer { lock.unlock() }
-        return cachedAppleSessions[language] as? TranslationSession
-    }
+        @available(macOS 26.0, *)
+        private func cachedAppleSession(for language: Language) -> TranslationSession? {
+            lock.lock()
+            defer { lock.unlock() }
+            return cachedAppleSessions[language] as? TranslationSession
+        }
 
-    @available(macOS 26.0, *)
-    private func storeAppleSession(_ session: TranslationSession, for language: Language) {
-        lock.lock()
-        defer { lock.unlock() }
-        cachedAppleSessions[language] = session
-    }
+        @available(macOS 26.0, *)
+        private func storeAppleSession(_ session: TranslationSession, for language: Language) {
+            lock.lock()
+            defer { lock.unlock() }
+            cachedAppleSessions[language] = session
+        }
     #endif
 
     public func translate(
@@ -54,28 +54,28 @@ public final class OnDeviceTranslationService: @unchecked Sendable {
 
         // 1. Try Apple Translation framework for German & Arabic on macOS 26+ (cached per language pair)
         #if canImport(Translation)
-        if #available(macOS 26.0, *), sourceLanguage == .de || sourceLanguage == .ar {
-            if let session = cachedAppleSession(for: sourceLanguage) {
-                let response = try await session.translate(trimmed)
-                return SentenceTranslationResult(
-                    text: response.targetText,
-                    engineLabel: "Apple On-Device Translation"
-                )
+            if #available(macOS 26.0, *), sourceLanguage == .de || sourceLanguage == .ar {
+                if let session = cachedAppleSession(for: sourceLanguage) {
+                    let response = try await session.translate(trimmed)
+                    return SentenceTranslationResult(
+                        text: response.targetText,
+                        engineLabel: "Apple On-Device Translation"
+                    )
+                }
+                let src = Locale.Language(identifier: sourceLanguage == .de ? "de" : "ar")
+                let dst = Locale.Language(identifier: "en")
+                let availability = LanguageAvailability()
+                let status = await availability.status(from: src, to: dst)
+                if status == .installed {
+                    let session = TranslationSession(installedSource: src, target: dst)
+                    storeAppleSession(session, for: sourceLanguage)
+                    let response = try await session.translate(trimmed)
+                    return SentenceTranslationResult(
+                        text: response.targetText,
+                        engineLabel: "Apple On-Device Translation"
+                    )
+                }
             }
-            let src = Locale.Language(identifier: sourceLanguage == .de ? "de" : "ar")
-            let dst = Locale.Language(identifier: "en")
-            let availability = LanguageAvailability()
-            let status = await availability.status(from: src, to: dst)
-            if status == .installed {
-                let session = TranslationSession(installedSource: src, target: dst)
-                storeAppleSession(session, for: sourceLanguage)
-                let response = try await session.translate(trimmed)
-                return SentenceTranslationResult(
-                    text: response.targetText,
-                    engineLabel: "Apple On-Device Translation"
-                )
-            }
-        }
         #endif
 
         // 2. Persian (`fa → en`) or offline fallback via quantized `Xenova/opus-mt-mul-en` ONNX

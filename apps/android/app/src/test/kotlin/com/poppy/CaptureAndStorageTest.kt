@@ -6,6 +6,11 @@ import com.poppy.capture.SelectionTrimmer
 import com.poppy.storage.BundledPackSource
 import com.poppy.storage.PackStorageException
 import com.poppy.storage.PackStorageManager
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,11 +18,6 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 class CaptureAndStorageTest {
     @get:Rule
@@ -72,10 +72,10 @@ class CaptureAndStorageTest {
         )
         val fakeSource = object : BundledPackSource {
             override fun listPackDirectories(): List<String> = filesMap.keys.toList()
-            override fun listPackFiles(packDirName: String): List<String> =
-                filesMap[packDirName]?.keys?.toList() ?: emptyList()
-            override fun openPackFile(packDirName: String, fileName: String): InputStream =
-                ByteArrayInputStream(filesMap.getValue(packDirName).getValue(fileName))
+
+            override fun listPackFiles(packDirName: String): List<String> = filesMap[packDirName]?.keys?.toList() ?: emptyList()
+
+            override fun openPackFile(packDirName: String, fileName: String): InputStream = ByteArrayInputStream(filesMap.getValue(packDirName).getValue(fileName))
         }
 
         val root = tempFolder.newFolder("packs")

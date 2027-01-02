@@ -19,10 +19,10 @@ Poppy should be the dictionary for the whole system, as Yomitan is for the brows
 
 ## Approaches considered
 
-| | Gain | Cost |
-| :--- | :--- | :--- |
-| Compile more dictionaries into the language packs | One download | Slower lookups, large phone downloads, no imports |
-| Convert dictionaries ourselves and host the results | Fastest to install | Hosting, and a release for every update |
+|                                                            | Gain                                                                | Cost                                                |
+| :--------------------------------------------------------- | :------------------------------------------------------------------ | :-------------------------------------------------- |
+| Compile more dictionaries into the language packs          | One download                                                        | Slower lookups, large phone downloads, no imports   |
+| Convert dictionaries ourselves and host the results        | Fastest to install                                                  | Hosting, and a release for every update             |
 | **One importer for downloads and personal files (chosen)** | One code path; originals come from their publishers, pinned by hash | The first import takes time (German: 450 MB of XML) |
 
 ## How it works
@@ -41,14 +41,14 @@ Reasons: an open wall of competing entries adds load without helping to pick a m
 
 ## First downloads
 
-| Dictionary | Licence | Notes |
-| :--- | :--- | :--- |
-| Lane, *An Arabic-English Lexicon* (1863), Perseus text with Alpheios corrections | CC BY-SA 3.0 US | By root; 38 files, 58 MB |
-| FreeDict Arabic-English 0.6.3 (Arabeyes) | GPL-2.0-or-later | 52,996 headwords |
-| FreeDict English-Arabic 0.6.3 | As in the file's header; check first | 87,424 headwords |
-| FreeDict German-English 1.9-fd1 (Ding) | GPL-3.0 and AGPL-3.0 | 517,534 headwords |
-| FreeDict English-German 1.9-fd1 (Ding) | As in the file's header; check first | 460,315 headwords |
-| Open English WordNet 2026 | CC BY 4.0 | English definitions |
+| Dictionary                                                                       | Licence                              | Notes                    |
+| :------------------------------------------------------------------------------- | :----------------------------------- | :----------------------- |
+| Lane, _An Arabic-English Lexicon_ (1863), Perseus text with Alpheios corrections | CC BY-SA 3.0 US                      | By root; 38 files, 58 MB |
+| FreeDict Arabic-English 0.6.3 (Arabeyes)                                         | GPL-2.0-or-later                     | 52,996 headwords         |
+| FreeDict English-Arabic 0.6.3                                                    | As in the file's header; check first | 87,424 headwords         |
+| FreeDict German-English 1.9-fd1 (Ding)                                           | GPL-3.0 and AGPL-3.0                 | 517,534 headwords        |
+| FreeDict English-German 1.9-fd1 (Ding)                                           | As in the file's header; check first | 460,315 headwords        |
+| Open English WordNet 2026                                                        | CC BY 4.0                            | English definitions      |
 
 **Persian and Urdu have none yet.** FreeDict has no dictionary for either. Chicago's digital Steingass and Platts link to CC BY-NC-ND 2.0, so Poppy must not offer them. Readers can import their own files.
 

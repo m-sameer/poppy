@@ -95,7 +95,16 @@ def comparable(lemma: str, lang: str) -> str:
 
 def analyze(words: list[str], lang: str, packs: str) -> list[dict]:
     run = subprocess.run(
-        ["target/release/morph-cli", "sentence", "--packs", packs, "--lang", lang, "--json", " ".join(words)],
+        [
+            "target/release/morph-cli",
+            "sentence",
+            "--packs",
+            packs,
+            "--lang",
+            lang,
+            "--json",
+            " ".join(words),
+        ],
         capture_output=True,
         text=True,
         check=True,
@@ -105,7 +114,9 @@ def analyze(words: list[str], lang: str, packs: str) -> list[dict]:
 
 def score(lang: str, path: str, half: int, packs: str = "packs") -> dict[str, float]:
     sentences = [s for i, s in enumerate(read_words(path)) if i % 2 == half]
-    surfaces = [[w[0].get("surface") or "".join(t["form"] for t in w) for w in s] for s in sentences]
+    surfaces = [
+        [w[0].get("surface") or "".join(t["form"] for t in w) for w in s] for s in sentences
+    ]
     count: Counter[str] = Counter()
     with ThreadPoolExecutor(8) as pool:
         answers = pool.map(lambda words: analyze(words, lang, packs), surfaces)
@@ -114,7 +125,12 @@ def score(lang: str, path: str, half: int, packs: str = "packs") -> dict[str, fl
             for word, surface in zip(sentence, words):
                 # Poppy may split differently from the treebank; realign on the written form.
                 hit = next(
-                    (k for k in range(at, min(at + 4, len(tokens))) if tokens[k]["surface"] == surface), None
+                    (
+                        k
+                        for k in range(at, min(at + 4, len(tokens)))
+                        if tokens[k]["surface"] == surface
+                    ),
+                    None,
                 )
                 if hit is not None:
                     at = hit + 1
@@ -128,7 +144,9 @@ def score(lang: str, path: str, half: int, packs: str = "packs") -> dict[str, fl
                     count["no_reading"] += 1
                     continue
                 top = parses[0]
-                pos = MERGED_POS.get(top["pos"], top["pos"]) == MERGED_POS.get(gold["pos"], gold["pos"])
+                pos = MERGED_POS.get(top["pos"], top["pos"]) == MERGED_POS.get(
+                    gold["pos"], gold["pos"]
+                )
                 lemma = comparable(top["lemma"], lang) == comparable(gold["lemma"], lang)
                 count["pos"] += pos
                 count["lemma"] += lemma

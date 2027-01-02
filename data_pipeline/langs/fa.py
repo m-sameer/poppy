@@ -17,7 +17,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from data_pipeline.common.download import (
@@ -152,7 +152,6 @@ LIGHT_VERBS = {
     "خوردن",
     "رفتن",
     "گذاشتن",
-    "یافتن",
     "فرمودن",
 }
 
@@ -161,17 +160,17 @@ def normalize_fa(text: str) -> str:
     """Normalize Arabic presentation forms to standard Persian (SPEC.md §4.3)."""
     text = DIACRITICS_RE.sub("", text)
     return (
-        text.replace("\u0643", "\u06A9")  # ك -> ک
-        .replace("\u064A", "\u06CC")  # ي -> ی
-        .replace("\u0649", "\u06CC")  # ى -> ی
-        .replace("\u06C0", "\u0647\u200C\u06CC")  # ۀ -> ه‌ی
+        text.replace("\u0643", "\u06a9")  # ك -> ک
+        .replace("\u064a", "\u06cc")  # ي -> ی
+        .replace("\u0649", "\u06cc")  # ى -> ی
+        .replace("\u06c0", "\u0647\u200c\u06cc")  # ۀ -> ه‌ی
         .replace("\u0629", "\u0647")  # ة -> ه
         .strip()
     )
 
 
 def strip_zwnj(text: str) -> str:
-    return text.replace("\u200C", "")
+    return text.replace("\u200c", "")
 
 
 def _clean_gloss(raw: str) -> str:
@@ -341,7 +340,9 @@ def _usually_past(path: Path) -> set[str]:
         for line in f:
             fields = line.split("\t")
             if len(fields) == 10 and fields[0].isdigit():
-                balance[normalize_fa(fields[1])] += 1 if fields[3] in ("VERB", "AUX") and fields[2] == fields[1] else -1
+                balance[normalize_fa(fields[1])] += (
+                    1 if fields[3] in ("VERB", "AUX") and fields[2] == fields[1] else -1
+                )
     return {word for word, count in balance.items() if count > 0}
 
 
@@ -349,7 +350,7 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
     """Download datasets and compile packs/fa.pack/."""
     pack_dir = packs_root / "fa.pack"
     pack_dir.mkdir(parents=True, exist_ok=True)
-    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    built_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     downloaded: dict[str, DownloadedDataset] = {}
     for spec in FA_DATASETS:
@@ -408,7 +409,9 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         next_lemma_id += 1
         unvoc = strip_zwnj(word)
         lemma_sources[lid] = source
-        lemma_batch.append((lid, word, unvoc, upos, gloss, None, None, log_freq, vocalized, translit))
+        lemma_batch.append(
+            (lid, word, unvoc, upos, gloss, None, None, log_freq, vocalized, translit)
+        )
         if is_homograph:
             homographs.append((word, upos, lid))
             return lid
@@ -537,7 +540,13 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
                     if mk not in seen_mwe:
                         seen_mwe.add(mk)
                         mwe_rows.append(
-                            (mk[0], lparts[1], f"{lparts[0]} {lparts[1]}", f"{lparts[0]} ({lparts[1]})", "VERB")
+                            (
+                                mk[0],
+                                lparts[1],
+                                f"{lparts[0]} {lparts[1]}",
+                                f"{lparts[0]} ({lparts[1]})",
+                                "VERB",
+                            )
                         )
                 continue
             if " " in surface or not FA_WORD_RE.match(surface):
@@ -577,7 +586,9 @@ def build_fa_pack(packs_root: Path, cache_dir: Path | None = None) -> Path:
         (surface, lid, tags_str, morph_json, prior, form_sources[(surface, lid, tags_str)])
         for (surface, lid, tags_str), (morph_json, prior) in best_form.items()
     ]
-    print(f"[fa] Inserting {len(form_batch)} morph_forms ({um_forms} UniMorph) and {len(mwe_rows)} MWEs ...")
+    print(
+        f"[fa] Inserting {len(form_batch)} morph_forms ({um_forms} UniMorph) and {len(mwe_rows)} MWEs ..."
+    )
     conn.executemany(
         "INSERT INTO morph_forms (surface_norm, lemma_id, unimorph_tags, morphemes_json, score_prior, source_mask) "
         "VALUES (?, ?, ?, ?, ?, ?)",

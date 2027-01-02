@@ -34,8 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,11 +90,14 @@ fun ReadingView(session: ReadingSession, showCodes: Boolean, modifier: Modifier 
     Column(modifier.fillMaxWidth()) {
         when (val state = session.state) {
             ReadingState.Empty -> Start(session)
+
             is ReadingState.Loading -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Message(BiDiFormatting.isolate(state.surface), "Looking it up…")
             }
+
             is ReadingState.Error -> Message(state.title, state.detail)
+
             is ReadingState.Loaded -> Loaded(session, state, showCodes)
         }
     }
@@ -532,7 +535,13 @@ private fun SentencePanel(
                         size,
                         selected,
                         uncertain = hasUncertainVowels(token),
-                        link = if (isHead) WordLink.HEAD else if (isChild) WordLink.DEPENDENT else null,
+                        link = if (isHead) {
+                            WordLink.HEAD
+                        } else if (isChild) {
+                            WordLink.DEPENDENT
+                        } else {
+                            null
+                        },
                         modifier = Modifier.selectable(selected, role = Role.Tab) { session.selectToken(index) },
                     )
                 }
@@ -541,8 +550,10 @@ private fun SentencePanel(
         Text(
             text = when {
                 state.arcs.isEmpty() && language == Language.AR -> AnnotatedString(ARABIC_LINKS_SCOPE)
+
                 state.arcs.isEmpty() ->
                     AnnotatedString("Sentence links are not available for ${BiDiFormatting.languageDisplayName(language)} yet.")
+
                 else -> grammarText(roleLine(current, sentence), language)
             },
             color = colors.primary,
@@ -815,7 +826,13 @@ private fun WordTab(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    if (session.showSources) "Hide source" else if (showCodes) "Source and codes" else "Source",
+                    if (session.showSources) {
+                        "Hide source"
+                    } else if (showCodes) {
+                        "Source and codes"
+                    } else {
+                        "Source"
+                    },
                     color = colors.primary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -913,8 +930,7 @@ private fun SarfSection(session: ReadingSession, parse: CandidateParse) {
 
 /** An Arabic grammar term on its own, in the font that stays legible at label size. */
 @Composable
-private fun ArabicTerm(text: String, size: Float, color: Color) =
-    Text(BiDiFormatting.isolate(text), fontFamily = ScriptTypography.grammarTerms, fontSize = size.sp, color = color)
+private fun ArabicTerm(text: String, size: Float, color: Color) = Text(BiDiFormatting.isolate(text), fontFamily = ScriptTypography.grammarTerms, fontSize = size.sp, color = color)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

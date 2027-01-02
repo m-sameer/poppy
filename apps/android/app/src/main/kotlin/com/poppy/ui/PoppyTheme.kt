@@ -21,8 +21,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.em
+import androidx.core.view.WindowCompat
 import com.poppy.R
 import com.poppy.bridge.generated.Language
 import com.poppy.bridge.generated.PhraseRole
@@ -32,7 +32,8 @@ import java.nio.ByteOrder
 
 enum class ArabicFontChoice(val id: String, val displayName: String) {
     AMIRI("amiri", "Amiri"),
-    TASHKEEL_KITAB("tashkeel-kitab", "Tashkeel Kitab (Live OpenType)");
+    TASHKEEL_KITAB("tashkeel-kitab", "Tashkeel Kitab (Live OpenType)"),
+    ;
 
     companion object {
         fun fromId(id: String?): ArabicFontChoice = entries.firstOrNull { it.id == id } ?: AMIRI
@@ -42,7 +43,8 @@ enum class ArabicFontChoice(val id: String, val displayName: String) {
 enum class TashkeelMode(val id: String, val displayName: String, val featureSettings: String?) {
     FULL("full", "Full Tashkeel", null),
     INTERNAL_ONLY("ss01", "Internal Vowels (ss01)", "\"ss01\" 1"),
-    PLAIN("ss02", "Plain (ss02)", "\"ss02\" 1");
+    PLAIN("ss02", "Plain (ss02)", "\"ss02\" 1"),
+    ;
 
     companion object {
         fun fromId(id: String?): TashkeelMode = entries.firstOrNull { it.id == id } ?: FULL
@@ -54,7 +56,8 @@ enum class TashkeelPalette(val index: Int, val displayName: String) {
     BLACK_INK(1, "Black Ink"),
     WHITE_INK(2, "White Ink"),
     AMBER(3, "Warm Amber"),
-    EMERALD(4, "Emerald");
+    EMERALD(4, "Emerald"),
+    ;
 
     companion object {
         fun fromIndex(idx: Int): TashkeelPalette = entries.firstOrNull { it.index == idx } ?: AID_BLUE
@@ -130,18 +133,17 @@ internal data class RoleColors(val ink: Color, val tint: Color)
 
 /** Notice about something that may be wrong. */
 @Composable
-internal fun warningColors(): RoleColors =
-    if (MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background) {
-        RoleColors(Color(0xFFFFD48A), Color(0xFF47340C))
-    } else {
-        RoleColors(Color(0xFF7A4B00), Color(0xFFFFE8BD))
-    }
+internal fun warningColors(): RoleColors = if (MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background) {
+    RoleColors(Color(0xFFFFD48A), Color(0xFF47340C))
+} else {
+    RoleColors(Color(0xFF7A4B00), Color(0xFFFFE8BD))
+}
 
 @Composable
 internal fun roleColors(role: PhraseRole): RoleColors {
     val dark = MaterialTheme.colorScheme.background == PoppyDarkColorScheme.background
-    fun pick(ink: Long, tint: Long, darkInk: Long, darkTint: Long) =
-        if (dark) RoleColors(Color(darkInk), Color(darkTint)) else RoleColors(Color(ink), Color(tint))
+
+    fun pick(ink: Long, tint: Long, darkInk: Long, darkTint: Long) = if (dark) RoleColors(Color(darkInk), Color(darkTint)) else RoleColors(Color(ink), Color(tint))
     return when (role) {
         PhraseRole.SUBJECT -> pick(0xFF0B6666, 0xFFE0F1F0, 0xFF6BD3CB, 0xFF163534)
         PhraseRole.PREDICATE -> pick(0xFF7A2E7A, 0xFFF5E6F5, 0xFFE3A2E3, 0xFF3A213A)
@@ -230,7 +232,9 @@ object ScriptTypography {
         } else {
             arabicAmiri
         }
+
         Language.FA -> persian
+
         Language.DE -> FontFamily.Serif
     }
 
@@ -296,10 +300,9 @@ object ScriptTypography {
         }
     }
 
-    fun featureSettingsFor(language: Language): String? =
-        if (language == Language.AR && arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
-            tashkeelMode.featureSettings
-        } else {
-            null
-        }
+    fun featureSettingsFor(language: Language): String? = if (language == Language.AR && arabicFontChoice == ArabicFontChoice.TASHKEEL_KITAB) {
+        tashkeelMode.featureSettings
+    } else {
+        null
+    }
 }

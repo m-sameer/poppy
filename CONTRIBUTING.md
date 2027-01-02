@@ -20,6 +20,7 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) and [Engineering Rules (`A
 ## Development Setup
 
 ### 1. Build Offline Language Packs
+
 ```bash
 for lang in de en ar fa ur; do
   python3 -m data_pipeline.build_pack --lang "$lang"
@@ -28,6 +29,7 @@ done
 ```
 
 ### 2. Run Verification Checks Locally
+
 Before opening a pull request, run all applicable checks:
 
 ```bash
@@ -47,6 +49,7 @@ cargo bench -p morph-core
 ```
 
 For native shell changes:
+
 - **macOS**: `./scripts/build-macos.sh && swift test --package-path apps/macos`
 - **Android**: `./scripts/build-android.sh && (cd apps/android && ./gradlew assembleDebug testDebugUnitTest)`
 

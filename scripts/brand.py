@@ -143,9 +143,13 @@ def android_background() -> str:
 def banner(dark: bool) -> str:
     """README banner: the mark, the name, and وبكتابهم taken apart."""
     page, line, ink, quiet = (
-        ("#141311", "#33302C", "#E6E1DA", "#A59C8F") if dark else (PAPER, "#E5DFD5", "#1E1C19", "#695F52")
+        ("#141311", "#33302C", "#E6E1DA", "#A59C8F")
+        if dark
+        else (PAPER, "#E5DFD5", "#1E1C19", "#695F52")
     )
-    link, panel, name = ("#C9A77F", "#211F1C", "#E8938C") if dark else ("#76542E", "#F6F2EB", "#800000")
+    link, panel, name = (
+        ("#C9A77F", "#211F1C", "#E8938C") if dark else ("#76542E", "#F6F2EB", "#800000")
+    )
     # From the right, as the word is read.
     parts = [("وَ", "and", 88), ("بِ", "with", 88), ("كِتَابِ", "book", 168), ("هِمْ", "their", 108)]
     chips, x = [], 1216
@@ -184,9 +188,17 @@ def outlined(svg: str) -> str:
         )
         source = Path(folder) / "banner.svg"
         source.write_text(svg, encoding="utf-8")
-        environment = {**os.environ, "FONTCONFIG_FILE": str(config), "PANGOCAIRO_BACKEND": "fontconfig"}
+        environment = {
+            **os.environ,
+            "FONTCONFIG_FILE": str(config),
+            "PANGOCAIRO_BACKEND": "fontconfig",
+        }
         run = subprocess.run(
-            ["rsvg-convert", "-f", "svg", str(source)], env=environment, capture_output=True, text=True, check=True
+            ["rsvg-convert", "-f", "svg", str(source)],
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=True,
         )
     body = run.stdout
     if "<text" in body or "<image" in body:

@@ -26,45 +26,45 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 log_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+  echo -e "${BLUE}[INFO]${NC} $1"
 }
 
 log_error() {
-    echo -e "${RED}[ERROR]${NC} $1" >&2
+  echo -e "${RED}[ERROR]${NC} $1" >&2
 }
 
 # Check for help flag
 if [[ "${1:-}" == "-h" ]] || [[ "${1:-}" == "--help" ]]; then
-    echo "OpenCode Task Runner - Spawn sessions with optimal models"
-    echo ""
-    echo "Usage: $0 <task_type> [prompt]"
-    echo ""
-    echo "Task types:"
-    echo "  heavy          - Complex reasoning, architecture (Qwen 3.5 397B)"
-    echo "  standard       - Regular development (Apertus 70B)"
-    echo "  fast           - Quick edits (DeepSeek V4 Flash)"
-    echo "  coder          - Code generation (Qwen 3 Coder Next)"
-    echo "  devops         - CI/CD, infrastructure (Devstral 2 123B)"
-    echo "  explainer      - Learning, explanations (Gemma 4 31B)"
-    echo "  review         - Code reviews (Qwen 3.5 397B)"
-    echo "  test           - Test generation (Apertus 70B)"
-    echo "  docs           - Documentation (Apertus 70B)"
-    echo "  rust           - Rust-specific (Qwen 3.5 397B)"
-    echo "  python         - Python/ETL (Apertus 70B)"
-    echo ""
-    echo "Examples:"
-    echo "  $0 feature 'Implement caching for pack loading'"
-    echo "  $0 review src/main.rs"
-    echo "  $0 ci_cd 'Add caching to CI workflow'"
-    echo "  $0 quick 'Fix typo in README'"
-    exit 0
+  echo "OpenCode Task Runner - Spawn sessions with optimal models"
+  echo ""
+  echo "Usage: $0 <task_type> [prompt]"
+  echo ""
+  echo "Task types:"
+  echo "  heavy          - Complex reasoning, architecture (Qwen 3.5 397B)"
+  echo "  standard       - Regular development (Apertus 70B)"
+  echo "  fast           - Quick edits (DeepSeek V4 Flash)"
+  echo "  coder          - Code generation (Qwen 3 Coder Next)"
+  echo "  devops         - CI/CD, infrastructure (Devstral 2 123B)"
+  echo "  explainer      - Learning, explanations (Gemma 4 31B)"
+  echo "  review         - Code reviews (Qwen 3.5 397B)"
+  echo "  test           - Test generation (Apertus 70B)"
+  echo "  docs           - Documentation (Apertus 70B)"
+  echo "  rust           - Rust-specific (Qwen 3.5 397B)"
+  echo "  python         - Python/ETL (Apertus 70B)"
+  echo ""
+  echo "Examples:"
+  echo "  $0 feature 'Implement caching for pack loading'"
+  echo "  $0 review src/main.rs"
+  echo "  $0 ci_cd 'Add caching to CI workflow'"
+  echo "  $0 quick 'Fix typo in README'"
+  exit 0
 fi
 
 # Check arguments
 if [[ $# -lt 1 ]]; then
-    echo "Usage: $0 <task_type> [prompt]"
-    echo "Run '$0 --help' for available task types"
-    exit 1
+  echo "Usage: $0 <task_type> [prompt]"
+  echo "Run '$0 --help' for available task types"
+  exit 1
 fi
 
 TASK_TYPE="$1"
@@ -72,51 +72,51 @@ shift
 
 # Get model configuration
 get_model_config() {
-    local task="$1"
-    case "$task" in
-        heavy|architecture|arch)
-            echo "academiccloud/qwen3.5-397b-a17b high"
-            ;;
-        standard|feature|fix|bug)
-            echo "academiccloud/apertus-70b-instruct-2509 medium"
-            ;;
-        fast|quick)
-            echo "academiccloud/deepseek-v4-flash-0731 low"
-            ;;
-        coder|code|generate)
-            echo "academiccloud/qwen3-coder-next medium"
-            ;;
-        devops|ci_cd|ci-cd|pipeline|deploy)
-            echo "academiccloud/devstral-2-123b-instruct-2512 high"
-            ;;
-        explainer|explain|learn|teach)
-            echo "academiccloud/gemma-4-31b-it low"
-            ;;
-        review|audit)
-            echo "academiccloud/qwen3.5-397b-a17b high"
-            ;;
-        test|testing|tests)
-            echo "academiccloud/apertus-70b-instruct-2509 medium"
-            ;;
-        docs|doc|document)
-            echo "academiccloud/apertus-70b-instruct-2509 medium"
-            ;;
-        rust|cargo)
-            echo "academiccloud/qwen3.5-397b-a17b high"
-            ;;
-        python|etl|pipeline)
-            echo "academiccloud/apertus-70b-instruct-2509 medium"
-            ;;
-        *)
-            # Try to lookup from model-router.py
-            local result
-            result=$("$SCRIPT_DIR/model-router.py" --task "$task" --output shell 2>/dev/null) || {
-                echo "academiccloud/apertus-70b-instruct-2509 medium"
-                return
-            }
-            echo "$result medium"
-            ;;
-    esac
+  local task="$1"
+  case "$task" in
+    heavy | architecture | arch)
+      echo "academiccloud/qwen3.5-397b-a17b high"
+      ;;
+    standard | feature | fix | bug)
+      echo "academiccloud/apertus-70b-instruct-2509 medium"
+      ;;
+    fast | quick)
+      echo "academiccloud/deepseek-v4-flash-0731 low"
+      ;;
+    coder | code | generate)
+      echo "academiccloud/qwen3-coder-next medium"
+      ;;
+    devops | ci_cd | ci-cd | pipeline | deploy)
+      echo "academiccloud/devstral-2-123b-instruct-2512 high"
+      ;;
+    explainer | explain | learn | teach)
+      echo "academiccloud/gemma-4-31b-it low"
+      ;;
+    review | audit)
+      echo "academiccloud/qwen3.5-397b-a17b high"
+      ;;
+    test | testing | tests)
+      echo "academiccloud/apertus-70b-instruct-2509 medium"
+      ;;
+    docs | doc | document)
+      echo "academiccloud/apertus-70b-instruct-2509 medium"
+      ;;
+    rust | cargo)
+      echo "academiccloud/qwen3.5-397b-a17b high"
+      ;;
+    python | etl | pipeline)
+      echo "academiccloud/apertus-70b-instruct-2509 medium"
+      ;;
+    *)
+      # Try to lookup from model-router.py
+      local result
+      result=$("$SCRIPT_DIR/model-router.py" --task "$task" --output shell 2>/dev/null) || {
+        echo "academiccloud/apertus-70b-instruct-2509 medium"
+        return
+      }
+      echo "$result medium"
+      ;;
+  esac
 }
 
 MODEL_CONFIG=$(get_model_config "$TASK_TYPE")
@@ -131,22 +131,22 @@ echo ""
 # Build the prompt
 PROMPT=""
 if [[ $# -gt 0 ]]; then
-    PROMPT="$*"
+  PROMPT="$*"
 fi
 
 # Check if opencode is available
-if ! command -v opencode &> /dev/null; then
-    log_error "opencode command not found. Please install OpenCode."
-    exit 1
+if ! command -v opencode &>/dev/null; then
+  log_error "opencode command not found. Please install OpenCode."
+  exit 1
 fi
 
 # Run opencode with the selected model
 if [[ -n "$PROMPT" ]]; then
-    log_info "Running OpenCode with prompt..."
-    echo ""
-    opencode --model "$MODEL_ID" "$PROMPT"
+  log_info "Running OpenCode with prompt..."
+  echo ""
+  opencode --model "$MODEL_ID" "$PROMPT"
 else
-    log_info "Starting interactive OpenCode session..."
-    echo ""
-    opencode --model "$MODEL_ID"
+  log_info "Starting interactive OpenCode session..."
+  echo ""
+  opencode --model "$MODEL_ID"
 fi

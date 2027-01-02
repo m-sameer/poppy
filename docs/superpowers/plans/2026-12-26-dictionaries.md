@@ -32,6 +32,7 @@
 ### Task 1: The library: storage, order and lookup
 
 **Files:**
+
 - Create: `crates/morph-core/src/dictionaries/{mod.rs,model.rs,store.rs}`
 - Modify: `crates/morph-core/src/lib.rs` (`pub mod dictionaries;`), `crates/morph-core/src/schema.rs` (error variants)
 - Test: `crates/morph-core/tests/dictionaries.rs`
@@ -69,6 +70,7 @@ pub fn citation(info: &DictionaryInfo, entry: &DictionaryEntry, accessed: &str) 
 ```
 
 **Decisions:**
+
 - `lookup_key`: `normalize_for_language` (Urdu: `normalize_urdu(text, false)`), minus ZWNJ, lowercased for `de`/`en`, whitespace collapsed.
 - `id`: lowercase title and language code, joined by `-`, every other character replaced by `-`. The same id replaces the old file and keeps its place and on/off state. New dictionaries go last.
 - `Library` is `Send + Sync` (`Mutex` around its state). Write to `<id>.poppydict.part`, then rename; delete the part file on any error. Entries go in one transaction, blocks as zlib JSON.
@@ -93,11 +95,13 @@ pub fn citation(info: &DictionaryInfo, entry: &DictionaryEntry, accessed: &str) 
 ### Task 2: Importing, and the Yomitan format
 
 **Files:**
+
 - Create: `crates/morph-core/src/dictionaries/{import.rs,yomitan.rs}`
 - Modify: `crates/morph-core/Cargo.toml` (`quick-xml`, `zip` with deflate only, `tar`, `lzma-rs`, `sha2`)
 - Test: `crates/morph-core/tests/dictionaries.rs`
 
 **Interfaces:**
+
 - Consumes: Task 1's `Library::add`, `NewEntry`, `Block`, `DictionaryMeta`.
 - Produces:
 
@@ -112,6 +116,7 @@ impl Library {
 ```
 
 **Decisions:**
+
 - Accepts a file or a folder. Archives: `.zip`, `.tar.gz`, `.tar.xz`, `.gz`. Extract archives other than Yomitan's to a temporary folder inside the library folder, using only each member's file name, and always delete it. Refuse more than 4 GB unpacked.
 - Recognise by content: `index.json` → Yomitan; `.ifo` → StarDict; root element `TEI` or `TEI.2` → TEI; `LexicalResource` → WordNet. Anything else: `DictionaryFormat` with reason `not a Yomitan, StarDict, TEI or WordNet dictionary`.
 - `import` with no language in the call or the file: `DictionaryFormat` with reason `language not stated`. A language outside the five: reason `Poppy does not support <code>`. Accept two- and three-letter codes (`deu`/`ger`, `eng`, `ara`, `fas`/`per`/`pes`, `urd`).
@@ -134,6 +139,7 @@ impl Library {
 **Files:** Create `crates/morph-core/src/dictionaries/stardict.rs`, `crates/morph-core/src/dictionaries/markup.rs`; test in `crates/morph-core/tests/dictionaries.rs`.
 
 **Interfaces:**
+
 - Consumes: Task 2's format detection.
 - Produces: `pub(crate) fn blocks_from_markup(text: &str) -> Vec<Block>` in `markup.rs` (HTML, XDXF and Pango to blocks: `li`, `p`, `div`, `br` and `def` start a block, `b`/`i` set the style, entities are decoded, unknown tags are dropped but their text kept, unclosed tags tolerated).
 
@@ -150,8 +156,9 @@ impl Library {
 **Interfaces:** Consumes Task 2's detection. Produces nothing new.
 
 **Decisions:**
+
 - Stream with `quick-xml`; never hold a whole file (German is 450 MB). External entities are not loaded.
-- TEI P5 `entry`: `form/orth` headword, further `orth` variants, `gramGrp/pos` and `gen` word class, each `sense` one block of its `cit[@type="trans"]/quote` joined with `; `, `cit[@type="example"]` an `Example` (quote, then ` — ` and its translation), `note` and `usg` a `Note`, `xr` skipped. `xml:id` is the source id. Title, edition, author and `availability` (first `ref` text, else its text to 120 characters) come from the header. Language: `xml:lang` on `text`/`body`/`orth`, else a FreeDict file name such as `deu-eng.tei`.
+- TEI P5 `entry`: `form/orth` headword, further `orth` variants, `gramGrp/pos` and `gen` word class, each `sense` one block of its `cit[@type="trans"]/quote` joined with `; `, `cit[@type="example"]` an `Example` (quote, then `—` and its translation), `note` and `usg` a `Note`, `xr` skipped. `xml:id` is the source id. Title, edition, author and `availability` (first `ref` text, else its text to 120 characters) come from the header. Language: `xml:lang` on `text`/`body`/`orth`, else a FreeDict file name such as `deu-eng.tei`.
 - TEI P4 `entryFree` (Lane): `key` is the headword, `id` the source id, the enclosing `div2[@type="root"]/head` the root. Text runs in order; `hi[@rend="ital"]` italic, `foreign[@lang="ar"]` studied, `milestone[@unit="sense"]` starts a new `Sense`, `pb` dropped. A folder of many XML files is one dictionary, read in name order.
 - WordNet LMF: first pass maps synset id to definition and examples; second pass joins each `LexicalEntry`'s senses, one `Sense` per sense plus up to 2 `Example` blocks. Metadata from `Lexicon` (`label`, `version`, `license`, `url`).
 
@@ -162,6 +169,7 @@ impl Library {
 ### Task 5: Catalogue, command line and speed
 
 **Files:**
+
 - Create: `crates/morph-core/src/dictionaries/{catalogue.rs,catalogue.json}`
 - Modify: `crates/morph-cli/src/main.rs`, `crates/morph-core/benches/latency_bench.rs`, `SPEC.md` (§9.1 and a new §12 "Dictionaries"), `THIRD_PARTY_NOTICES.md`
 
@@ -204,11 +212,13 @@ pub fn lookup(&self, parse: CandidateParse, surface: String) -> Result<Vec<Dicti
 ### Task 7: Dictionaries in the reading view
 
 **Files:**
+
 - Create: `apps/macos/Sources/UI/Reading/DictionarySection.swift`, and its symlink in `apps/ios/Sources/PoppyCore/Reading/`
 - Modify: `apps/macos/Sources/UI/Reading/ReadingView.swift` (after the meaning and form, before "Classical dictionaries"), `apps/macos/Sources/UI/PopupContentView.swift`, `apps/macos/Sources/PoppyApp.swift`
 - Test: `apps/macos/Tests/DictionarySectionTests.swift`
 
 **Interfaces:**
+
 - Consumes: Task 6's `lookup` and `citation`.
 - Produces: `ReadingView` gains `dictionaryResults: [DictionaryResult] = []` and `copyCitation: (DictionaryResult, DictionaryEntry) -> Void = { _, _ in }`, so iOS still compiles. `PopupViewModel` gains `@Published var dictionaryResults` and `var lookUpDictionaries: (CandidateParse, String) async throws -> [DictionaryResult]`.
 
@@ -222,6 +232,7 @@ pub fn lookup(&self, parse: CandidateParse, surface: String) -> Result<Vec<Dicti
 ### Task 8: The Dictionaries window
 
 **Files:**
+
 - Create: `apps/macos/Sources/UI/DictionariesView.swift`, `apps/macos/Sources/UI/DictionariesModel.swift`, `apps/macos/Sources/Dictionaries/DictionaryDownloader.swift`
 - Modify: `apps/macos/Package.swift` (add `Dictionaries` to `sources`), `apps/macos/Sources/PoppyApp.swift` (menu item "Dictionaries…" above "Quick Guide…"), `README.md`, `SECURITY.md`, `CHANGELOG.md`
 - Test: `apps/macos/Tests/DictionariesModelTests.swift`

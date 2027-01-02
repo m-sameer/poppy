@@ -77,7 +77,7 @@ else
   cp "$STAGE_DIR/libmorph_uniffi.a" "$SLICE_DIR/libmorph_uniffi.a"
   cp "$STAGE_DIR/headers/MorphCoreFFI.h" "$SLICE_DIR/Headers/MorphCoreFFI.h"
   cp "$STAGE_DIR/headers/module.modulemap" "$SLICE_DIR/Headers/module.modulemap"
-  cat > "$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
+  cat >"$XCFRAMEWORK_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

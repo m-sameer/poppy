@@ -53,7 +53,9 @@ def tensors(path: Path) -> list[bytes]:
     products = [
         named[node.input[1]]
         for node in graph.node
-        if node.op_type == "MatMul" and node.input[1] in named and re.fullmatch(r"onnx::MatMul_\d+", node.input[1])
+        if node.op_type == "MatMul"
+        and node.input[1] in named
+        and re.fullmatch(r"onnx::MatMul_\d+", node.input[1])
     ]
     assert len(grus) == LAYERS and len(products) == 4 * BLOCKS + 2 * EXPERTS + 1
     matrix = iter(products)
@@ -113,7 +115,9 @@ def main() -> None:
         "dictionary_margin": DICTIONARY_MARGIN,
     }
     path = MODEL_DIR / "vocalize_meta.json"
-    path.write_text(json.dumps({"sha256": hashlib.sha256(data).hexdigest(), "pack_meta": meta}, indent=2) + "\n")
+    path.write_text(
+        json.dumps({"sha256": hashlib.sha256(data).hexdigest(), "pack_meta": meta}, indent=2) + "\n"
+    )
     print(f"{MODEL_DIR / 'vocalize.bin'}: {len(data) / 1e6:.2f} MB")
 
 

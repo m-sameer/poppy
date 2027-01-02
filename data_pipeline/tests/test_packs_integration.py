@@ -27,7 +27,16 @@ def test_de_pack_verified_and_linguistically_populated():
     conn = sqlite3.connect(f"file:{DE_PACK / 'lexicon.db'}?mode=ro", uri=True)
     try:
         # Core compound stems & separable verbs exist from genuine Kaikki/UniMorph/DEMorphy data
-        for lemma in ("Arbeit", "Vertrag", "Recht", "Haus", "groß", "aufmachen", "zurückkommen", "schreiben"):
+        for lemma in (
+            "Arbeit",
+            "Vertrag",
+            "Recht",
+            "Haus",
+            "groß",
+            "aufmachen",
+            "zurückkommen",
+            "schreiben",
+        ):
             row = conn.execute("SELECT id, gloss FROM lemmas WHERE lemma = ?", (lemma,)).fetchone()
             assert row is not None, f"Missing German lemma: {lemma}"
             assert row[1]
@@ -113,7 +122,9 @@ def test_ar_pack_verified_and_3part_compat_works():
             "JOIN lemmas l ON s.lemma_id = l.id WHERE s.surface_norm='كتب'"
         ).fetchall()
         positions = {r[0] for r in kutub_rows}
-        assert "NOUN" in positions and "VERB" in positions, f"Expected both NOUN and VERB for كتب, got {positions}"
+        assert "NOUN" in positions and "VERB" in positions, (
+            f"Expected both NOUN and VERB for كتب, got {positions}"
+        )
     finally:
         conn.close()
 
